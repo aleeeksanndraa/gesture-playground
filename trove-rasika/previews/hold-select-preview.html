@@ -229,23 +229,26 @@ function layout() {
   const W = innerWidth, H = innerHeight, m = 22;
   const d = SET.itemSize, rr = d / 2 + SET.ringGap, SP = 2 * rr + SET.ringClearance;   // ring radius, and the smallest distance between two centres
   document.documentElement.style.setProperty('--item', d + 'px');
-  const bow = 18;                                                                      // how much the two arcs curve
-  const leftW = 2 * rr + bow + SP + 30, rightW = Math.max(150, SP + 2 * rr), rightGap = 44;   // the arcs (+30 px to the piece), the right column
-  const S = Math.max(240, Math.min(H - 2 * m - 22 - 2 * rr, W - 2 * m - leftW - rightW - rightGap, H * 0.72));
-  const cxMin = m + leftW + S / 2, cxMax = W - m - rightW - rightGap - S / 2;          // the piece sits in the middle of the space left over
+  // A simple grid, everything lined up:
+  //  · left: two straight columns, three rows, centred on the piece (colours | Neon line, Sparkle, Undo)
+  //  · right: one straight column on a single centre line: close at the top, the QR code, the camera,
+  //    the shutter at the bottom (Retake appears to its left, on the same row)
+  //  · bottom row: Done (under the piece) and the shutter share one line
+  const lensD = 168, qrD = 150, colX = W - m - lensD / 2;                              // the right column's centre line
+  const S = Math.max(240, Math.min(H - 2 * m - 22 - 2 * rr, W - 2 * m - (2 * rr + SP + 40) - (lensD + 40), H * 0.72));
+  const cxMin = m + 2 * rr + SP + 40 + S / 2, cxMax = colX - lensD / 2 - 40 - S / 2;
   const cx = (cxMin + cxMax) / 2, cy = m + S / 2 + Math.max(0, (H - 2 * m - S - 22 - 2 * rr) / 2);
   L = { W, H, S, cx, cy, d, rr, SP };
-  // the left arcs: "(" shaped, hugging the piece. Inner arc: Neon line, Sparkle, Undo. Outer arc: the colours.
-  const innerX = cx - S / 2 - 30 - rr, outerX = innerX - SP;
-  const arc = (els, x0) => [...els].forEach((el, i) => { const t = i - 1; place(el, x0 - bow * (1 - t * t), cy + t * SP); });
-  arc(items('colour'), outerX); arc([...items('brush'), items('undo')[0]], innerX);
-  // the right column: QR square, camera circle, then the shutter (and Retake beside it)
-  const rx = W - m - rightW / 2, qrY = m + 2 * rr + 30 + 75;   // below the close item
-  place($('#qrbox'), rx, qrY); place($('#lensbox'), rx, qrY + 75 + 26 + 84);
-  const shY = qrY + 75 + 26 + 168 + 22 + rr;
-  place(items('shutter')[0], rx - SP / 2, shY); place(items('retake')[0], rx + SP / 2, shY);
-  place(items('done')[0], cx, cy + S / 2 + 22 + rr);
-  place(items('close')[0], W - m - rr, m + rr);
+  const toolsX = cx - S / 2 - 40 - rr, coloursX = toolsX - SP;
+  [...items('colour')].forEach((el, i) => place(el, coloursX, cy + (i - 1) * SP));
+  [...items('brush'), items('undo')[0]].forEach((el, i) => place(el, toolsX, cy + (i - 1) * SP));
+  const rowY = cy + S / 2 + 22 + rr;                                                  // the bottom row
+  place(items('done')[0], cx, rowY);
+  place(items('shutter')[0], colX, rowY); place(items('retake')[0], colX - SP, rowY);
+  const closeY = m + rr; place(items('close')[0], colX, closeY);
+  // the QR code and the camera share the space between close and the shutter evenly
+  const top = closeY + rr, bottom = rowY - rr, free = bottom - top - qrD - lensD, g = free / 3;
+  place($('#qrbox'), colX, top + g + qrD / 2); place($('#lensbox'), colX, top + 2 * g + qrD + lensD / 2);
   drawScene();
   for (const id of ['photo', 'livepiece', 'ink']) {
     const c = $('#' + id), size = S * 1.1;
