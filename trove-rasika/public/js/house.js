@@ -1028,8 +1028,14 @@ function dwellBegin(c, open, now) {
 }
 // Stepping in swings the house round to its door and goes through it.
 function stepIn() { view.yawGoal = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2; view.insideT = 1; view.ipitch = 0; }
-// The round button beside the house: pinch (or make a fist) on it, then open the hand.
-const door = { el: $('#door'), box: $('#doorWrap'), over: false, armed: false, armedAt: 0, left: 0, cool: 0, now: 0 };
+// The Enter and Exit buttons: pinch (or make a fist) on it, then open the hand.
+// Rasika's copy: they used to be one round button beside the house; now they are two items on the
+// gesture bar. Only the one that applies right now (Enter outside, Exit inside) reacts; the other is
+// dimmed. Everything else (ring, gesture, click, animation) is the same as before.
+const doorInside = () => view.insideT > 0.5 || spot.v != null || !$('#focus').hidden;
+const door = { enter: $('#doorEnter'), exit: $('#doorExit'), over: false, armed: false, armedAt: 0, left: 0, cool: 0, now: 0,
+  get box() { return doorInside() ? this.exit : this.enter; },
+  get el() { return this.box.querySelector('.door-ring'); } };
 function doorAction() {
   if (spot.v != null) { closeSpot(); door.cool = door.now + 800; return; }
   if (ink.on) { finishDrawing(); door.cool = door.now + 1200; return; }
@@ -1038,7 +1044,34 @@ function doorAction() {
   else stepIn();
   view.ipitch = 0; twoHist.length = 0; door.cool = door.now + 1500;
 }
-door.el.addEventListener('click', doorAction);
+door.enter.querySelector('.door-ring').addEventListener('click', () => { if (!doorInside()) doorAction(); });
+door.exit.querySelector('.door-ring').addEventListener('click', () => { if (doorInside()) doorAction(); });
+
+// ---------- the gesture bar ----------
+// Labels from settings.js. The bar keeps to the free space between the "memories kept" count and the
+// QR code, and shrinks to fit when the window is small, so it never covers them.
+const gbar = $('#gbar');
+for (const el of gbar.querySelectorAll('[data-label]')) el.textContent = CONFIG.barLabels[el.dataset.label] || '';
+function placeBar() {
+  const gap = 12, top = $('.count').getBoundingClientRect().bottom + gap, qr = $('#qrbox').getBoundingClientRect();
+  const bottom = (qr.height ? qr.top : innerHeight) - gap, h = gbar.offsetHeight;
+  const s = clamp((bottom - top) / h, 0.4, 1);
+  gbar.style.setProperty('--bar-s', s.toFixed(3));
+  gbar.style.setProperty('--bar-top', ((top + bottom) / 2) + 'px');
+}
+addEventListener('resize', placeBar);
+new ResizeObserver(placeBar).observe($('#qrbox'));
+new ResizeObserver(placeBar).observe(gbar);
+document.fonts.ready.then(placeBar);
+placeBar();
+// While a gesture is held, its item in the bar glows softly (settings.js: highlightCurrentGesture).
+let barOn = null;
+function lightBar(g) {
+  if (!CONFIG.highlightCurrentGesture) g = null;
+  if (g === barOn) return;
+  barOn = g;
+  for (const el of gbar.querySelectorAll('.gitem:not(.door)')) el.classList.toggle('on', el.dataset.g === g);
+}
 const xc = { el: $('#xclose'), over: false, since: 0 };
 xc.el.addEventListener('click', e => { e.stopPropagation(); doorAction(); });
 function dwellX(c, now) {
@@ -1069,6 +1102,8 @@ function doorGesture(c, closed, now) {
   else if (near && door.armed && c && now - door.armedAt > 120) { door.armed = false; doorAction(); }
   else if (!near) door.armed = false;
   door.over = over;
+  const other = door.box === door.enter ? door.exit : door.enter;   // the dimmed one never shows a hover
+  other.classList.remove('over', 'armed'); other.querySelector('.door-ring').style.setProperty('--p', 0);
   door.box.classList.toggle('over', over); door.box.classList.toggle('armed', door.armed);
   door.el.style.setProperty('--p', door.armed ? 1 : over ? 0.18 : 0);
 }
@@ -1078,8 +1113,11 @@ function doorLabel() {
   const ins = view.insideT > 0.5 || open;
   const t = ink.on ? 'Make a fist, then open, when you are done' : open ? 'Make a fist, then open, to go back'
     : ins ? 'Make a fist, then open, to step out' : 'Pinch, then open, to step inside';
-  door.box.classList.toggle('inside', ins);
-  if (door.box.dataset.t !== t) { door.box.dataset.t = t; $('#doorText').textContent = t; door.el.setAttribute('aria-label', t); }
+  door.enter.classList.toggle('off', ins); door.exit.classList.toggle('off', !ins);
+  if (door.box.dataset.t !== t) {
+    door.box.dataset.t = t; door.el.setAttribute('aria-label', t); door.el.title = t;
+    const L = CONFIG.barLabels; door.exit.querySelector('span').textContent = ink.on ? L.exitDone : open ? L.exitBack : L.exit;
+  }
   const v = $('#view'), vt = !ins ? 'Outside view' : open ? '' : preview || !CONFIG.gestures ? 'Click a piece to choose it' : 'Hold your open hand on a piece to choose it';
   if (v.textContent !== vt) { v.textContent = vt; v.hidden = !vt; }
 }
@@ -1144,6 +1182,7 @@ function onHands(tr, now, G) {
     hint = t ? (intro.over ? 'keep it there' : 'hold your open hand on the circle') : '';
     prev = next; pick.key = null;
     if (active !== null) { active = null; for (const el of document.querySelectorAll('#guide [data-g]')) el.classList.remove('on'); }
+    lightBar(null);
     return;
   }
   // a hand on the round button belongs to the button (pinch or fist, then open)
@@ -1231,6 +1270,12 @@ function onHands(tr, now, G) {
   if (!cursor && pointerSource === 'hand') pointerNdc = null;
   prev = next;
   if (mode !== active) { active = mode; for (const el of document.querySelectorAll('#guide [data-g]')) el.classList.toggle('on', el.dataset.g === mode); }
+  // the gesture being made right now, for the bar (Enter/Exit show it on their own ring)
+  const aim = tracks[0];
+  const pen = aim && (aim.gesture === G.POINT || aim.gesture === G.PINCH) && !door.over && !door.armed;
+  lightBar(!inside ? (mode === 'grab' ? 'turn' : mode === 'stir' ? 'stir' : null)
+    : ink.on ? (pen ? 'draw' : null)
+    : edgeSteer.x || edgeSteer.y ? 'look' : pick.key != null ? 'choose' : null);
 }
 function drawHands(now) {
   const W = handCanvas.width, H = handCanvas.height, dpr = devicePixelRatio;
@@ -1359,4 +1404,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { wrongHandHint, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { wrongHandHint, lightBar, placeBar, doorInside, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };

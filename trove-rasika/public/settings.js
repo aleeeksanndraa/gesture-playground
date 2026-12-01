@@ -29,6 +29,24 @@ export const SETTINGS = {
     edgeSpace: '2.6vmin',
   },
 
+  // ── Gesture bar (the glass panel on the right that lists the gestures) ─────
+  barWidth: 90,          // width of the bar in pixels (it shrinks by itself on small windows)
+  barRightMargin: 20,    // space between the bar and the right edge of the screen, in pixels
+  // true = the gesture you are making lights up in the bar while you hold it.
+  highlightCurrentGesture: true,
+  // The short words under each icon in the bar.
+  barLabels: {
+    stir: 'Stir',              // sweep an open hand through the house
+    turn: 'Turn',              // make a fist and move it
+    enter: 'Step in',          // the Enter button: pinch on it, then open
+    choose: 'Choose',          // inside: hold an open hand on a piece
+    look: 'Look around',       // inside: move your hand to the edge of the screen
+    draw: 'Draw',              // on a new piece: point one finger
+    exit: 'Step out',          // the Exit button: make a fist on it, then open
+    exitBack: 'Go back',       // the Exit button while a photo or QR code is open
+    exitDone: 'Done',          // the Exit button while drawing
+  },
+
   // ── Hands ──────────────────────────────────────────────────────────────────
   // false = no webcam, only mouse and keyboard.
   gestures: true,
