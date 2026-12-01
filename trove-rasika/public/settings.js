@@ -29,6 +29,15 @@ export const SETTINGS = {
     edgeSpace: '2.6vmin',
   },
 
+  // ── Glass pieces: calm until touched ───────────────────────────────────────
+  // true = calm: no random light (no sliding glint, no flame or fire flicker, no flash when a piece
+  // lands or while it falls in). Pieces only light up when your hand or the mouse is on them.
+  // false = the original random light effects come back, to compare.
+  calmGlass: true,
+  hoverGlow: 1,          // how strongly the piece under your hand lights up (1 = as bright as the old hover, 0 = off)
+  hoverFadeIn: 0.15,     // seconds it takes to light up when your hand arrives on a piece
+  hoverFadeOut: 0.4,     // seconds it takes to fade out again when your hand leaves
+
   // ── Gesture bar (the glass panel on the right that lists the gestures) ─────
   barWidth: 90,          // width of the bar in pixels (it shrinks by itself on small windows)
   barRightMargin: 20,    // space between the bar and the right edge of the screen, in pixels

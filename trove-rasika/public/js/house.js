@@ -272,7 +272,7 @@ const pieceGeo = puzzleGeometry(P * 0.9, 0.035);
 function makeInstanced(base, n) {
   const g = new THREE.InstancedBufferGeometry().copy(base);
   const at = (name, size) => { const a = new Float32Array(n * size); g.setAttribute(name, new THREE.InstancedBufferAttribute(a, size)); return a; };
-  return { g, off: at('aOff', 3), quat: at('aQuat', 4), cell: at('aCell', 1).fill(-1), birth: at('aBirth', 1).fill(-100), seed: at('aSeed', 1), loose: at('aLoose', 1), fade: at('aFade', 1).fill(1), disp: at('aDisp', 3), fly: at('aFly', 3) };
+  return { g, off: at('aOff', 3), quat: at('aQuat', 4), cell: at('aCell', 1).fill(-1), birth: at('aBirth', 1).fill(-100), seed: at('aSeed', 1), loose: at('aLoose', 1), fade: at('aFade', 1).fill(1), disp: at('aDisp', 3), fly: at('aFly', 3), glow: at('aGlow', 1) };   // aGlow: hover light, 0–1 (Rasika)
 }
 const H = makeInstanced(pieceGeo, N);
 H.g.instanceCount = N;
@@ -298,11 +298,12 @@ const uniforms = {
   uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: P * 0.9 },
   uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
+  uCalm: { value: CONFIG.calmGlass ? 1 : 0 }, uHoverGlow: { value: CONFIG.hoverGlow },   // Rasika: calm glass, hover light
 };
 const glassVert = `
-attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade;
+attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade, aGlow;
 uniform float uMirror, uTime, uSize, uLift, uScatter, uGather;
-varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
+varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow;
 vec3 rot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
   // loose pieces breathe and drift a little
@@ -348,12 +349,12 @@ void main(){
   if (uMirror > 0.5) n.y = -n.y;
   vW = w.xyz; vN = normalize(mat3(modelMatrix) * n);
   vEdge = 1.0 - abs(normal.z);
-  vUv = position.xy / uSize + 0.5; vCell = aCell; vBirth = aBirth; vSeed = aSeed; vId = float(gl_InstanceID); vLoose = aLoose; vFade = aFade;
+  vUv = position.xy / uSize + 0.5; vCell = aCell; vBirth = aBirth; vSeed = aSeed; vId = float(gl_InstanceID); vLoose = aLoose; vFade = aFade; vGlow = aGlow;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
-varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
+uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick, uCalm, uHoverGlow; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
+varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
   h = fract(h) * 5.0;
@@ -383,8 +384,10 @@ void main(){
     col += vec3(1.0, 0.78, 0.55) * 0.12 * (1.0 - uSolid);
   }
   // firelight: the lamp flickers, and small flames run up through the pieces
-  float flame = 0.92 + 0.08 * sin(uTime * 1.9 - vW.y * 1.6 + vSeed * 9.0) * sin(uTime * 1.2 - vW.y * 1.1 + vW.x * 0.6 + vSeed * 3.0);
-  float shimmer = (0.9 + 0.1 * sin(uTime * 1.3 + vSeed * 20.0 + dot(vW, vec3(1.3, 0.7, 1.1)))) * flame * uFlick;
+  // Rasika: with calm glass (uCalm = 1) the flames and the shimmer hold still at their average
+  float live = 1.0 - uCalm;
+  float flame = 0.92 + 0.08 * live * sin(uTime * 1.9 - vW.y * 1.6 + vSeed * 9.0) * sin(uTime * 1.2 - vW.y * 1.1 + vW.x * 0.6 + vSeed * 3.0);
+  float shimmer = (0.9 + 0.1 * live * sin(uTime * 1.3 + vSeed * 20.0 + dot(vW, vec3(1.3, 0.7, 1.1)))) * flame * uFlick;
   col = mix(col, col * vec3(1.15, 0.92, 0.75), clamp((flame * uFlick - 0.95) * 3.0, 0.0, 1.0));
   col *= mix(lamp * shimmer, 0.85 + 0.15 * shimmer, has * uInside);   // photos keep their own colours
   // bright glassy rims where the light catches the edges and the bevel
@@ -392,23 +395,25 @@ void main(){
   vec3 film = pal(h * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + ndv * 1.2 + uTime * 0.03);
   col = mix(col, col * 0.55 + film * 0.6 * lamp, 0.5 * (1.0 - uSolid * 0.6) * (1.0 - has * mix(0.3, 0.8, uInside)));
   float glint = pow(clamp(sin((vUv.x + vUv.y) * 3.0 - uTime * 0.5 + vSeed * 6.0) * 0.5 + 0.5, 0.0, 1.0), 14.0);
-  col += film * glint * 0.3 * (1.0 - uSolid * 0.5) * (1.0 - has * 0.6 * uInside);
+  col += film * glint * 0.3 * (1.0 - uSolid * 0.5) * (1.0 - has * 0.6 * uInside) * live;   // the sliding glint: off with calm glass
   // inside: every piece shimmers like a soap bubble, warmed by a fire low by the back wall
   float th = vUv.x * 1.7 + vUv.y * 2.3 + sin(vUv.y * 5.0 + uTime * 0.35 + vSeed * 6.0) * 0.35 + ndv * 1.5 + uTime * 0.05;
   vec3 bub = 0.5 + 0.5 * cos(6.2832 * (th + vec3(0.0, 0.33, 0.67)));
   col = mix(col, col * 0.78 + bub * 0.3 * lamp, 0.5 * uInside * (1.0 - has * 0.75));
   col += bub * (fres * 0.5 + vEdge * 0.35) * 0.45 * uInside;
-  float fire = (0.86 + 0.14 * sin(uTime * 2.1 + vW.y * 2.0) * sin(uTime * 3.3 + vW.x)) * uFlick;
+  float fire = (0.86 + 0.14 * live * sin(uTime * 2.1 + vW.y * 2.0) * sin(uTime * 3.3 + vW.x)) * uFlick;   // steady with calm glass
   col *= mix(vec3(1.0), vec3(0.95, 0.74, 0.58), uInside);   // a dimmer, amber room
   col += vec3(1.0, 0.45, 0.14) * exp(-length(vW - uHearth) * 0.75) * 0.38 * fire * uInside * (0.5 + 0.5 * has);
   vec3 rim = pal(h + 0.3) * (fres * 0.45 + vEdge * 0.45) * lamp;
   rim *= mix(mix(1.0, 0.35, uInside), mix(1.0, 0.7, uInside), has);
   col += rim; alpha = max(alpha, (vEdge * 0.3 + fres * 0.15) * mix(mix(1.0, 0.35, uInside), 1.0, has));
   float age = uTime - vBirth;
-  col += vec3(1.0, 0.85, 0.7) * has * step(2.6, age) * exp(-max(age - 2.6, 0.0) * 1.8) * 0.7;   // a soft flash as it lands
-  col += vec3(1.0, 0.8, 0.6) * vFly * 2.5; alpha = max(alpha, vFly);                                 // bright while it falls
+  col += vec3(1.0, 0.85, 0.7) * has * step(2.6, age) * exp(-max(age - 2.6, 0.0) * 1.8) * 0.7 * live;   // a soft flash as it lands (off with calm glass)
+  col += vec3(1.0, 0.8, 0.6) * vFly * 2.5 * live; alpha = max(alpha, vFly);                                 // bright while it falls (off with calm glass; still visible)
   alpha = max(alpha, 0.16 * (1.0 - vGi)); col *= mix(1.0, mix(0.7, 0.45, has), sqrt(1.0 - vGi));   // loose pieces at the start: soft, not blinding
-  if (abs(vId - uHover) < 0.5) { col = col * 1.5 + vec3(0.25, 0.2, 0.18); alpha = max(alpha, 0.75); }
+  // the piece under your hand or the mouse: the same light as the old hover, faded in and out (aGlow)
+  float hg = smoothstep(0.0, 1.0, vGlow) * uHoverGlow;
+  col = col * (1.0 + 0.5 * hg) + vec3(0.25, 0.2, 0.18) * hg; alpha = mix(alpha, max(alpha, 0.75), clamp(hg, 0.0, 1.0));
   if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(vW.y * mix(0.7, 0.2, uInside)); }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
   gl_FragColor = vec4(col * alpha, alpha);    // premultiplied, with a little extra glow
@@ -810,7 +815,7 @@ function frame(now) {
   uniforms.uLift.value = (0.55 + Math.sin(t * 0.6) * 0.12) * (1 - ease);   // the house hovers above the floor
   lampGlow.position.y = 1.6 + uniforms.uLift.value; roofGlow.position.y = 5 + uniforms.uLift.value;
   // firelight flicker, shared by the pieces, the lamp and the floor
-  const flick = 1 + 0.035 * Math.sin(t * 2.3) + 0.025 * Math.sin(t * 3.7 + 1) + 0.015 * Math.sin(t * 5.1 + 2);
+  const flick = CONFIG.calmGlass ? 1 : 1 + 0.035 * Math.sin(t * 2.3) + 0.025 * Math.sin(t * 3.7 + 1) + 0.015 * Math.sin(t * 5.1 + 2);   // steady with calm glass
   uniforms.uFlick.value = flick; floorMat.uniforms.uFlick.value = flick;
   lampGlow.scale.setScalar(6);
   // inside, the walls hold still and their photos come into focus
@@ -818,7 +823,7 @@ function frame(now) {
   uniforms.uScatter.value = 1 - ease;
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
-  hearthGlow.material.opacity = ease * flick * (0.9 + 0.1 * Math.sin(t * 4.3));
+  hearthGlow.material.opacity = ease * flick * (0.9 + (CONFIG.calmGlass ? 0 : 0.1 * Math.sin(t * 4.3)));
   dustMat.uniforms.uScale.value *= 1 - ease * 0.6;
   compMat.uniforms.uBloom.value = lerp(1.1, 0.8, ease);
   const wasActive = simActive;
@@ -830,6 +835,7 @@ function frame(now) {
   updateTrails(t);
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
   if (!intro.on) updateHover(); else setHover(null);
+  glowTick(dt);
   placePick();
   renderFrame(t);
   drawHands(now);
@@ -890,6 +896,24 @@ function setHover(h) {
   if (p) setCaption(`Piece ${p.slot + 1} · ${p.demo ? 'test photo' : timeAgo(p.t)}`);
   else setCaption(view.inside > 0.5 ? 'An empty place · close your hand or click to fill it' : 'An empty spot · scan the code to light it up');
   $('#qrbox').classList.toggle('call', !p);
+}
+// Rasika: the hover light. Only the piece under your hand or the mouse (or the place whose QR code is
+// open) lights up; it fades in over hoverFadeIn seconds and out over hoverFadeOut seconds.
+const glowing = { house: new Map(), cards: new Map() };
+function glowTick(dt) {
+  const fadeIn = Math.max(0.01, CONFIG.hoverFadeIn), fadeOut = Math.max(0.01, CONFIG.hoverFadeOut);
+  const want = { house: spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1, cards: hover && hover.card != null ? hover.card : -1 };
+  for (const [which, inst] of [['house', H], ['cards', F]]) {
+    const m = glowing[which], id = want[which];
+    if (id >= 0 && !m.has(id)) m.set(id, 0);
+    let changed = false;
+    for (const [i, v] of m) {
+      const nv = clamp(v + (i === id ? dt / fadeIn : -dt / fadeOut), 0, 1);
+      if (nv !== v || nv === 0) { inst.glow[i] = nv; changed = true; }
+      if (nv === 0 && i !== id) m.delete(i); else m.set(i, nv);
+    }
+    if (changed) inst.g.attributes.aGlow.needsUpdate = true;
+  }
 }
 function timeAgo(t) {
   if (!t) return 'added by a visitor';
@@ -1304,6 +1328,7 @@ function onHands(tr, now, G) {
     } else if (t && mode !== 'step') {
       mode = 'stir'; hint = 'sweep through the house · pinch on the circle to step inside';
       const c = next.get(t.id), p = prev.get(t.id); cursor = c;   // an open hand blows the pieces aside
+      pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true;   // Rasika: and lights the piece it is on
       if (p) { projectPieces(); pushAt(p.x * innerWidth, p.y * innerHeight, c.x * innerWidth, c.y * innerHeight); }
     }
   } else if (ink.on && tracks[0]) {
@@ -1476,4 +1501,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { wrongHandHint, lightBar, placeBar, doorInside, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { wrongHandHint, lightBar, placeBar, doorInside, glowTick, setHover, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
