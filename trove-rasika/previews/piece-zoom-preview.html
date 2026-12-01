@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piece zoom preview</title>
 <!--
-  PREVIEW ONLY: how clicking a piece inside the house could look. It is not connected to the house.
-  Open this file in Chrome (double-click it). Switch screens with the keys 1-5 (Esc: back to 1), or use
-  the buttons on screen: Image, Draw, Camera, Back, Done and the shutter (both show the photo screen), close.
+  PREVIEW ONLY: how zooming in on a piece inside the house could look. It is not connected to the house.
+  Everything is on screen at once, beside the piece, so every choice is one gesture away:
+    left: the drawing tools · right: the QR code and the camera · below: Done · corner: close.
+  Open this file in Chrome (double-click it). The small "Preview" switch in the bottom-right corner (or the keys
+  1-5) flips between the 5 screens; it is only there for the preview and is not part of the design.
   Colours, fonts and glass come from the house (trove-rasika/public/css/house.css); the fonts are built in.
 -->
 <style>
@@ -15,169 +17,160 @@
 @font-face { font-family: 'Instrument Serif'; src: url(data:font/woff2;base64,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) format('woff2'); font-style: italic; font-weight: 400; }
 :root {
   --bg: #160a10; --plum: #2a141c;
-  --cream: #fbe9ee; --soft: rgba(251, 233, 238, 0.62); --faint: rgba(251, 233, 238, 0.38);
-  --line: rgba(255, 200, 225, 0.16);
+  --cream: #fbe9ee; --soft: rgba(251, 233, 238, 0.66); --faint: rgba(251, 233, 238, 0.4);
   --irid: linear-gradient(110deg, #ff9a62, #ff5c9a 40%, #a77bff 75%, #6f9bff);
   --font: 'Google Sans', -apple-system, system-ui, sans-serif; --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --u: 96px;   /* one target: the size of a colour, a brush or the shutter (set from the window size, never under ~90 on a laptop) */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; color: var(--cream); font-family: var(--font); -webkit-font-smoothing: antialiased; user-select: none;
   background: radial-gradient(70% 60% at 50% 45%, #3a1c26 0%, var(--plum) 45%, var(--bg) 100%); }
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-.vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(75% 70% at 50% 50%, transparent 55%, rgba(8, 3, 6, 0.55) 100%); }
+.vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(75% 70% at 50% 50%, transparent 55%, rgba(8, 3, 6, 0.55) 100%); }
 
-/* glassmorphism: frosted, a soft blur, a thin bright edge, a gentle inner glow, faint iridescent rim */
+/* glassmorphism: frosted, a soft blur, a thin bright edge, a gentle inner glow, a faint iridescent rim */
 .glass { position: relative; border: 0; color: var(--cream); font: inherit;
-  background: linear-gradient(150deg, rgba(255, 236, 246, 0.13), rgba(255, 190, 220, 0.04) 45%, rgba(40, 16, 28, 0.28));
+  background: linear-gradient(150deg, rgba(255, 236, 246, 0.13), rgba(255, 190, 220, 0.04) 45%, rgba(40, 16, 28, 0.3));
   backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25);
   box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.42), inset 0 -1px 0 rgba(255, 170, 210, 0.08),
               inset 0 0 0 1px rgba(255, 210, 232, 0.14), inset 0 0 26px rgba(255, 140, 190, 0.10), 0 14px 40px rgba(6, 2, 4, 0.45);
-  transition: transform 0.35s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.35s, background 0.35s; }
+  transition: transform 0.35s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.35s, background 0.35s, opacity 0.35s; }
 .glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--irid); opacity: 0.45; pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.glass::after { content: ''; position: absolute; inset: 1px 1px 45% 1px; border-radius: inherit; pointer-events: none;   /* a soft light on the upper glass, fading out */
+.glass::after { content: ''; position: absolute; inset: 1px 1px 45% 1px; border-radius: inherit; pointer-events: none;
   background: linear-gradient(180deg, rgba(255, 248, 252, 0.085), rgba(255, 248, 252, 0)); }
 button.glass { cursor: pointer; }
-button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.5), inset 0 0 0 1px rgba(255, 210, 232, 0.22),
-  inset 0 0 30px rgba(255, 140, 190, 0.16), 0 0 34px rgba(255, 92, 154, 0.22), 0 14px 40px rgba(6, 2, 4, 0.45); }
-.on { box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.55), inset 0 0 0 1.5px rgba(255, 225, 240, 0.75), inset 0 0 28px rgba(255, 150, 200, 0.22),
-  0 0 0 3px rgba(255, 170, 215, 0.18), 0 0 30px rgba(255, 92, 154, 0.35), 0 14px 40px rgba(6, 2, 4, 0.45) !important; }
-.on::before { opacity: 0.95 !important; }
+button.glass:active { transform: scale(0.97); }
+/* the chosen colour and brush: a brighter ring (always visible, nothing hover-only) */
+.on { box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.55), inset 0 0 0 2px rgba(255, 228, 242, 0.85), inset 0 0 30px rgba(255, 150, 200, 0.22),
+  0 0 0 4px rgba(255, 170, 215, 0.2), 0 0 34px rgba(255, 92, 154, 0.38), 0 14px 40px rgba(6, 2, 4, 0.45) !important; }
+.on::before { opacity: 1 !important; }
 
+.panel { position: fixed; z-index: 10; }
+.hidden { display: none !important; }
 
-/* the pieces drawn in HTML on top of the scene (photo, drawing canvas, QR) */
-.piececanvas { position: fixed; z-index: 5; display: none; }
-.close { position: fixed; z-index: 15; top: 26px; right: 26px; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; }
-.close svg { width: 22px; height: 22px; }
+/* LEFT · the drawing tools, always visible */
+.tray { padding: 16px; border-radius: 30px; display: flex; flex-direction: column; gap: var(--tg, 18px); width: calc(var(--u) * 2 + 44px); }
+.swatches { display: flex; flex-direction: column; gap: var(--sg, 10px); }
+.swatch { height: var(--u); border-radius: 24px; display: flex; align-items: center; gap: 14px; padding: 0 16px; font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
+.swatch i { flex: none; width: 30px; height: calc(var(--u) * 0.62); border-radius: 15px; position: relative;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.6) 0 18%, var(--c) 34% 72%, rgba(0, 0, 0, 0.14) 100%), var(--c);
+  box-shadow: 0 0 12px var(--c), 0 0 30px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.swatch i::after { content: ''; position: absolute; left: 6px; right: 6px; top: 6px; height: 16px; border-radius: 8px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), transparent); }
+.swatch.on i { box-shadow: 0 0 0 3px rgba(255, 245, 250, 0.95), 0 0 18px var(--c), 0 0 46px var(--c); }
+.brushes { display: flex; gap: 12px; }
+.brush { width: var(--u); height: var(--u); border-radius: 24px; display: grid; place-items: center; align-content: center; gap: 4px; font-size: 12.5px; font-weight: 500; }
+.brush svg { width: calc(var(--u) * 0.42); height: calc(var(--u) * 0.42); overflow: visible; }
+.actions { display: flex; gap: 12px; }
+.act { flex: 1; height: calc(var(--u) * 0.62); border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 500; }
+.act svg { width: 18px; height: 18px; }
 
-.layer { position: fixed; z-index: 10; display: none; }
-.screen-empty .choices, .screen-draw .tray, .screen-image .card, .screen-camera .shoot { display: flex; }
-
-/* 1 · Image / Draw */
-.choices { gap: 18px; }
-.choice { width: var(--cw, 150px); height: var(--ch, 160px); border-radius: 30px; display: grid; place-items: center; align-content: center; gap: 12px; font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
-.choice svg { width: 64px; height: 64px; overflow: visible; }
-
-/* 2 · draw tray */
-.tray { flex-direction: column; gap: 18px; padding: 20px; border-radius: 28px; width: 252px; }
-.tray h4 { margin: 0 0 10px; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--faint); }
-.sticks { display: flex; justify-content: space-between; padding: 4px 6px 2px; }
-.stick { width: 26px; height: 56px; border-radius: 13px; border: 0; cursor: pointer; position: relative; transition: transform 0.3s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.3s;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 18%, var(--c) 30% 70%, rgba(0, 0, 0, 0.12) 100%), var(--c);
-  box-shadow: 0 0 10px var(--c), 0 0 24px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
-.stick::after { content: ''; position: absolute; left: 5px; right: 5px; top: 5px; height: 14px; border-radius: 8px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), transparent); }
-.stick:hover { transform: translateY(-3px); }
-.stick.on { transform: translateY(-4px) scale(1.06); box-shadow: 0 0 0 2px rgba(255, 245, 250, 0.95), 0 0 0 6px color-mix(in srgb, var(--c) 35%, transparent), 0 0 18px var(--c), 0 0 40px var(--c) !important; }
-.brushes { display: flex; gap: 10px; }
-.brush { flex: 1; border-radius: 20px; padding: 10px 8px 10px; display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
-.brush svg { width: 34px; height: 34px; overflow: visible; }
-.brush canvas { width: 92px; height: 30px; display: block; }
-.actions { display: flex; gap: 8px; }
-.act { flex: 1; height: 42px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 500; }
-.act svg { width: 16px; height: 16px; }
-.act.done { background: linear-gradient(150deg, rgba(255, 160, 205, 0.32), rgba(167, 123, 255, 0.18) 60%, rgba(40, 16, 28, 0.3)); }
-
-/* 5 · camera: a round glass shutter, Back, and a quiet line of text */
-.shoot { align-items: center; gap: 18px; }
-.shutter { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; }
-.shutter i { width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff6fa, #ffb3d4 55%, #ff5c9a);
-  box-shadow: 0 0 18px rgba(255, 92, 154, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.6); transition: transform 0.2s; }
+/* RIGHT · the QR code and the camera, always visible */
+.right { display: flex; flex-direction: column; align-items: center; gap: 26px; width: 250px; }
+.qrcard { width: 100%; padding: 18px 18px 16px; border-radius: 28px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.qrcard .qrwrap { padding: 8px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgba(255, 210, 232, 0.4), 0 0 34px rgba(255, 92, 154, 0.22); }
+.qrcard canvas { display: block; width: 138px; height: 138px; image-rendering: pixelated; }
+.qrcard b { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 25px; line-height: 1.05; text-align: center; }
+.cam { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.lens { width: 184px; height: 184px; border-radius: 50%; padding: 8px; }
+.lens canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.lens .ring { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.live { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 700; letter-spacing: 0.2em; color: var(--soft); display: flex; align-items: center; gap: 5px; }
+.live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #ff5c7a; box-shadow: 0 0 8px #ff5c7a; }
+.camrow { display: flex; align-items: center; gap: 16px; }
+.shutter { width: var(--u); height: var(--u); border-radius: 50%; display: grid; place-items: center; }
+.shutter i { width: 66%; height: 66%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff6fa, #ffb3d4 55%, #ff5c9a);
+  box-shadow: 0 0 20px rgba(255, 92, 154, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.6); transition: transform 0.2s; }
 .shutter:active i { transform: scale(0.9); }
-.hintline { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
-.flash { animation: flash 0.5s ease-out; }
-@keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.retake { height: calc(var(--u) * 0.62); padding: 0 22px 0 18px; border-radius: 999px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.retake svg { width: 18px; height: 18px; }
 
-/* 3 · QR card */
-.card { flex-direction: column; align-items: center; gap: 14px; padding: 26px 30px 22px; border-radius: 30px; }
-.card .qrwrap { padding: 10px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(255, 210, 232, 0.4), 0 0 40px rgba(255, 92, 154, 0.25); }
-.card canvas { display: block; width: 196px; height: 196px; image-rendering: pixelated; }
-.card b { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 30px; line-height: 1; }
-.card span { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
-.back { height: 40px; padding: 0 18px 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; margin-top: 4px; }
-.back svg { width: 16px; height: 16px; }
+/* BELOW · Done */
+.done { height: calc(var(--u) * 0.92); width: 270px; border-radius: 999px; font-size: 20px; font-weight: 500; letter-spacing: 0.04em;
+  background: linear-gradient(150deg, rgba(255, 160, 205, 0.3), rgba(167, 123, 255, 0.16) 60%, rgba(40, 16, 28, 0.3)); }
+.done span { display: inline-flex; align-items: center; gap: 10px; }
+.done svg { width: 24px; height: 24px; }
+
+/* CORNER · close */
+.close { top: 24px; right: 24px; width: 90px; height: 90px; border-radius: 50%; display: grid; place-items: center; }
+.close svg { width: 26px; height: 26px; }
+
+/* the canvases that sit on the piece: photo, the live camera during the countdown, and the drawing */
+.oncanvas { position: fixed; z-index: 5; pointer-events: none; }
+#ink { pointer-events: auto; cursor: crosshair; }
+.count { position: fixed; z-index: 8; pointer-events: none; display: grid; place-items: center; font-family: var(--serif); font-style: italic; font-weight: 400; color: #fff4f8;
+  text-shadow: 0 0 30px rgba(255, 120, 180, 0.9), 0 0 80px rgba(167, 123, 255, 0.6); }
+.count.tick { animation: tick 1s ease-out; }
+@keyframes tick { 0% { transform: scale(1.25); opacity: 0; } 18% { opacity: 1; } 100% { transform: scale(0.92); opacity: 0.85; } }
+.flash { position: fixed; inset: 0; z-index: 30; background: #fff3f8; opacity: 0; pointer-events: none; }
+.flash.go { animation: flash 0.6s ease-out; }
+@keyframes flash { 0% { opacity: 0.75; } 100% { opacity: 0; } }
+.sent { animation: sent 1s ease-in forwards; }
+@keyframes sent { to { transform: translateY(-40px) scale(0.6); opacity: 0; } }
+
+/* the preview switch: only for looking at the 5 screens, not part of the design */
+.pv { position: fixed; z-index: 40; right: 18px; bottom: 16px; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 999px;
+  background: rgba(20, 8, 14, 0.5); box-shadow: inset 0 0 0 1px rgba(255, 210, 232, 0.12); font-size: 11px; color: var(--faint); opacity: 0.75; }
+.pv span { padding: 0 6px 0 4px; letter-spacing: 0.14em; text-transform: uppercase; font-size: 9px; }
+.pv button { border: 0; background: transparent; color: var(--faint); font: 600 11px/1 var(--font); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; }
+.pv button.sel { color: #fff; background: rgba(255, 200, 228, 0.16); }
 </style>
 </head>
-<body class="screen-empty">
+<body>
 <svg id="scene" aria-hidden="true"></svg>
-<canvas id="photo" class="piececanvas"></canvas>
-<canvas id="ink" class="piececanvas"></canvas>
-<canvas id="cam" class="piececanvas"></canvas>
+<canvas id="photo" class="oncanvas"></canvas>
+<canvas id="livepiece" class="oncanvas"></canvas>
+<canvas id="ink" class="oncanvas"></canvas>
+<div class="count" id="count"></div>
 <div class="vignette"></div>
 
-
-<button class="close glass" id="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round"/></svg></button>
-
-<!-- 1 · Image and Draw -->
-<div class="layer choices" id="choices">
-  <button class="choice glass" data-go="image" type="button">
-    <svg viewBox="0 0 64 64"><use href="#icon-image"/></svg>Image
-  </button>
-  <button class="choice glass" data-go="draw" type="button">
-    <svg viewBox="0 0 64 64"><use href="#icon-draw"/></svg>Draw
-  </button>
-  <button class="choice glass" data-go="camera" type="button">
-    <svg viewBox="0 0 64 64"><use href="#icon-camera"/></svg>Camera
-  </button>
-</div>
-
-<!-- 5 · take a picture with the webcam -->
-<div class="layer shoot" id="shoot">
-  <button class="shutter glass" id="shutter" type="button" aria-label="Take the picture"><i></i></button>
-  <span class="hintline">Look into the camera</span>
-  <button class="back glass" data-go="empty" type="button"><svg viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
-</div>
-
-<!-- 2 · the drawing tray -->
-<div class="layer tray glass" id="tray">
-  <div><h4>Colour</h4><div class="sticks" id="sticks"></div></div>
-  <div><h4>Brush</h4>
-    <div class="brushes">
-      <button class="brush glass on" data-b="neon" type="button"><svg viewBox="0 0 40 40"><use href="#icon-neon"/></svg>Neon line<canvas width="184" height="60"></canvas></button>
-      <button class="brush glass" data-b="sparkle" type="button"><svg viewBox="0 0 40 40"><use href="#icon-sparkle"/></svg>Sparkle<canvas width="184" height="60"></canvas></button>
-    </div>
+<!-- LEFT: the drawing tools -->
+<div class="panel tray glass" id="tray">
+  <div class="swatches" id="swatches"></div>
+  <div class="brushes">
+    <button class="brush glass on" data-b="neon" type="button"><svg viewBox="0 0 40 40"><use href="#icon-neon"/></svg>Neon line</button>
+    <button class="brush glass" data-b="sparkle" type="button"><svg viewBox="0 0 40 40"><use href="#icon-sparkle"/></svg>Sparkle</button>
   </div>
   <div class="actions">
     <button class="act glass" id="undo" type="button"><svg viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-2" fill="none" stroke="url(#iconRim)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Undo</button>
-    <button class="act glass" id="clear" type="button">Clear</button>
-    <button class="act glass done" id="done" type="button">Done</button>
+    <button class="act glass" id="clear" type="button"><svg viewBox="0 0 24 24"><path d="M6 7h12M9.5 7V5.5h5V7M8 7l.8 11.5h6.4L16 7" fill="none" stroke="url(#iconRim)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear</button>
   </div>
 </div>
 
-<!-- 3 · the QR card -->
-<div class="layer card glass" id="card">
-  <div class="qrwrap"><canvas id="qr" width="29" height="29"></canvas></div>
-  <b>Scan to add a photo</b>
-  <span>Place 42</span>
-  <button class="back glass" data-go="empty" type="button"><svg viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+<!-- RIGHT: the QR code and the camera -->
+<div class="panel right" id="right">
+  <div class="qrcard glass">
+    <div class="qrwrap"><canvas id="qr" width="29" height="29"></canvas></div>
+    <b>Scan to add a photo</b>
+  </div>
+  <div class="cam">
+    <div class="lens glass"><canvas id="lens"></canvas><svg class="ring" viewBox="0 0 100 100"><circle id="ringArc" cx="50" cy="50" r="48" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round" stroke-dasharray="0 302" transform="rotate(-90 50 50)"/></svg><span class="live">LIVE</span></div>
+    <div class="camrow">
+      <button class="shutter glass" id="shutter" type="button" aria-label="Take a photo"><i></i></button>
+      <button class="retake glass hidden" id="retake" type="button"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="url(#iconRim)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Retake</button>
+    </div>
+  </div>
 </div>
 
-<!-- glass icons: a frosted body, a thin iridescent rim and a soft highlight -->
+<!-- BELOW: Done -->
+<button class="panel done glass" id="done" type="button"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="url(#iconRim)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</span></button>
+
+<!-- CORNER: close -->
+<button class="panel close glass" id="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round"/></svg></button>
+
+<div class="flash" id="flash"></div>
+
+<!-- the preview switch (not part of the design) -->
+<div class="pv" id="pv"><span>Preview</span>
+  <button data-s="1" class="sel" title="Empty place">1</button><button data-s="2" title="Drawing">2</button><button data-s="3" title="Camera countdown">3</button><button data-s="4" title="Photo taken">4</button><button data-s="5" title="A piece with a photo">5</button>
+</div>
+
+<!-- glass icons -->
 <svg width="0" height="0" style="position:absolute">
   <defs>
     <linearGradient id="iconRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc2a0"/><stop offset=".45" stop-color="#ff8fbf"/><stop offset=".8" stop-color="#c7a8ff"/><stop offset="1" stop-color="#a8c0ff"/></linearGradient>
     <linearGradient id="iconBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2f8" stop-opacity=".55"/><stop offset=".55" stop-color="#ffb3d4" stop-opacity=".16"/><stop offset="1" stop-color="#a77bff" stop-opacity=".22"/></linearGradient>
-    <radialGradient id="iconSun" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff6e8"/><stop offset=".5" stop-color="#ffb070" stop-opacity=".9"/><stop offset="1" stop-color="#ff5c9a" stop-opacity=".2"/></radialGradient>
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <g id="icon-image">
-      <rect x="8" y="12" width="48" height="40" rx="11" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.6"/>
-      <circle cx="40" cy="25" r="5.5" fill="url(#iconSun)" filter="url(#soft)"/>
-      <path d="M12 47l12-13a3 3 0 0 1 4.3 0L36 42l5-5a3 3 0 0 1 4.2 0L53 45" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M14 18c4-3 14-4 20-3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
-    </g>
-    <g id="icon-draw">
-      <path d="M14 50c6-1 9-6 14-6 4 0 5 4 10 3" fill="none" stroke="#ff79b8" stroke-width="3" stroke-linecap="round" filter="url(#soft)" opacity=".9"/>
-      <rect x="31" y="6" width="12" height="36" rx="6" transform="rotate(38 37 24)" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.6"/>
-      <path d="M22.5 37.5l-3.5 8 8-3.5" fill="url(#iconSun)" stroke="url(#iconRim)" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="M40.5 11.5l4 3.2" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
-    </g>
-    <g id="icon-camera">
-      <path d="M22 17l3-5h14l3 5" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.6" stroke-linejoin="round"/>
-      <rect x="8" y="17" width="48" height="34" rx="11" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.6"/>
-      <circle cx="32" cy="34" r="10" fill="none" stroke="url(#iconRim)" stroke-width="1.8"/>
-      <circle cx="32" cy="34" r="5.5" fill="url(#iconSun)" filter="url(#soft)"/>
-      <circle cx="47" cy="24" r="1.8" fill="#ffd1e6" filter="url(#soft)"/>
-      <path d="M13 23c3-2 8-3 12-3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
-    </g>
     <g id="icon-neon">
       <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="#ff5c9a" stroke-opacity=".35" stroke-width="8" stroke-linecap="round" filter="url(#soft)"/>
       <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="url(#iconRim)" stroke-width="3.4" stroke-linecap="round"/>
@@ -191,6 +184,7 @@ button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 
 </svg>
 
 <script>
+const $ = s => document.querySelector(s);
 // ---------- the stamp shape: the same outline as the house (notches as wide as the tabs) ----------
 const STAMP = { tab: { hw: 0.046, h: 0.039 }, notch: { hw: 0.046, h: 0.039 }, at: [0.128, 0.377, 0.622, 0.870], top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN' };
 function outline(body) {
@@ -209,56 +203,53 @@ function outline(body) {
 }
 const pathAt = (body, cx, cy) => outline(body).map((p, i) => (i ? 'L' : 'M') + (cx + p[0]).toFixed(1) + ' ' + (cy - p[1]).toFixed(1)).join('') + 'Z';
 
-// ---------- glow-stick colours (the 5 asked for) ----------
-const COLOURS = [
-  { name: 'Neon pink', c: '#ff4fa8' }, { name: 'Electric blue', c: '#4f8dff' }, { name: 'Lime green', c: '#a8ff5a' },
-  { name: 'Orange', c: '#ff8a3c' }, { name: 'Violet', c: '#a96bff' },
-];
-let colour = COLOURS[0].c, brush = 'neon', screen = 'empty';
+// ---------- the 5 glow-stick colours (a colour and a brush are always chosen: touching the piece always draws) ----------
+const COLOURS = [{ name: 'Pink', c: '#ff4fa8' }, { name: 'Blue', c: '#4f8dff' }, { name: 'Lime', c: '#a8ff5a' }, { name: 'Orange', c: '#ff8a3c' }, { name: 'Violet', c: '#a96bff' }];
+const state = { colour: COLOURS[0].c, brush: 'neon', photo: false, photoKind: 'camera', shotAt: 0, strokes: [], screen: 1, counting: false };
 
-// ---------- layout ----------
-const $ = s => document.querySelector(s);
+// ---------- layout: everything fits a laptop screen, with targets of about 90-100 px ----------
 let L = {};
 function layout() {
-  const W = innerWidth, H = innerHeight, wide = W > H * 1.25;
-  // the big piece: about 60% of the screen; in a tall, narrow window it leaves room below for the buttons or tray
-  const room = screen === 'draw' ? 345 : screen === 'empty' ? 175 : screen === 'camera' ? 100 : 0;   // the tray, the buttons, the shutter row, or nothing
-  const S = wide ? Math.min(H * 0.6, W * 0.5) : Math.max(160, Math.min(W * 0.78, H * 0.6, H - 90 - 14 - room - 16));
-  const cx = wide ? W * 0.43 : W / 2, cy = wide ? H * 0.52 : 90 + S / 2;
-  L = { W, H, S, cx, cy, wide };
+  const W = innerWidth, H = innerHeight, short = H < 780, m = short ? 16 : 24;
+  // one target (a colour, a brush, the shutter). On a short screen the gaps inside the tray get a little
+  // tighter first, so the targets themselves stay at least 90 px.
+  const tg = short ? 12 : 18, sgK = short ? 0.06 : 0.11;
+  const u = Math.round(Math.max(72, Math.min(100, (H - 2 * m - 32 - 2 * tg - 4) / (5 + 4 * sgK + 1 + 0.62))));
+  const root = document.documentElement.style;
+  root.setProperty('--u', u + 'px'); root.setProperty('--tg', tg + 'px'); root.setProperty('--sg', Math.round(u * sgK) + 'px');
+  const trayW = 2 * u + 44, rightW = 250, gap = Math.max(36, Math.min(64, W * 0.04)), doneH = u * 0.92;
+  const solo = state.screen === 5;                                              // a piece with a photo: nothing beside it
+  let S, cx, cy;
+  if (solo) { S = Math.min(H * 0.66, W * 0.6); cx = W / 2; cy = H / 2; }
+  else {
+    const left = m + trayW + gap, right = W - m - rightW - gap;
+    S = Math.max(220, Math.min(right - left, H - 2 * m - doneH - 22, H * 0.68));
+    cx = (left + right) / 2; cy = m + (H - 2 * m - doneH - 22) / 2;
+  }
+  L = { W, H, S, cx, cy, u, m };
   drawScene();
-  // the HTML parts that sit on the piece: photo, drawing canvas
-  for (const id of ['photo', 'ink', 'cam']) {
-    const c = $('#' + id), pad = S * 0.06, size = S + pad * 2;
+  for (const id of ['photo', 'livepiece', 'ink']) {
+    const c = $('#' + id), size = S * 1.1;
     c.style.left = (cx - size / 2) + 'px'; c.style.top = (cy - size / 2) + 'px'; c.style.width = c.style.height = size + 'px';
-    c.width = c.height = Math.round(size * devicePixelRatio);
+    c.width = c.height = Math.round(size * Math.min(2, devicePixelRatio));
     c.style.clipPath = `path('${pathAt(S * 0.985, size / 2, size / 2)}')`;
   }
-  paintPhoto(); redrawInk(); paintCam();
-  const right = cx + S / 2 + S * 0.16, below = cy + S / 2 + 14;
-  const place = (el, x, y, anchorX = 0, anchorY = 0.5) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.transform = `translate(${-anchorX * 100}%, ${-anchorY * 100}%)`; };
-  const ch = $('#choices');
-  if (wide) {   // three buttons in a column beside the piece, sized to fit its height
-    const bh = Math.min(160, (S + 40) / 3 - 12); ch.style.setProperty('--ch', bh + 'px'); ch.style.setProperty('--cw', Math.min(150, bh * 0.95 + 10) + 'px'); ch.style.gap = '14px';
-    place(ch, right, cy, 0, 0.5); ch.style.flexDirection = 'column'; place($('#tray'), right, cy, 0, 0.5); place($('#shoot'), right, cy, 0, 0.5); $('#shoot').style.flexDirection = 'column';
-  } else {      // three buttons in a row below the piece, sized to fit the width
-    const bw = Math.min(150, (W - 48) / 3 - 12); ch.style.setProperty('--cw', bw + 'px'); ch.style.setProperty('--ch', '160px'); ch.style.gap = '14px';
-    place(ch, cx, below, 0.5, 0); ch.style.flexDirection = 'row'; place($('#tray'), cx, cy + S / 2 + 14, 0.5, 0); place($('#shoot'), cx, below, 0.5, 0); $('#shoot').style.flexDirection = 'row';
-  }
-  place($('#card'), cx, cy, 0.5, 0.5);
+  const cnt = $('#count'); cnt.style.left = (cx - S / 2) + 'px'; cnt.style.top = (cy - S / 2) + 'px'; cnt.style.width = cnt.style.height = S + 'px'; cnt.style.fontSize = (S * 0.55) + 'px';
+  const tray = $('#tray'); tray.style.left = m + 'px'; tray.style.top = (H / 2) + 'px'; tray.style.transform = 'translateY(-50%)';
+  const r = $('#right'); r.style.right = m + 'px'; r.style.top = Math.max(m + 90 + 12, H / 2 - r.offsetHeight / 2) + 'px'; $('#close').style.top = $('#close').style.right = m + 'px';
+  const d = $('#done'); d.style.left = (cx - 135) + 'px'; d.style.top = (cy + S / 2 + 22) + 'px';
+  paintPhoto(); redrawInk();
 }
 
-// ---------- the scene: the big glass piece and its dimmed neighbours ----------
+// ---------- the scene: the big glass piece and its dimmed, joined neighbours ----------
 function drawScene() {
   const { W, H, S, cx, cy } = L, svg = $('#scene');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   let n = '';
-  // neighbours: the joined pieces of the wall around it, dim and soft (a few hold photos)
   for (let gy = -3; gy <= 3; gy++) for (let gx = -4; gx <= 4; gx++) {
     if (!gx && !gy) continue;
-    const x = cx + gx * S, y = cy + gy * S, d = Math.hypot(gx, gy), has = ((gx * 7 + gy * 13 + 40) % 5) === 0;
-    const op = Math.max(0, 0.42 - d * 0.07);
-    n += `<path d="${pathAt(S, x, y)}" fill="${has ? 'url(#nPhoto)' : 'url(#nGlass)'}" fill-opacity="${op * 1.4}" stroke="url(#rim)" stroke-opacity="${op}" stroke-width="1.2"/>`;
+    const d = Math.hypot(gx, gy), has = ((gx * 7 + gy * 13 + 40) % 5) === 0, op = Math.max(0, 0.36 - d * 0.07);
+    n += `<path d="${pathAt(S, cx + gx * S, cy + gy * S)}" fill="${has ? 'url(#nPhoto)' : 'url(#nGlass)'}" fill-opacity="${op * 1.4}" stroke="url(#rim)" stroke-opacity="${op}" stroke-width="1.2"/>`;
   }
   const main = pathAt(S, cx, cy);
   svg.innerHTML = `
@@ -266,54 +257,63 @@ function drawScene() {
     <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".75" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
     <linearGradient id="nGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ab8" stop-opacity=".22"/><stop offset="1" stop-color="#6b3a5a" stop-opacity=".14"/></linearGradient>
     <radialGradient id="nPhoto" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#ffc98a" stop-opacity=".55"/><stop offset=".6" stop-color="#b8566a" stop-opacity=".35"/><stop offset="1" stop-color="#3a1a2a" stop-opacity=".25"/></radialGradient>
-    <linearGradient id="mainGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9ea" stop-opacity=".16"/><stop offset=".5" stop-color="#ff8cbc" stop-opacity=".07"/><stop offset="1" stop-color="#9a6bff" stop-opacity=".12"/></linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="mainGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9ea" stop-opacity=".14"/><stop offset=".5" stop-color="#ff8cbc" stop-opacity=".06"/><stop offset="1" stop-color="#9a6bff" stop-opacity=".1"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <filter id="blurN"><feGaussianBlur stdDeviation="2.4"/></filter>
     <filter id="glowRim" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <clipPath id="mainClip"><path d="${main}"/></clipPath>
   </defs>
   <g filter="url(#blurN)">${n}</g>
-  <g>
-    <path d="${main}" fill="rgba(42,20,28,0.55)"/>
-    <path d="${main}" fill="url(#mainGlass)"/>
-    <g clip-path="url(#mainClip)"><rect x="${cx - S}" y="${cy - S / 2}" width="${S * 2}" height="${S}" fill="url(#sheen)"/></g>
-    <path d="${main}" fill="none" stroke="url(#rim)" stroke-width="7" stroke-opacity=".28" filter="url(#glowRim)"/>
-    <path d="${main}" fill="none" stroke="url(#rim)" stroke-width="1.8"/>
-    <path d="${pathAt(S * 0.955, cx, cy)}" fill="none" stroke="#ffe3f0" stroke-opacity=".14" stroke-width="1"/>
-  </g>`;
+  <path d="${main}" fill="rgba(30,13,20,0.62)"/>
+  <path d="${main}" fill="url(#mainGlass)"/>
+  <g clip-path="url(#mainClip)"><rect x="${cx - S}" y="${cy - S / 2}" width="${S * 2}" height="${S}" fill="url(#sheen)"/></g>
+  <path d="${main}" fill="none" stroke="url(#rim)" stroke-width="7" stroke-opacity=".26" filter="url(#glowRim)"/>
+  <path d="${main}" fill="none" stroke="url(#rim)" stroke-width="1.8"/>
+  <path d="${pathAt(S * 0.955, cx, cy)}" fill="none" stroke="#ffe3f0" stroke-opacity=".12" stroke-width="1"/>`;
 }
 
-// ---------- 4 · a photo in the piece (a placeholder scene: a lamp in a window at dusk) ----------
+// ---------- the photo on the piece (placeholder: a lamp in a window at dusk) ----------
 function paintPhoto() {
   const c = $('#photo'), x = c.getContext('2d'), w = c.width, h = c.height;
+  if (state.photoKind === 'camera') {   // the picture the camera just took: a still of the live view, with a soft warm grade
+    paintLive(c, state.shotAt || 0, false);
+    const warm = x.createLinearGradient(0, 0, 0, h); warm.addColorStop(0, 'rgba(255,170,120,0.10)'); warm.addColorStop(1, 'rgba(120,50,90,0.18)');
+    x.fillStyle = warm; x.fillRect(0, 0, w, h); return;
+  }
   const sky = x.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#3b1d3c'); sky.addColorStop(0.55, '#c0566a'); sky.addColorStop(0.8, '#ffb070'); sky.addColorStop(1, '#4a2230');
   x.fillStyle = sky; x.fillRect(0, 0, w, h);
-  x.fillStyle = 'rgba(40,16,28,0.85)';                                        // roofs
-  x.beginPath(); x.moveTo(0, h * 0.78); for (let i = 0; i <= 10; i++) { const X = i / 10 * w; x.lineTo(X, h * (0.7 + 0.06 * Math.sin(i * 2.3))); x.lineTo(X + w * 0.05, h * (0.66 + 0.05 * Math.cos(i * 1.7))); } x.lineTo(w, h); x.lineTo(0, h); x.fill();
-  const g = x.createRadialGradient(w * 0.62, h * 0.58, 0, w * 0.62, h * 0.58, w * 0.45); g.addColorStop(0, 'rgba(255,214,150,0.85)'); g.addColorStop(1, 'rgba(255,140,90,0)');
-  x.fillStyle = g; x.fillRect(0, 0, w, h);                                     // the lamp's glow
-  x.fillStyle = '#ffe2b0'; x.beginPath(); x.moveTo(w * 0.56, h * 0.52); x.lineTo(w * 0.68, h * 0.52); x.lineTo(w * 0.65, h * 0.44); x.lineTo(w * 0.59, h * 0.44); x.fill();
-  x.fillStyle = 'rgba(30,12,20,0.8)'; x.fillRect(w * 0.615, h * 0.52, w * 0.01, h * 0.12); x.fillRect(w * 0.59, h * 0.64, w * 0.06, h * 0.012);
-  const v = x.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(22,10,16,0.55)');
+  x.fillStyle = 'rgba(40,16,28,0.88)';
+  x.beginPath(); x.moveTo(0, h);
+  for (let i = 0; i <= 8; i++) { const X0 = i / 8 * w, X1 = X0 + w / 8, top = h * (0.66 + 0.05 * Math.sin(i * 2.1)); x.lineTo(X0, top + h * 0.05); x.lineTo(X0 + w / 16, top); x.lineTo(X1, top + h * 0.05); }
+  x.lineTo(w, h); x.fill();
+  const g = x.createRadialGradient(w * 0.6, h * 0.55, 0, w * 0.6, h * 0.55, w * 0.42); g.addColorStop(0, 'rgba(255,214,150,0.85)'); g.addColorStop(1, 'rgba(255,140,90,0)');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#ffe2b0'; x.beginPath(); x.moveTo(w * 0.54, h * 0.5); x.lineTo(w * 0.66, h * 0.5); x.lineTo(w * 0.63, h * 0.42); x.lineTo(w * 0.57, h * 0.42); x.fill();
+  x.fillStyle = 'rgba(30,12,20,0.85)'; x.fillRect(w * 0.595, h * 0.5, w * 0.01, h * 0.13); x.fillRect(w * 0.57, h * 0.63, w * 0.06, h * 0.012);
+  const v = x.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(22,10,16,0.5)');
   x.fillStyle = v; x.fillRect(0, 0, w, h);
 }
 
-// ---------- 5 · the camera viewfinder (placeholder: the real house shows the live webcam here) ----------
-function paintCam() {
-  const c = $('#cam'), x = c.getContext('2d'), w = c.width, h = c.height;
-  const g = x.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, w * 0.7); g.addColorStop(0, '#6a4048'); g.addColorStop(0.6, '#3a2028'); g.addColorStop(1, '#1e0e14');
+// ---------- the live camera (placeholder: a soft person, gently moving, mirrored like a selfie) ----------
+function paintLive(c, t, round) {
+  const x = c.getContext('2d'), w = c.width, h = c.height, sway = Math.sin(t / 900) * w * 0.012, breathe = Math.sin(t / 1300) * h * 0.006;
+  const g = x.createRadialGradient(w * 0.5, h * 0.4, 0, w * 0.5, h * 0.5, w * 0.72); g.addColorStop(0, '#7a4a50'); g.addColorStop(0.6, '#40232c'); g.addColorStop(1, '#1e0e14');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
-  x.fillStyle = 'rgba(255,214,190,0.16)';                                       // a soft, out-of-focus person
-  x.beginPath(); x.arc(w * 0.5, h * 0.42, w * 0.13, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(w * 0.5, h * 0.86, w * 0.27, h * 0.24, 0, 0, 7); x.fill();
-  x.strokeStyle = 'rgba(255,230,242,0.55)'; x.lineWidth = Math.max(2, w * 0.006); x.lineCap = 'round';   // corner marks of a viewfinder
-  const m = w * 0.16, k = w * 0.07;
-  for (const [ax, ay, sx, sy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) { x.beginPath(); x.moveTo(ax, ay + sy * k); x.lineTo(ax, ay); x.lineTo(ax + sx * k, ay); x.stroke(); }
+  const wl = x.createLinearGradient(w * 0.75, 0, w, 0); wl.addColorStop(0, 'rgba(255,190,140,0)'); wl.addColorStop(1, 'rgba(255,190,140,0.22)'); x.fillStyle = wl; x.fillRect(0, 0, w, h);   // a window to one side
+  x.fillStyle = 'rgba(255,214,192,0.42)';
+  x.beginPath(); x.ellipse(w * 0.5 + sway, h * (round ? 0.44 : 0.4) + breathe, w * 0.14, h * 0.17, 0, 0, 7); x.fill();
+  x.fillStyle = 'rgba(160,90,110,0.55)';
+  x.beginPath(); x.ellipse(w * 0.5 + sway * 0.6, h * (round ? 0.98 : 0.92) + breathe, w * 0.32, h * 0.28, 0, 0, 7); x.fill();
+  x.fillStyle = 'rgba(60,24,34,0.5)'; x.beginPath(); x.ellipse(w * 0.5 + sway, h * (round ? 0.33 : 0.29) + breathe, w * 0.15, h * 0.08, 0, Math.PI, 0); x.fill();   // hair
 }
-$('#shutter').onclick = () => { const c = $('#cam'); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); setTimeout(() => { c.classList.remove('flash'); go('photo'); }, 450); };
+function liveLoop(t) {
+  const lens = $('#lens'); if (lens.width !== 336) { lens.width = lens.height = 336; }
+  paintLive(lens, t, true);
+  if (state.screen === 3 || state.counting) paintLive($('#livepiece'), t, false);
+  requestAnimationFrame(liveLoop);
+}
 
-// ---------- 2 · glowing strokes: a bright core, a soft halo, added together so overlaps glow brighter ----------
-let strokes = [], cur = null;
+// ---------- drawing: glowing strokes, a bright core and a soft halo, added together ----------
 function neon(x, pts, col, s) {
   x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
   const line = () => { x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke(); };
@@ -324,60 +324,61 @@ function neon(x, pts, col, s) {
 }
 function sparkle(x, pts, col, s, seed = 1) {
   x.save(); x.globalCompositeOperation = 'lighter';
-  let r = seed * 9301; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  let r = seed * 9301 + 7; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < pts.length; i += 2) {
     const [px, py] = pts[i], ox = (rnd() - 0.5) * 18 * s, oy = (rnd() - 0.5) * 18 * s, rad = (2 + rnd() * 5) * s;
     const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rad * 3); g.addColorStop(0, mixWhite(col, 0.8)); g.addColorStop(0.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g; x.globalAlpha = 0.85; x.beginPath(); x.arc(px + ox, py + oy, rad * 3, 0, 7); x.fill();
-    if (rnd() < 0.18) {                                                          // a tiny four-point spark
-      const L2 = (6 + rnd() * 6) * s; x.strokeStyle = mixWhite(col, 0.85); x.lineWidth = 1.2 * s; x.globalAlpha = 0.9; x.shadowColor = col; x.shadowBlur = 8 * s;
-      x.beginPath(); x.moveTo(px + ox - L2, py + oy); x.lineTo(px + ox + L2, py + oy); x.moveTo(px + ox, py + oy - L2); x.lineTo(px + ox, py + oy + L2); x.stroke(); x.shadowBlur = 0;
-    }
+    if (rnd() < 0.18) { const L2 = (6 + rnd() * 6) * s; x.strokeStyle = mixWhite(col, 0.85); x.lineWidth = 1.2 * s; x.globalAlpha = 0.9; x.shadowColor = col; x.shadowBlur = 8 * s;
+      x.beginPath(); x.moveTo(px + ox - L2, py + oy); x.lineTo(px + ox + L2, py + oy); x.moveTo(px + ox, py + oy - L2); x.lineTo(px + ox, py + oy + L2); x.stroke(); x.shadowBlur = 0; }
   }
   x.restore();
 }
 function mixWhite(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return `rgb(${Math.round(r + (255 - r) * k)},${Math.round(g + (255 - g) * k)},${Math.round(b + (255 - b) * k)})`; }
 function redrawInk() {
   const c = $('#ink'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
-  x.fillStyle = 'rgba(20,8,14,0.55)'; x.fillRect(0, 0, c.width, c.height);          // the piece darkens a little to become a canvas
   const s = c.width / 900;
-  for (const st of strokes) { const pts = st.pts.map(([u, v]) => [u * c.width, v * c.height]); (st.b === 'neon' ? neon : sparkle)(x, pts, st.c, s, st.seed); }
+  for (const st of state.strokes) { const pts = st.pts.map(([a, b]) => [a * c.width, b * c.height]); (st.b === 'neon' ? neon : sparkle)(x, pts, st.c, s, st.seed); }
 }
-// example drawing already on the piece
-function exampleStrokes() {
-  const wave = (y0, a, f, x0 = 0.2, x1 = 0.8) => Array.from({ length: 60 }, (_, i) => { const t = i / 59, u = x0 + (x1 - x0) * t; return [u, y0 + Math.sin(t * Math.PI * f) * a]; });
-  const loop = Array.from({ length: 80 }, (_, i) => { const t = i / 79 * Math.PI * 2; return [0.36 + 0.13 * Math.sin(t) * (1 + 0.15 * Math.cos(3 * t)), 0.4 - 0.12 * Math.cos(t) + 0.03 * Math.sin(2 * t)]; });
-  strokes = [
-    { b: 'neon', c: '#ff4fa8', pts: loop },
-    { b: 'neon', c: '#4f8dff', pts: wave(0.62, 0.06, 2.5, 0.22, 0.78) },
-    { b: 'sparkle', c: '#a8ff5a', seed: 3, pts: wave(0.3, 0.05, 1.5, 0.55, 0.8) },
-    { b: 'sparkle', c: '#ff8a3c', seed: 7, pts: wave(0.76, 0.03, 3, 0.3, 0.7) },
-    { b: 'neon', c: '#a96bff', pts: wave(0.48, 0.09, 1.2, 0.55, 0.78) },
-  ];
-}
-// try it: draw on the piece with the mouse
-const ink = $('#ink');
-ink.addEventListener('pointerdown', e => { if (screen !== 'draw') return; try { ink.setPointerCapture(e.pointerId); } catch {} cur = { b: brush, c: colour, seed: Math.random() * 100 | 0, pts: [] }; strokes.push(cur); add(e); });
-ink.addEventListener('pointermove', e => { if (cur) add(e); });
+const ink = $('#ink'); let cur = null;
+ink.addEventListener('pointerdown', e => { if (state.counting || state.screen === 5) return; try { ink.setPointerCapture(e.pointerId); } catch {} cur = { b: state.brush, c: state.colour, seed: Math.random() * 100 | 0, pts: [] }; state.strokes.push(cur); addPt(e); });
+ink.addEventListener('pointermove', e => { if (cur) addPt(e); });
 ink.addEventListener('pointerup', () => { cur = null; });
-function add(e) { const r = ink.getBoundingClientRect(); cur.pts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]); redrawInk(); }
-$('#undo').onclick = () => { strokes.pop(); redrawInk(); };
-$('#clear').onclick = () => { strokes = []; redrawInk(); };
-$('#done').onclick = () => go('photo');
+function addPt(e) { const r = ink.getBoundingClientRect(); cur.pts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]); redrawInk(); }
+$('#undo').onclick = () => { state.strokes.pop(); redrawInk(); };
+$('#clear').onclick = () => { state.strokes = []; redrawInk(); };
 
-// the tray: glow sticks and brushes (with a sample stroke of each)
-const sticks = $('#sticks');
-COLOURS.forEach((k, i) => { const b = document.createElement('button'); b.className = 'stick' + (i ? '' : ' on'); b.style.setProperty('--c', k.c); b.title = k.name; b.setAttribute('aria-label', k.name);
-  b.onclick = () => { colour = k.c; sticks.querySelectorAll('.stick').forEach(s => s.classList.toggle('on', s === b)); samples(); }; sticks.appendChild(b); });
-document.querySelectorAll('.brush').forEach(b => b.onclick = () => { brush = b.dataset.b; document.querySelectorAll('.brush').forEach(o => o.classList.toggle('on', o === b)); });
-function samples() {
-  document.querySelectorAll('.brush canvas').forEach(c => {
-    const x = c.getContext('2d'), pts = Array.from({ length: 40 }, (_, i) => [14 + i / 39 * 156, 30 + Math.sin(i / 39 * Math.PI * 2) * 12]);
-    x.clearRect(0, 0, c.width, c.height); (c.parentElement.dataset.b === 'neon' ? neon : sparkle)(x, pts, colour, 0.6, 5);
-  });
+// the tray: colour swatches (always one chosen) and brushes (always one chosen)
+const sw = $('#swatches');
+COLOURS.forEach(k => { const b = document.createElement('button'); b.className = 'swatch glass'; b.type = 'button'; b.style.setProperty('--c', k.c); b.innerHTML = `<i></i>${k.name}`; b.dataset.c = k.c;
+  b.onclick = () => pickColour(k.c); sw.appendChild(b); });
+function pickColour(c) { state.colour = c; sw.querySelectorAll('.swatch').forEach(s => s.classList.toggle('on', s.dataset.c === c)); }
+function pickBrush(b) { state.brush = b; document.querySelectorAll('.brush').forEach(o => o.classList.toggle('on', o.dataset.b === b)); }
+document.querySelectorAll('.brush').forEach(b => b.onclick = () => pickBrush(b.dataset.b));
+
+// ---------- the camera: shutter → 3-2-1 → the photo lands on the piece → Retake ----------
+const ring = $('#ringArc');
+function setRing(p) { ring.setAttribute('stroke-dasharray', `${(p * 301.6).toFixed(1)} 302`); }
+function countdown() {
+  if (state.counting) return;
+  state.counting = true; $('#livepiece').style.display = 'block'; $('#photo').style.display = 'none';
+  const cnt = $('#count'); let n = 3;
+  const step = () => {
+    if (n === 0) {
+      cnt.textContent = ''; setRing(0); $('#flash').classList.remove('go'); void $('#flash').offsetWidth; $('#flash').classList.add('go');
+      state.counting = false; state.photo = true; state.photoKind = 'camera'; state.shotAt = performance.now(); render(4, true); return;
+    }
+    cnt.textContent = n; cnt.classList.remove('tick'); void cnt.offsetWidth; cnt.classList.add('tick'); setRing((4 - n) / 3);
+    n--; setTimeout(step, 1000);
+  };
+  step();
 }
+$('#shutter').onclick = countdown;
+$('#retake').onclick = () => { state.photo = false; render(1, true); countdown(); };
+$('#done').onclick = () => { const parts = [$('#scene'), $('#photo'), $('#ink')]; parts.forEach(p => p.classList.add('sent')); setTimeout(() => { parts.forEach(p => p.classList.remove('sent')); state.strokes = []; state.photo = false; render(1); }, 1100); };
+$('#close').onclick = () => render(1);
 
-// ---------- 3 · a placeholder QR code ----------
+// ---------- a placeholder QR code ----------
 function paintQR() {
   const c = $('#qr'), x = c.getContext('2d'), n = 29; x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.fillStyle = '#1a0c14';
   let r = 7; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
@@ -386,21 +387,36 @@ function paintQR() {
   finder(1, 1); finder(n - 8, 1); finder(1, n - 8);
 }
 
-// ---------- switching screens ----------
-function go(s) {
-  screen = s; document.body.className = 'screen-' + s;
-  $('#photo').style.display = s === 'photo' ? 'block' : 'none';
-  $('#ink').style.display = s === 'draw' ? 'block' : 'none';
-  $('#ink').style.cursor = s === 'draw' ? 'crosshair' : 'default';
-  $('#cam').style.display = s === 'camera' ? 'block' : 'none';
-  $('#scene').style.opacity = s === 'image' ? 0.55 : 1;                           // the piece steps back behind the QR card
-  if (!L.wide) layout();                                                           // a narrow window: make room for this screen's buttons
+// ---------- the 5 screens ----------
+const examples = () => {
+  const wave = (y0, a, f, x0, x1) => Array.from({ length: 70 }, (_, i) => { const t = i / 69; return [x0 + (x1 - x0) * t, y0 + Math.sin(t * Math.PI * f) * a]; });
+  const loop = Array.from({ length: 90 }, (_, i) => { const t = i / 89 * Math.PI * 2; return [0.42 + 0.17 * Math.sin(t) * (1 + 0.12 * Math.cos(3 * t)), 0.38 - 0.14 * Math.cos(t) + 0.03 * Math.sin(2 * t)]; });
+  return [{ b: 'neon', c: '#ff4fa8', pts: loop }, { b: 'sparkle', c: '#4f8dff', seed: 4, pts: wave(0.7, 0.06, 2.2, 0.2, 0.8) }];
+};
+function render(n, keep) {
+  state.screen = n;
+  if (!keep) {
+    if (n === 1) { state.strokes = []; state.photo = false; pickColour(COLOURS[0].c); pickBrush('neon'); }
+    if (n === 2) { state.strokes = examples(); state.photo = false; pickColour('#4f8dff'); pickBrush('sparkle'); }   // the last stroke's colour and brush stay chosen
+    if (n === 3) { state.strokes = []; state.photo = false; }
+    if (n === 4) { state.strokes = []; state.photo = true; state.photoKind = 'camera'; }
+    if (n === 5) { state.strokes = []; state.photo = true; state.photoKind = 'scene'; }
+  }
+  const solo = n === 5;
+  for (const id of ['tray', 'right', 'done']) $('#' + id).classList.toggle('hidden', solo);
+  $('#retake').classList.toggle('hidden', !(state.photo && !solo));
+  $('#photo').style.display = state.photo ? 'block' : 'none';
+  $('#livepiece').style.display = n === 3 ? 'block' : 'none';
+  $('#ink').style.display = solo ? 'none' : 'block';
+  const cnt = $('#count');
+  if (n === 3 && !state.counting) { cnt.textContent = '2'; cnt.classList.remove('tick'); setRing(2 / 3); } else if (!state.counting) { cnt.textContent = ''; setRing(0); }
+  document.querySelectorAll('#pv button').forEach(b => b.classList.toggle('sel', +b.dataset.s === n));
+  layout();
 }
-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-$('#close').onclick = () => go('empty');
-addEventListener('keydown', e => { const k = { 1: 'empty', 2: 'draw', 3: 'image', 4: 'photo', 5: 'camera' }[e.key]; if (k) go(k); if (e.key === 'Escape') go('empty'); });
+document.querySelectorAll('#pv button').forEach(b => b.onclick = () => render(+b.dataset.s));
+addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '5') render(+e.key); if (e.key === 'Escape') render(1); });
 addEventListener('resize', layout);
-exampleStrokes(); paintQR(); layout(); samples(); go('empty');
+paintQR(); render(1); requestAnimationFrame(liveLoop);
 </script>
 </body>
 </html>
