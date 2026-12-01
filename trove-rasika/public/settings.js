@@ -67,5 +67,8 @@ export const SETTINGS = {
     steadiness: 1.4,
     // How quickly the cursor catches up when the hand moves fast. Higher = less lag on fast moves.
     catchUp: 6,
+    // When the cursor switches between your palm and your pointing fingertip (when you start or
+    // stop drawing), it glides to the new spot over this many seconds instead of jumping.
+    cursorGlide: 0.3,
   },
 };

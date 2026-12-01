@@ -97,14 +97,21 @@ export class HandTracker {
       t.changed = t.gesture !== prev;
       t.scale = t.scale == null ? scale : t.scale * 0.8 + scale * 0.2;
 
-      // Cursor: the index fingertip; palm centre for open hand / fist / thumbs.
+      // Cursor: the palm centre for every hand shape (open, fist, pinch, half-open), so pinching and
+      // opening on the spot doesn't move it. Only pointing one finger (drawing) uses the fingertip.
+      // Rasika's copy: the original moved the cursor to the fingertips while pinching and snapped back
+      // to the palm on opening, which made it jump. When it does switch (palm ↔ fingertip), the
+      // difference glides away over `cursorGlide` seconds instead of jumping.
       const lm = h.landmarks;
-      let p, src;
-      if (t.gesture === G.OPEN || t.gesture === G.FIST || t.gesture === G.THUMBS) { p = { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 }; src = 'palm'; }
-      else if (t.gesture === G.PINCH) { p = { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }; src = 'pinch'; }
-      else { p = lm[8]; src = 'tip'; }
-      if (src !== t.src) { t.fx.reset(); t.fy.reset(); t.src = src; }   // no streak when the cursor source jumps
-      t.x = t.fx.filter(p.x, now); t.y = t.fy.filter(p.y, now);
+      const palm = { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 };
+      const src = t.gesture === G.POINT ? 'tip' : 'palm', at = s => (s === 'tip' ? lm[8] : palm);
+      if (!t.off) t.off = { x: 0, y: 0 };
+      if (t.src && src !== t.src) { const a = at(t.src), b = at(src); t.off.x += a.x - b.x; t.off.y += a.y - b.y; }
+      t.src = src;
+      const k = Math.exp(-Math.max(0, now - (t.offT || now)) / (S.cursorGlide * 1000 / 3)); t.offT = now;
+      t.off.x *= k; t.off.y *= k;
+      const p = at(src);
+      t.x = t.fx.filter(p.x + t.off.x, now); t.y = t.fy.filter(p.y + t.off.y, now);
     }
     for (const id of unmatched) {
       const t = this.tracks.get(id);
