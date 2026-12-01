@@ -298,7 +298,7 @@ const uniforms = {
   uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: P * 0.9 },
   uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
-  uCalm: { value: CONFIG.calmGlass ? 1 : 0 }, uHoverGlow: { value: CONFIG.hoverGlow },   // Rasika: calm glass, hover light
+  uCalm: { value: CONFIG.calmGlass ? 1 : 0 }, uHoverGlow: { value: CONFIG.touchGlow },   // Rasika: calm glass, hover light
 };
 const glassVert = `
 attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade, aGlow;
@@ -414,9 +414,13 @@ void main(){
   col += vec3(1.0, 0.85, 0.7) * has * step(2.6, age) * exp(-max(age - 2.6, 0.0) * 1.8) * 0.7 * live;   // a soft flash as it lands (off with calm glass)
   col += vec3(1.0, 0.8, 0.6) * vFly * 2.5 * live; alpha = max(alpha, vFly);                                 // bright while it falls (off with calm glass; still visible)
   alpha = max(alpha, 0.16 * (1.0 - vGi)); col *= mix(1.0, mix(0.7, 0.45, has), sqrt(1.0 - vGi));   // loose pieces at the start: soft, not blinding
-  // the piece under your hand or the mouse: the same light as the old hover, faded in and out (aGlow)
+  // touch glow (aGlow, faded in and out): light blooming inside the glass where your hand touches it,
+  // in the house's own shifting iridescent colours (pal), with a brighter, softly glowing rim
   float hg = smoothstep(0.0, 1.0, vGlow) * uHoverGlow;
-  col = col * (1.0 + 0.5 * hg) + vec3(0.25, 0.2, 0.18) * hg; alpha = mix(alpha, max(alpha, 0.75), clamp(hg, 0.0, 1.0));
+  vec3 tint = pal(h + 0.12 * sin(uTime * 0.6 + vSeed * 6.0));
+  col = mix(col, col * (0.75 + 0.75 * tint), clamp(0.7 * hg, 0.0, 1.0));   // the glass takes on the shifting colours (colour, not white)
+  col += (tint * (0.16 + 0.22 * fres) + rim * 1.4) * hg;                    // light inside the glass, and a brighter rim
+  alpha = mix(alpha, max(alpha, 0.75), clamp(hg, 0.0, 1.0));
   if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(min(vW.y, 0.0) * mix(0.7, 0.2, uInside)); alpha *= 1.0 - vUnder; }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
   gl_FragColor = vec4(col * alpha, alpha);    // premultiplied, with a little extra glow
@@ -791,7 +795,7 @@ let hover = null, lastFrame = performance.now(), lastYaw = view.yaw;
 function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
   const t = clock(); uniforms.uTime.value = t;
-  if (!dragging) { view.yaw += view.vyaw * dt; view.vyaw *= Math.exp(-dt * 2.5); }
+  if (!dragging && !grab.on) { view.yaw += view.vyaw * dt; view.vyaw *= Math.exp(-dt / Math.max(0.05, CONFIG.glideTime)); }   // the glide after letting go
   if (!dragging && view.inside < 0.5 && view.yawGoal == null) view.yaw += 0.025 * dt * (1 - view.inside * 2);   // the house slowly turns by itself
   if (view.yawGoal != null) {   // stepping in: swing round to the door first, then go through it
     view.yaw += (view.yawGoal - view.yaw) * (1 - Math.exp(-dt * 3.2)); view.vyaw = 0;
@@ -897,16 +901,22 @@ function setHover(h) {
   else setCaption(view.inside > 0.5 ? 'An empty place · click to fill it' : 'An empty spot · scan the code to light it up');
   $('#qrbox').classList.toggle('call', !p);
 }
-// Rasika: the hover light. Only the piece under your hand or the mouse (or the place whose QR code is
-// open) lights up; it fades in over hoverFadeIn seconds and out over hoverFadeOut seconds.
+// Rasika: the touch glow. The piece under your hand or the mouse (or the place whose QR code is open)
+// lights up; it fades in over touchFadeIn seconds and out over touchFadeOut seconds.
+// Every touched piece has its own glow value, so moving across the house leaves a fading trail
+// (touchFadeIn, touchFadeOut, at most touchMaxPieces glowing at once).
 const glowing = { house: new Map(), cards: new Map() };
 function glowTick(dt) {
-  const fadeIn = Math.max(0.01, CONFIG.hoverFadeIn), fadeOut = Math.max(0.01, CONFIG.hoverFadeOut);
+  const fadeIn = Math.max(0.01, CONFIG.touchFadeIn), fadeOut = Math.max(0.01, CONFIG.touchFadeOut), most = Math.max(1, CONFIG.touchMaxPieces);
   const want = { house: spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1, cards: hover && hover.card != null ? hover.card : -1 };
   for (const [which, inst] of [['house', H], ['cards', F]]) {
     const m = glowing[which], id = want[which];
     if (id >= 0 && !m.has(id)) m.set(id, 0);
     let changed = false;
+    while (m.size > most) {   // too many glowing: the faintest one goes first
+      let low = null; for (const [i, v] of m) if (i !== id && (low == null || v < m.get(low))) low = i;
+      if (low == null) break; inst.glow[low] = 0; m.delete(low); changed = true;
+    }
     for (const [i, v] of m) {
       const nv = clamp(v + (i === id ? dt / fadeIn : -dt / fadeOut), 0, 1);
       if (nv !== v || nv === 0) { inst.glow[i] = nv; changed = true; }
@@ -1011,7 +1021,7 @@ $('#focus').addEventListener('click', () => { if (!ink.on) closeFocus(); });
 
 // ---------- mouse ----------
 let dragging = false, drag = null;
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; dragging = true; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointerdown', e => { if (grab.on) return; drag = { x: e.clientX, y: e.clientY, moved: 0 }; dragging = true; canvas.setPointerCapture(e.pointerId); });   // the hand holds the view: it wins
 canvas.addEventListener('pointermove', e => {
   pointerSource = 'mouse'; intro.seen = performance.now();
   if (intro.on) {   // the start: the loose pieces can already be blown around
@@ -1035,14 +1045,17 @@ canvas.addEventListener('pointerup', () => {
 });
 canvas.addEventListener('pointerleave', () => { pointerNdc = null; lastPush = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault();
-  if (view.insideT > 0.5) view.ipitch = clamp(view.ipitch - e.deltaY * 0.0022, -0.85, 1.1);   // scroll to look up and down
+  if (view.insideT > 0.5) view.ipitch = clamp(view.ipitch - e.deltaY * 0.0022, TILT.inDown, TILT.inUp);   // scroll to look up and down
   else { view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.0012), 0.5, 1.8); if (view.zoom < 0.55 && e.deltaY < 0) { view.insideT = 1; view.zoom = 1; } }
 }, { passive: false });
 canvas.addEventListener('dblclick', () => { if (!intro.on) view.insideT > 0.5 ? (view.insideT = 0) : stepIn(); });
+// How far the view can tilt (settings.js, in degrees): outside around the house, inside from the middle of the room.
+const TILT = { outUp: CONFIG.outsideTiltUp * Math.PI / 180, outDown: -CONFIG.outsideTiltDown * Math.PI / 180,
+  inUp: CONFIG.insideLookUp * Math.PI / 180, inDown: -CONFIG.insideLookDown * Math.PI / 180 };
 function turn(dyaw, dpitch) {
-  view.yaw -= dyaw;
-  if (view.inside > 0.5) view.ipitch = clamp(view.ipitch - dpitch * 0.9, -0.85, 1.1);   // inside: look up and down
-  else view.pitch = clamp(view.pitch + dpitch, -0.05, 0.9);
+  view.yaw -= dyaw;   // left and right: a full circle, outside and inside
+  if (view.inside > 0.5) view.ipitch = clamp(view.ipitch - dpitch * 0.9, TILT.inDown, TILT.inUp);   // inside: look up and down
+  else view.pitch = clamp(view.pitch + dpitch, TILT.outDown, TILT.outUp);
 }
 // fullscreen: the browser only allows it after a click or key, so the first one anywhere hides Chrome's bars
 // (F toggles it later). Installed as an app (Chrome menu → Cast, save and share → Install page as app) it opens without bars.
@@ -1119,8 +1132,13 @@ function doorLabel() {   // the close button shows only while something is open
   const open = spot.v != null || !$('#focus').hidden;
   if (xc.el.hidden === open) xc.el.hidden = !open;
 }
-// The hand: only its position is kept (smoothed, for the cursor dots). Slow movements are steadied a
-// lot, fast ones still follow quickly. Someone in front of the camera keeps the house from scattering.
+// The hand. Its position is smoothed (slow movements steadied a lot, fast ones still follow quickly) and
+// drawn as the cursor dots. Someone in front of the camera keeps the house from scattering.
+// Two interactions, outside and inside the house, and nothing else:
+//  · MOVE AROUND: pinch (held steady for grabDelay) = grab; move the pinched hand = turn the view, like
+//    grabbing the world and pulling it; open the hand (or lose it for 0.3 s) = let go, and the view glides.
+//  · TOUCH GLOW: an open (not pinching) hand lights up the piece under the cursor, like the mouse does.
+const grab = { on: false, last: null, seen: 0, t: 0 };
 function onHands(tr, now, G) {
   onHands.G = G;
   tracks = tr.filter(t => !t.lost);
@@ -1131,6 +1149,30 @@ function onHands(tr, now, G) {
     const sp = Math.hypot(r.x - q.x, r.y - q.y), k = clamp(0.18 + sp * 6, 0.18, 0.6);
     return [t.id, { x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k, t: now }];
   }));
+  const t = tracks[0], c = t ? prev.get(t.id) : null, pinching = !!t && t.gesture === G.PINCH;
+  // no grabbing while the house is still forming or while stepping in or out
+  const busy = intro.on || intro.g < 1 || Math.abs(view.inside - view.insideT) > 0.02 || view.yawGoal != null;
+  if (!grab.on) {
+    if (pinching && now - t.since >= CONFIG.grabDelay * 1000 && !busy && !dragging) {   // the mouse drag started first: it wins
+      grab.on = true; grab.last = { x: c.x, y: c.y }; grab.seen = grab.t = now; view.vyaw = 0;   // start where the hand is: no jump
+    }
+  } else if (pinching) {
+    if (now - grab.t > 120) grab.last = { x: c.x, y: c.y };   // back after a short dropout: carry on from here, no jump
+    const dx = c.x - grab.last.x, dy = c.y - grab.last.y, dt = Math.max(1 / 120, (now - grab.t) / 1000);
+    grab.last = { x: c.x, y: c.y }; grab.seen = grab.t = now;
+    if (!busy) {   // same speed as dragging the mouse across the screen
+      // grab the world and pull it: outside the house turns with your hand; inside the room follows your
+      // hand too (the opposite way round from the mouse inside, which turns your head towards it)
+      const s = CONFIG.turnSpeed * (view.inside > 0.5 ? -1 : 1), dyaw = dx * 4 * s;
+      turn(dyaw, dy * 2.2 * s);
+      view.vyaw = view.vyaw * 0.5 + (-dyaw / dt) * 0.5;   // the speed it glides on with after letting go
+    } else view.vyaw = 0;
+  } else if (t || now - grab.seen > 300) {   // the hand opened (or a fist), or it has been gone for 0.3 s: let go
+    grab.on = false;
+  }
+  // touch glow: an open hand points at pieces, the same way the mouse does; pinching switches it off
+  if (t && !pinching && !grab.on) { pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true; }
+  else if (pointerSource === 'hand') pointerNdc = null;
 }
 // The hand cursor: the coloured dots that follow the hand (no text next to it).
 function drawHands(now) {
@@ -1244,4 +1286,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { grab, doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };

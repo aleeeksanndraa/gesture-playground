@@ -31,12 +31,25 @@ export const SETTINGS = {
 
   // ── Glass pieces: calm until touched ───────────────────────────────────────
   // true = calm: no random light (no sliding glint, no flame or fire flicker, no flash when a piece
-  // lands or while it falls in). Pieces only light up when your hand or the mouse is on them.
+  // lands or while it falls in). Pieces only light up where your hand or the mouse touches them.
   // false = the original random light effects come back, to compare.
   calmGlass: true,
-  hoverGlow: 1,          // how strongly the piece under your hand lights up (1 = as bright as the old hover, 0 = off)
-  hoverFadeIn: 0.15,     // seconds it takes to light up when your hand arrives on a piece
-  hoverFadeOut: 0.4,     // seconds it takes to fade out again when your hand leaves
+
+  // ── Touch glow: pieces light up where your hand (or the mouse) touches them ─
+  touchGlow: 1,          // how strongly a touched piece glows (1 = normal, 0 = off, 1.5 = brighter)
+  touchFadeIn: 0.15,     // seconds a piece takes to light up when your hand reaches it
+  touchFadeOut: 0.8,     // seconds it takes to fade out after your hand leaves: longer = a longer glowing trail
+  touchMaxPieces: 12,    // the most pieces that can glow at the same time (the oldest fade away first)
+
+  // ── Moving around: pinch, drag, open ───────────────────────────────────────
+  turnSpeed: 1,          // how fast the view turns when you drag a pinch (1 = the same as dragging the mouse)
+  grabDelay: 0.1,        // seconds a pinch must be held steady before it grabs (stops tiny flickers counting)
+  glideTime: 0.4,        // how long the view keeps gliding after you let go, in seconds (also for the mouse)
+  // How far you can tilt, in degrees (also for the mouse and the scroll wheel).
+  outsideTiltUp: 52,     // outside: looking down onto the house from above, at most this much
+  outsideTiltDown: 3,    // outside: looking up at the house from below, at most this much
+  insideLookUp: 63,      // inside: looking up towards the roof, at most this much
+  insideLookDown: 49,    // inside: looking down towards the floor, at most this much
 
   // ── Hands ──────────────────────────────────────────────────────────────────
   // false = no webcam, only mouse and keyboard.
