@@ -160,31 +160,112 @@ const slots = [];
 }
 const N = slots.length;
 
-// One puzzle-piece shape: tabs out on the right and top, holes on the left and bottom, so
-// neighbours fit together.
-function puzzleGeometry(size, depth) {
-  const sh = new THREE.Shape(), h = size / 2, t = size * 0.17;
-  const pts = [];
-  const edge = (ax, ay, bx, by, dir) => {
-    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), nx = (dy / len) * dir, ny = (-dx / len) * dir;
-    const at = (f, o) => new THREE.Vector2(ax + dx * f + nx * o, ay + dy * f + ny * o);
-    pts.push(at(0, 0), at(0.36, 0));
-    const b1 = new THREE.CubicBezierCurve(at(0.36, 0), at(0.44, t * 0.25), at(0.28, t), at(0.5, t));
-    const b2 = new THREE.CubicBezierCurve(at(0.5, t), at(0.72, t), at(0.56, t * 0.25), at(0.64, 0));
-    pts.push(...b1.getPoints(8).slice(1), ...b2.getPoints(8).slice(1), at(1, 0));
+// Rasika's copy: the square glass STAMP shape (reference/prev-sq-stamp-glass.png) instead of the jigsaw.
+// A square body with sharp corners; half-ellipse tabs stick out and half-ellipse notches cut in, four
+// per edge. Measured on the reference as fractions of the body width (traced from the image too: same
+// to within 0.002). Each tab faces a notch on the neighbouring piece, so they never touch.
+const STAMP = {
+  tab: { hw: 0.046, h: 0.039 },          // tab: half-width, height
+  notch: { hw: 0.034, h: 0.039 },        // notch: half-width, depth
+  at: [0.128, 0.377, 0.622, 0.870],      // centres along each edge, from the start of that edge
+  // reading order on the reference: top and right edges start with a notch, bottom and left with a tab
+  top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN',
+};
+// The outline (counter-clockwise, y up) for a body of the given width, centred on 0.
+function stampOutline(body) {
+  const h = body / 2, pts = [], seg = 10;
+  // walk from a to b; `kinds`/`at` are as read on the reference, `rev` when walking against that order
+  const edge = (ax, ay, bx, by, kinds, rev) => {
+    const dx = (bx - ax) / body, dy = (by - ay) / body, nx = dy, ny = -dx;   // outward normal of a CCW outline
+    const feats = STAMP.at.map((c, i) => ({ c: rev ? 1 - c : c, k: kinds[i] })).sort((p, q) => p.c - q.c);
+    pts.push(new THREE.Vector2(ax, ay));
+    for (const { c, k } of feats) {
+      const f = k === 'T' ? STAMP.tab : STAMP.notch, sgn = k === 'T' ? 1 : -1;
+      for (let j = 0; j <= seg; j++) {
+        const th = (j / seg) * Math.PI, along = (c - f.hw * Math.cos(th)) * body, out = sgn * f.h * Math.sin(th) * body;
+        pts.push(new THREE.Vector2(ax + dx * along + nx * out, ay + dy * along + ny * out));
+      }
+    }
   };
-  // with a counter-clockwise outline, dir -1 pushes the bump outwards and +1 pulls it in
-  edge(-h, -h, h, -h, 1);     // bottom: hole
-  edge(h, -h, h, h, -1);      // right: tab
-  edge(h, h, -h, h, -1);      // top: tab
-  edge(-h, h, -h, -h, 1);     // left: hole
-  const clean = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-5);
-  clean.pop();
-  sh.setFromPoints(clean);
-  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.5, bevelSize: size * 0.025, bevelSegments: 2, curveSegments: 6 });
-  g.translate(0, 0, -depth / 2);
+  edge(-h, -h, h, -h, STAMP.bottom, false);                      // bottom, left → right
+  edge(h, -h, h, h, STAMP.right, true);                          // right, walked bottom → top
+  edge(h, h, -h, h, STAMP.top, true);                            // top, walked right → left
+  edge(-h, h, -h, -h, STAMP.left, false);                        // left, top → bottom
+  const clean = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-6), out = [];
+  // extra points on the long straight stretches, just next to each tab, notch and corner, so the
+  // bevel can be narrowed right at a tab or notch without tapering the whole straight edge
+  clean.forEach((p, i) => {
+    const q = clean[(i + 1) % clean.length], L = p.distanceTo(q), e = body * 0.04;   // just past the bevel width
+    out.push(p);
+    if (L > e * 3) { out.push(p.clone().lerp(q, e / L)); out.push(p.clone().lerp(q, 1 - e / L)); }
+  });
+  return out;
+}
+// One stamp piece. `size` is the flat front face, as before; the bevel runs from there out to the
+// outline, so the piece is exactly as big as the old jigsaw piece (front face + bevel), with the same
+// thickness, bevel width and bevel profile as three.js' ExtrudeGeometry gave it.
+// Built by hand so the bevel can be narrowed ONLY where it would otherwise fold over itself: at the
+// mouths of the small tabs and notches. Everywhere else it is exactly as wide as before.
+function puzzleGeometry(size, depth) {
+  const bev = size * 0.025, body = size + bev * 2, bt = depth * 0.5, SEG = 2;
+  const C = stampOutline(body), n = C.length, V2 = THREE.Vector2;
+  // inward miter direction at every outline point (unit offset of both neighbouring edges)
+  const dir = C.map((p, i) => {
+    const a = C[(i - 1 + n) % n], b = C[(i + 1) % n];
+    const e1 = p.clone().sub(a).normalize(), e2 = b.clone().sub(p).normalize();
+    const n1 = new V2(-e1.y, e1.x), n2 = new V2(-e2.y, e2.x), m = n1.clone().add(n2).normalize();
+    return m.multiplyScalar(1 / Math.max(0.35, m.dot(n1)));
+  });
+  // how much of the bevel each point gets (1 = full width). Narrow it only where the edge of the flat
+  // front face would fold over itself: an edge running backwards, or crossing a nearby edge.
+  const k = new Array(n).fill(1), inset = i => C[i].clone().addScaledVector(dir[i], bev * k[i]);
+  const cross = (p, q, r, t) => { const d = (q.x - p.x) * (t.y - r.y) - (q.y - p.y) * (t.x - r.x); if (Math.abs(d) < 1e-14) return false;
+    const u = ((r.x - p.x) * (t.y - r.y) - (r.y - p.y) * (t.x - r.x)) / d, w = ((r.x - p.x) * (q.y - p.y) - (r.y - p.y) * (q.x - p.x)) / d; return u > 0 && u < 1 && w > 0 && w < 1; };
+  for (let pass = 0; pass < 80; pass++) {
+    const shrink = new Set(), I = C.map((_, i) => inset(i));
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (I[j].clone().sub(I[i]).dot(C[j].clone().sub(C[i])) <= 0) { shrink.add(i); shrink.add(j); continue; }
+      for (let o = 2; o <= 12; o++) { const q = (i + o) % n, r = (q + 1) % n; if (r === i) break;
+        if (cross(I[i], I[j], I[q], I[r])) { for (let m = j; m !== r; m = (m + 1) % n) shrink.add(m); break; } }   // the points between the two crossing edges
+    }
+    if (!shrink.size) break;
+    for (const i of shrink) k[i] *= 0.9;
+  }
+  { // ease back to the full bevel within 4% of the piece width (measured along the outline), no further
+    const e = body * 0.04, k0 = k.slice();
+    for (let i = 0; i < n; i++) for (const step of [1, -1]) {
+      let d = 0;
+      for (let o = 1; o < n; o++) { const a = (i + step * (o - 1) + n) % n, b = (i + step * o + n) % n; d += C[a].distanceTo(C[b]); if (d >= e) break;
+        k[i] = Math.min(k[i], k0[b] + (1 - k0[b]) * d / e); }
+    }
+  }
+  // rings from the back cap to the front cap, with ExtrudeGeometry's bevel profile
+  const rings = [];
+  const ring = (t, front) => {
+    const z = (depth / 2 + bt * Math.cos(t * Math.PI / 2)) * (front ? 1 : -1), off = Math.sin(t * Math.PI / 2) - 1;
+    return C.map((p, i) => new THREE.Vector3(p.x + dir[i].x * bev * k[i] * -off, p.y + dir[i].y * bev * k[i] * -off, z));
+  };
+  for (let s2 = 0; s2 <= SEG; s2++) rings.push(ring(s2 / SEG, false));
+  for (let s2 = SEG; s2 >= 0; s2--) rings.push(ring(s2 / SEG, true));
+  const pos = [], tri = (a, b, c) => pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) {         // bevels and side walls, facing out
+    const j = (i + 1) % n, A = rings[r], B = rings[r + 1];
+    if (A[i].distanceTo(B[i]) + A[j].distanceTo(B[j]) < 1e-9) continue;
+    tri(A[i], A[j], B[j]); tri(A[i], B[j], B[i]);
+  }
+  const back = rings[0], front = rings[rings.length - 1];
+  const F2 = front.map(p => new V2(p.x, p.y));                                      // flat front and back faces,
+  for (let [a, b, c] of THREE.ShapeUtils.triangulateShape(F2, [])) {                // cut from their own outline
+    if ((F2[b].x - F2[a].x) * (F2[c].y - F2[a].y) - (F2[b].y - F2[a].y) * (F2[c].x - F2[a].x) < 0) [b, c] = [c, b];
+    tri(front[a], front[b], front[c]); tri(back[a], back[c], back[b]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((v, i) => (i % 3 === 2 ? [] : [v])), 2));
   g.computeVertexNormals();
-  g.userData.outline = clean;
+  g.userData.outline = stampOutline(size);   // at front-face size, like the old outline (the hover line scales it up)
+  g.userData.bevelKept = k;                  // 1 = full bevel; less only at the tab and notch mouths
   return g;
 }
 const pieceGeo = puzzleGeometry(P * 0.9, 0.035);
@@ -879,15 +960,8 @@ function updatePiece(slot, img) {
 }
 // Inside, choose an empty place: a QR code appears just for it. The photo sent from it lands right there.
 const spot = { v: null, timer: 0 };
-{ // the same puzzle-piece outline as the pieces in the house, big, around the QR
-  const h = 40, t = 80 * 0.17; let d = '';
-  const edge = (ax, ay, bx, by, dir, first) => {
-    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), nx = (dy / len) * dir, ny = (-dx / len) * dir;
-    const at = (f, o) => `${(ax + dx * f + nx * o).toFixed(2)} ${(-(ay + dy * f + ny * o)).toFixed(2)}`;
-    if (first) d += `M${at(0, 0)}`;
-    d += `L${at(0.36, 0)}C${at(0.44, t * 0.25)} ${at(0.28, t)} ${at(0.5, t)}C${at(0.72, t)} ${at(0.56, t * 0.25)} ${at(0.64, 0)}L${at(1, 0)}`;
-  };
-  edge(-h, -h, h, -h, 1, true); edge(h, -h, h, h, -1); edge(h, h, -h, h, -1); edge(-h, h, -h, -h, 1);
+{ // the same stamp outline as the pieces in the house, big, around the QR (SVG: y points down)
+  const d = stampOutline(80).map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`).join('');
   $('#spotPath').setAttribute('d', d + 'Z');
 }
 function openSpot(v) {
