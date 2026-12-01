@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2a1620">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Trove · Add your piece</title>
+  <meta name="description" content="Made of everyone's memories, kept lit by the next person.">
+  <link rel="stylesheet" href="css/phone.css">
+</head>
+<body>
+  <header class="brand">
+    <img class="wordmark" src="img/trove-wordmark.webp" alt="Trove" width="720" height="211">
+    <em class="tag" id="count"></em>
+  </header>
+
+  <main class="screen" id="pick">
+    <p class="kicker" id="kicker">Add your piece</p>
+    <h1 id="question"></h1>
+    <div class="piece-wrap"><canvas class="piece" id="piece" width="720" height="720"></canvas></div>
+    <p class="hint" id="hint">A photo of something that feels like home</p>
+
+    <section class="topics" id="topics" hidden>
+      <p class="kicker" id="topicLabel">What is it?</p>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <div class="actions">
+      <label class="btn main" id="chooseBtn"><input type="file" accept="image/*" id="photoIn" hidden><span>Choose a photo</span></label>
+      <button class="btn main" id="send" hidden>Send to the house</button>
+      <label class="btn ghost" id="changeBtn" hidden><input type="file" accept="image/*" id="photoIn2" hidden><span>Another photo</span></label>
+    </div>
+  </main>
+
+  <main class="screen" id="sent" hidden>
+    <p class="kicker">Sent</p>
+    <h1>Your piece is flying to the house</h1>
+    <div class="piece-wrap"><canvas class="piece fly" id="sentPiece" width="720" height="720"></canvas></div>
+    <p class="hint">Look at the screen: it lands like a falling star.</p>
+    <p class="tagline">Made of everyone’s memories, kept lit by the next person.</p>
+    <div class="actions"><button class="btn ghost" id="again">Add another piece</button></div>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="js/phone.js"></script>
+</body>
+</html>
