@@ -12,6 +12,7 @@ import { SETTINGS as CONFIG } from '../settings.js';
 }
 import { api } from './api.js';
 import { TOPICS, topicOf } from './topics.js';
+import { createZoom } from './zoom.js';   // Rasika: the zoomed-in screen for an empty place, and hold-to-select
 
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -709,7 +710,7 @@ async function onNewPiece(info) {
     const img = await loadImage(info.url);
     if (info.redraw && pieces.has(info.slot)) { if (pieces.get(info.slot).img !== img) updatePiece(info.slot, img); return; }
     addPiece(info, img, clock() + 0.3);
-    if (spot.v != null && voxelOf(info.slot) === spot.v) { closeSpot(); setTimeout(() => startDrawing(pieces.get(info.slot)), 3000); }
+    if (spot.v != null && voxelOf(info.slot) === spot.v) zoom.receivePhoto(info.slot, img);   // Rasika: onto the open zoomed-in piece
     setCaption('A new memory is flying in', 4000);
   } catch {}
 }
@@ -861,6 +862,7 @@ function frame(now) {
   threads.visible = ease < 0.98;
   trailMat.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() / 900 * 16;
   updateTrails(t);
+  zoom.tick(now);
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
   if (!intro.on) updateHover(); else setHover(null);
   glowTick(dt);
@@ -917,7 +919,7 @@ function setHover(h) {
   uniforms.uHover.value = spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1;
   cardMat.uniforms.uHover.value = hover && hover.card != null ? hover.card : -1;
   if (!hover && spot.v == null) { outline.visible = false; $('#qrbox').classList.remove('call'); setCaption(''); return; }
-  if (spot.v != null) return;
+  if (spot.v != null) { setCaption(''); return; }
   if (hover.voxel != null && view.inside > 0.5) { outline.visible = true; const sl = slots[hover.voxel]; outline.position.copy(sl.pos).y += uniforms.uLift.value; outline.quaternion.copy(sl.rot); } else outline.visible = false;
   const p = hover.slot != null ? pieces.get(hover.slot) : null;
   if (p) setCaption(`Piece ${p.slot + 1} · ${p.demo ? 'test photo' : timeAgo(p.t)}`);
@@ -1021,21 +1023,26 @@ const spot = { v: null, timer: 0 };
   const d = stampOutline(80).map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`).join('');
   $('#spotPath').setAttribute('d', d + 'Z');
 }
+// Rasika: choosing an empty place opens the zoomed-in screen (js/zoom.js): draw, take a photo, or
+// scan the QR code for this place. spot.v is the place while it is open (it keeps that piece lit).
+const zoom = createZoom({
+  CONFIG, api, video: $('#cam'),
+  outline: body => stampOutline(body).map(p => [p.x, p.y]),
+  phoneUrl: () => phoneUrl,
+  slotOf: v => { for (const s of pieces.keys()) if (voxelOf(s) === v) return s; return null; },
+  onSent: async (v, c, redrawSlot) => {
+    if (redrawSlot != null) updatePiece(redrawSlot, c);   // already in the house: show the new picture right away
+    try { await api.upload(c.toDataURL('image/jpeg', 0.86), { slot: redrawSlot != null ? redrawSlot : v, redraw: redrawSlot != null }); setCaption('Your piece is in the house', 4000); }
+    catch { setCaption('Could not send the piece', 4000); }
+  },
+  onClose: () => { spot.v = null; outline.visible = false; setHover(hover); },
+});
 function openSpot(v) {
-  if (!phoneUrl) { setCaption('Scan the code in the corner to add a piece', 4000); return; }
-  spot.v = v;
-  const url = phoneUrl + (phoneUrl.includes('?') ? '&' : '?') + 'slot=' + v;
-  $('#spotQr').src = api.qr(url); $('#spotNum').textContent = `Place ${v + 1}`;
-  // the piece leaves the wall and comes towards you, then opens with the code inside
   const sl = slots[v], at = sl.pos.clone(); at.y += uniforms.uLift.value; at.project(camera);
-  const sp = $('#spot .spot-piece');
-  sp.style.setProperty('--fx', `${(at.x * 0.5) * innerWidth}px`); sp.style.setProperty('--fy', `${(-at.y * 0.5) * innerHeight - innerHeight * 0.08}px`);
-  sp.classList.remove('come'); void sp.offsetWidth; sp.classList.add('come');
-  $('#spot').hidden = false; outline.visible = true; outline.position.copy(sl.pos).y += uniforms.uLift.value; outline.quaternion.copy(sl.rot);
-  uniforms.uHover.value = v;
-  clearTimeout(spot.timer); spot.timer = setTimeout(closeSpot, 60000);
+  spot.v = v; uniforms.uHover.value = v; outline.visible = false; setCaption('');
+  zoom.open(v, { x: (at.x * 0.5 + 0.5) * innerWidth, y: (0.5 - at.y * 0.5) * innerHeight });   // it comes towards you from its place in the wall
 }
-function closeSpot() { spot.v = null; $('#spot').hidden = true; clearTimeout(spot.timer); setHover(hover); }
+function closeSpot() { if (zoom.isOpen()) zoom.close(); else { spot.v = null; setHover(hover); } }
 $('#spot').addEventListener('click', closeSpot);
 function closeFocus() {
   if (ink.on) { ink.on = false; $('#focus').classList.remove('drawing'); }
@@ -1090,6 +1097,7 @@ function goFull() {
 addEventListener('pointerdown', goFull, { capture: true });
 addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f') goFull(); }, { capture: true });
 addEventListener('keydown', e => {
+  if (zoom.isOpen()) return;   // Rasika: the zoomed-in screen handles its own keys (Esc closes it)
   const k = e.key.toLowerCase();
   if (k === 'f') { autoFull = false; document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
   else if (k === 'i' || k === ' ') { e.preventDefault(); if (intro.on) beginHouse(); else view.insideT > 0.5 ? (view.insideT = 0) : stepIn(); }
@@ -1152,7 +1160,7 @@ function doorAction() {
 const xc = { el: $('#xclose') };
 xc.el.addEventListener('click', e => { e.stopPropagation(); doorAction(); });
 function doorLabel() {   // the close button shows only while something is open
-  const open = spot.v != null || !$('#focus').hidden;
+  const open = !$('#focus').hidden;
   if (xc.el.hidden === open) xc.el.hidden = !open;
 }
 // The hand. Its position is smoothed (slow movements steadied a lot, fast ones still follow quickly) and
@@ -1196,6 +1204,7 @@ function onHands(tr, now, G) {
     grab.on = false;
   }
   // touch glow: an open hand points at pieces, the same way the mouse does; pinching switches it off
+  if (zoom.isOpen()) zoom.hand(t ? { x: c.x * innerWidth, y: c.y * innerHeight, open: t.gesture === G.OPEN, pinch: pinching } : null);   // Rasika
   if (t && !pinching && !grab.on && !covered) { pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true; }
   else if (pointerSource === 'hand') pointerNdc = null;
 }
@@ -1311,4 +1320,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { grab, doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { zoom, grab, doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };

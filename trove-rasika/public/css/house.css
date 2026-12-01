@@ -117,3 +117,61 @@ body.intro .door, body.intro .caption { opacity: 0; pointer-events: none; }
 .xclose svg { width: 46%; height: 46%; }
 .xclose.over, .xclose:hover { transform: scale(1.12); background: var(--irid); color: #1d0a14; }
 [hidden] { display: none !important; }
+
+/* ───────── Rasika: the zoomed-in screen for an empty place (js/zoom.js) ───────── */
+#zoom { position: fixed; inset: 0; z-index: 4; --item: 90px; --done: 106px;
+  background: radial-gradient(60% 60% at 50% 50%, rgba(60, 20, 40, 0.45), rgba(8, 3, 6, 0.82)); animation: fade 0.4s ease; }
+#zoom[hidden] { display: none; }
+#zoom.zm-come .zm-piece, #zoom.zm-come .zm-on { animation: zmCome 0.9s cubic-bezier(.25, .9, .3, 1.05) both; }
+@keyframes zmCome { from { transform: translate(var(--fx), var(--fy)) scale(0.15); opacity: 0.4; } }
+#zoom.zm-come .zm-box, #zoom.zm-come .zm-item, #zoom.zm-come .zm-lens, #zoom.zm-come .zm-qr { animation: zmIn 0.6s 0.35s ease both; }
+@keyframes zmIn { from { opacity: 0; } }
+#zoom.zm-away .zm-piece, #zoom.zm-away .zm-on { animation: zmAway 0.9s ease-in forwards; }
+@keyframes zmAway { to { transform: translateY(-60px) scale(0.5); opacity: 0; } }
+.zm-piece, .zm-rings { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+.zm-piece { transform-origin: 50% 50%; } .zm-rings { z-index: 20; }
+.zm-on { position: fixed; z-index: 5; pointer-events: none; } .zm-ink { pointer-events: auto; cursor: crosshair; }
+.zm-on[data-c="live"] { display: none; }
+/* glassmorphism: frosted, a soft blur, a thin bright edge, a gentle inner glow, a faint iridescent rim */
+.zm-glass { position: fixed; border: 0; padding: 0; color: var(--cream);
+  background: linear-gradient(150deg, rgba(255, 236, 246, 0.13), rgba(255, 190, 220, 0.04) 45%, rgba(40, 16, 28, 0.3));
+  backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.42), inset 0 -1px 0 rgba(255, 170, 210, 0.08), inset 0 0 0 1px rgba(255, 210, 232, 0.14), inset 0 0 26px rgba(255, 140, 190, 0.10), 0 14px 40px rgba(6, 2, 4, 0.45);
+  transition: box-shadow 0.4s, opacity 0.4s, filter 0.4s; }
+.zm-glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--irid); opacity: 0.45; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.zm-glass::after { content: ''; position: absolute; inset: 1px 1px 45% 1px; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgba(255, 248, 252, 0.085), rgba(255, 248, 252, 0)); }
+/* the bento boxes and their tags */
+.zm-box { z-index: 6; border-radius: 34px; background: linear-gradient(160deg, rgba(255, 236, 246, 0.08), rgba(255, 190, 220, 0.025) 45%, rgba(40, 16, 28, 0.22));
+  transition: width 0.45s cubic-bezier(.2, .9, .3, 1), box-shadow 0.4s; }
+.zm-box::before { opacity: 0.32; }
+.zm-tag { position: absolute; left: 16px; top: 14px; z-index: 2; padding: 6px 13px; border-radius: 999px; white-space: nowrap; font: 400 12.5px/1 var(--font); letter-spacing: 0.05em; color: var(--soft);
+  background: linear-gradient(150deg, rgba(255, 236, 246, 0.16), rgba(60, 24, 40, 0.55)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.35), inset 0 0 0 1px rgba(255, 210, 232, 0.2), 0 6px 16px rgba(6, 2, 4, 0.35); }
+/* the round items */
+.zm-item { z-index: 10; width: var(--item); height: var(--item); border-radius: 50%; display: grid; place-items: center; cursor: pointer; transform: translate(-50%, -50%); }
+.zm-item svg { width: 42%; height: 42%; overflow: visible; }
+.zm-item.zm-big { width: var(--done); height: var(--done); background: linear-gradient(150deg, rgba(255, 170, 210, 0.3), rgba(167, 123, 255, 0.16) 60%, rgba(40, 16, 28, 0.32)); }
+.zm-item.zm-big::before { opacity: 0.8; }
+.zm-item.chosen { box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.55), inset 0 0 0 2px rgba(255, 228, 242, 0.8), inset 0 0 30px rgba(255, 150, 200, 0.22),
+  0 0 0 4px rgba(255, 170, 215, 0.16), 0 0 34px color-mix(in srgb, var(--c, #ff5c9a) 50%, transparent), 0 14px 40px rgba(6, 2, 4, 0.45); }
+.zm-item.chosen::before { opacity: 1; }
+.zm-item.off { opacity: 0; pointer-events: none; }
+.zm-item.unavailable, .zm-lens.unavailable, .zm-qr.unavailable { opacity: 0.35; filter: grayscale(1); pointer-events: none; }
+.zm-orb { width: 46%; height: 46%; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.85), var(--c) 42%, color-mix(in srgb, var(--c) 70%, #000) 100%);
+  box-shadow: 0 0 14px var(--c), 0 0 34px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.zm-item.chosen .zm-orb { box-shadow: 0 0 0 3px rgba(255, 245, 250, 0.9), 0 0 20px var(--c), 0 0 50px var(--c); }
+.zm-shutter .zm-orb { --c: #ff6fae; width: 58%; height: 58%; }
+.zm-nudge { animation: zmNudge 0.35s; } @keyframes zmNudge { 30% { margin-left: -4px; } 70% { margin-left: 4px; } }
+/* the camera circle and the QR square (not choices: no ring) */
+.zm-lens { z-index: 8; border-radius: 50%; padding: 7px; transform: translate(-50%, -50%); }
+.zm-lens canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.zm-qr { z-index: 8; border-radius: 24px; display: grid; place-items: center; transform: translate(-50%, -50%); }
+.zm-qr img { width: 76%; height: 76%; border-radius: 10px; background: #fff; padding: 6px; image-rendering: pixelated; box-shadow: 0 0 30px rgba(255, 92, 154, 0.2); }
+/* the countdown and the flash */
+.zm-count { position: fixed; z-index: 8; pointer-events: none; display: grid; place-items: center; font-family: var(--serif); font-style: italic; color: #fff4f8;
+  text-shadow: 0 0 30px rgba(255, 120, 180, 0.9), 0 0 80px rgba(167, 123, 255, 0.6); }
+.zm-count.zm-tick { animation: zmTick 1s ease-out; } @keyframes zmTick { 0% { transform: scale(1.25); opacity: 0; } 18% { opacity: 1; } 100% { transform: scale(0.92); opacity: 0.85; } }
+.zm-flash { position: fixed; inset: 0; z-index: 30; background: #fff3f8; opacity: 0; pointer-events: none; }
+.zm-flash.go { animation: zmFlash 0.6s ease-out; } @keyframes zmFlash { 0% { opacity: 0.7; } 100% { opacity: 0; } }
