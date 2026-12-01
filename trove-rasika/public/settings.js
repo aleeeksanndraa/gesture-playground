@@ -38,6 +38,8 @@ export const SETTINGS = {
   // ── Inside the house ────────────────────────────────────────────────────────
   // true = the light inside is steady: the same every time you step in, and it doesn't change when
   // you turn or move (no drifting colours, no shimmer, no flicker). false = the old moving light.
+  // (it also fades out the big glow around the house, which from inside hung over your head and made
+  // looking up a lighter pink than looking ahead)
   calmInside: true,
   insideBrightness: 0.8,   // how bright it is inside (1 = as before, 0.8 = a little dimmer, 0.6 = much dimmer)
 

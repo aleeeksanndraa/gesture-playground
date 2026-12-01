@@ -848,6 +848,9 @@ function frame(now) {
   uniforms.uScatter.value = 1 - ease;
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
+  // Rasika: the big halo around the house faces the camera, so from inside it hung over your head and
+  // looking up lit the room pink. With calmInside it fades out as you step in (outside unchanged).
+  haloBack.material.opacity = 1 - calmIn;
   hearthGlow.material.opacity = ease * flick * (0.9 + (CONFIG.calmGlass ? 0 : 0.1 * Math.sin(t * 4.3) * (1 - calmIn)));
   dustMat.uniforms.uScale.value *= 1 - ease * 0.6;
   compMat.uniforms.uBloom.value = lerp(1.1, CONFIG.calmInside ? 0.6 : 0.8, ease);   // less glare inside
