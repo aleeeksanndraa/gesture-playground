@@ -6,6 +6,7 @@ import { SETTINGS } from '../settings.js';
 const ROOT = '/';
 const { FilesetResolver, HandLandmarker } = await import(ROOT + 'vendor/tasks-vision/vision_bundle.mjs');
 const { HandTracker, G } = await import('./gestures.js');
+const { OneHand, realHand } = await import('./onehand.js');
 
 export { G };
 
@@ -28,15 +29,20 @@ export async function startHands(video, onHands) {
   await video.play();
 
   const tracker = new HandTracker();
-  const stats = { delegate, fps: 0, last: 0 };
+  const one = new OneHand();   // only the right hand (settings.js: trackedHand)
+  const stats = { delegate, fps: 0, last: 0, seeing: 'no hand', wrongHand: false };
   const step = () => {
     if (video.readyState >= 2) {
       const now = performance.now();
       const r = lm.detectForVideo(video, now);
       if (stats.last) stats.fps = stats.fps * 0.9 + (1000 / (now - stats.last)) * 0.1;
       stats.last = now;
-      const tracks = tracker.update(r.landmarks.slice(0, 2).map(landmarks => ({ landmarks })), now);
-      onHands(tracks, now);
+      // every hand found, with its left/right label; the other hand never reaches the tracker
+      const dets = r.landmarks.slice(0, 2).map((landmarks, i) => ({ landmarks, label: r.handedness?.[i]?.[0]?.categoryName }));
+      const tracks = one.pick(tracker.update(one.keep(dets), now), now);
+      stats.seeing = dets.map(d => (realHand(d.label, one.swap) || '?') + ' hand').join(' + ') || 'no hand';
+      stats.wrongHand = one.wrong(dets, now);
+      onHands(tracks, now, stats);
     }
     schedule();
   };

@@ -752,7 +752,7 @@ function frame(now) {
   placePick();
   renderFrame(t);
   drawHands(now);
-  if (!$('#debug').hidden) $('#debug').textContent = `${pieces.size} pieces · ${N} puzzle spots · ${renderer.info.render.calls} draws`;
+  if (!$('#debug').hidden) $('#debug').textContent = `${pieces.size} pieces · ${N} puzzle spots · ${renderer.info.render.calls} draws` + (handStats ? ` · seeing: ${handStats.seeing}` : '');
   requestAnimationFrame(frame);
 }
 
@@ -975,11 +975,19 @@ addEventListener('keydown', e => {
 let tracks = [], prev = new Map(), active = null, hint = '', stepStart = null;
 const M = 0.1;
 const toScreen = t => ({ x: clamp(((1 - t.x) - M) / (1 - 2 * M), 0, 1), y: clamp((t.y - M) / (1 - 2 * M), 0, 1) });
+// Only the right hand is followed (hands.js + onehand.js). With only the left hand in view,
+// a gentle message asks for the right one (settings.js: showWrongHandHint).
+let handStats = null;
+function wrongHandHint(on) {
+  const el = $('#handHint'), show = on && CONFIG.showWrongHandHint;
+  if (show && el.textContent !== CONFIG.wrongHandText) el.textContent = CONFIG.wrongHandText;
+  el.classList.toggle('on', show);
+}
 async function initHands() {
   if (!CONFIG.gestures) { $('#guide').classList.add('nohands'); return; }
   try {
     const { startHands, G } = await import('./hands.js');
-    await startHands($('#cam'), (tr, now) => onHands(tr, now, G));
+    handStats = await startHands($('#cam'), (tr, now, info) => { onHands(tr, now, G); wrongHandHint(info.wrongHand); });
     $('#cambubble').hidden = false;
   } catch (err) { console.warn('Hand tracking off:', err); }
 }
@@ -1351,4 +1359,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { wrongHandHint, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };

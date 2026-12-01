@@ -33,6 +33,22 @@ export const SETTINGS = {
   // false = no webcam, only mouse and keyboard.
   gestures: true,
 
+  // Which hand the camera follows: 'right' or 'left'. The other hand is ignored completely
+  // (no cursor, no gestures, no dots drawn for it).
+  trackedHand: 'right',
+  // Set to true if the camera follows the wrong hand (some cameras swap left and right).
+  // Check it: press D on the house, hold up one hand, and read "seeing: right hand" at the top.
+  swapHandedness: false,
+  // Two people both holding up a right hand: stay with the hand already followed, and only
+  // switch to the other one after the first has been gone this many seconds.
+  switchHandAfter: 0.5,
+
+  // Show a small message when only the other hand is in view. false = never show it.
+  showWrongHandHint: true,
+  wrongHandText: 'Please use your right hand',
+  // How many seconds only the other hand must be in view before the message appears.
+  wrongHandHintAfter: 1,
+
   // How sure the camera must be before it believes it sees a hand (0 to 1).
   // Lower = finds hands more easily, but may see "hands" that aren't there.
   handTracking: {

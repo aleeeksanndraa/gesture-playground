@@ -56,6 +56,11 @@ body:active { cursor: grabbing; }
   font-size: clamp(10px, 1.2vmin, 13px); font-weight: 500; letter-spacing: 0.04em; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: opacity 0.4s; pointer-events: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
 .caption:empty { opacity: 0; }
+/* "Please use your right hand": the same pill as the hint drawn under the hand */
+.handhint { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--edge) + 38px + clamp(64px, 7vmin, 90px) * 0.75); transform: translateX(-50%); margin: 0;
+  padding: 6px 12px; border-radius: 999px; background: rgba(30, 14, 22, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 190, 220, 0.3);
+  font-size: 12px; font-weight: 500; color: #fbe9f0; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.handhint.on { opacity: 1; }
 
 .cam { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--edge) + 26px); transform: translateX(-50%); width: clamp(64px, 7vmin, 90px); aspect-ratio: 4 / 3; border-radius: 8px;
   overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--glass); display: block; }
