@@ -711,8 +711,6 @@ function frameCamera(dt) {
   camera.lookAt(look);
   camera.fov = lerp(40, 62, ease); camera.updateProjectionMatrix();
   uniforms.uInside.value = ease;
-  const v = $('#view'), ins = e > 0.5;
-  if (v.classList.contains('inside') !== ins) v.classList.toggle('inside', ins);
   return ease;
 }
 
@@ -839,7 +837,6 @@ function frame(now) {
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
   if (!intro.on) updateHover(); else setHover(null);
   glowTick(dt);
-  placePick();
   renderFrame(t);
   drawHands(now);
   if (!$('#debug').hidden) $('#debug').textContent = `${pieces.size} pieces · ${N} puzzle spots · ${renderer.info.render.calls} draws` + (handStats ? ` · seeing: ${handStats.seeing}` : '');
@@ -897,7 +894,7 @@ function setHover(h) {
   if (hover.voxel != null && view.inside > 0.5) { outline.visible = true; const sl = slots[hover.voxel]; outline.position.copy(sl.pos).y += uniforms.uLift.value; outline.quaternion.copy(sl.rot); } else outline.visible = false;
   const p = hover.slot != null ? pieces.get(hover.slot) : null;
   if (p) setCaption(`Piece ${p.slot + 1} · ${p.demo ? 'test photo' : timeAgo(p.t)}`);
-  else setCaption(view.inside > 0.5 ? 'An empty place · close your hand or click to fill it' : 'An empty spot · scan the code to light it up');
+  else setCaption(view.inside > 0.5 ? 'An empty place · click to fill it' : 'An empty spot · scan the code to light it up');
   $('#qrbox').classList.toggle('call', !p);
 }
 // Rasika: the hover light. Only the piece under your hand or the mouse (or the place whose QR code is
@@ -946,7 +943,7 @@ function startDrawing(p) {
   ink.on = true; ink.piece = p; ink.last = null; ink.strokes = 0;
   inkCtx.clearRect(0, 0, 512, 512); inkCanvas.hidden = false;
   $('#focus').classList.add('drawing');
-  $('#focusText').textContent = 'Draw on it · point one finger, or drag the mouse';
+  $('#focusText').textContent = 'Draw on it · drag the mouse';
 }
 function inkAt(cx, cy, down) {   // screen pixels
   const r = inkCanvas.getBoundingClientRect(), x = (cx - r.left) / r.width * 512, y = (cy - r.top) / r.height * 512;
@@ -1064,46 +1061,32 @@ addEventListener('keydown', e => {
   else if (k === 'r') { view.yaw = -0.5; view.pitch = 0.12; view.zoom = 1; view.insideT = 0; }
   else if (k === 'd') $('#debug').hidden = !$('#debug').hidden;
   else if (k === 'c') $('#cambubble').hidden = !$('#cambubble').hidden;
-  else if (k === 'h') $('#gbar').hidden = !$('#gbar').hidden;   // Rasika: H hides the gesture bar (the old guide is gone)
   else if (k === 'x') addDemoPieces(e.shiftKey ? 300 : 60);
   else if (k === 'escape') closeFocus();
 });
 
 // ---------- hands ----------
-// ✊ grab and move: turn the house (inside: look around); the light shifts as it turns.
-// 🙌 two hands: apart to step in through the door, together to step out.
-// ☝️ point: the cube under your finger lights up; hold on a piece to open it.
-let tracks = [], prev = new Map(), active = null, hint = '', stepStart = null;
+// Rasika's copy, gesture reset: every hand gesture and every gesture hint was removed (the old code is
+// in trove-rasika/archive/gestures-before-reset/). The hand is tracked (right hand only, see
+// onehand.js) and shown as the coloured cursor dots, and nothing else reacts to it. New hand
+// interactions get rebuilt here one at a time.
+let tracks = [], prev = new Map();
 const M = 0.1;
 const toScreen = t => ({ x: clamp(((1 - t.x) - M) / (1 - 2 * M), 0, 1), y: clamp((t.y - M) / (1 - 2 * M), 0, 1) });
-// Only the right hand is followed (hands.js + onehand.js). With only the left hand in view,
-// a gentle message asks for the right one (settings.js: showWrongHandHint).
 let handStats = null;
-function wrongHandHint(on) {
-  const el = $('#handHint'), show = on && CONFIG.showWrongHandHint;
-  if (show && el.textContent !== CONFIG.wrongHandText) el.textContent = CONFIG.wrongHandText;
-  el.classList.toggle('on', show);
-}
 async function initHands() {
   if (!CONFIG.gestures) return;
   try {
     const { startHands, G } = await import('./hands.js');
-    handStats = await startHands($('#cam'), (tr, now, info) => { onHands(tr, now, G); wrongHandHint(info.wrongHand); });
+    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G));
     $('#cambubble').hidden = false;
   } catch (err) { console.warn('Hand tracking off:', err); }
 }
-// Hand moves
-//  outside  · open hand sweeps through the house: the pieces blow away and drift back
-//           · fist: hold and turn the house
-//           · two open hands, backs together, then spread apart: open the house and step in
-//  inside   · one hand (the left one when there are two) moves the view: open hand or fist, just move it
-//           · the other open hand is a cursor on the walls; close it on a photo to step into that memory
-//           · bring both open palms together: step back out (from a photo first, then from the house)
-let twoHist = [];
+// still used by the frame loop (turning by the screen edge); nothing sets them any more, so they stay 0
 const edgeSteer = { x: 0, y: 0 }, steerS = { x: 0, y: 0 };
-// The start screen: the pieces float loose until someone holds an open hand on the circle.
+// The start screen: the pieces float loose until someone clicks the circle (or presses I / space).
 const IDLE = 90000;
-const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), since: 0, over: false, seen: performance.now() };
+const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), seen: performance.now() };
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.yaw = 0.35; view.pitch = 0.12;
@@ -1117,268 +1100,39 @@ function scatterHouse() {
   document.body.classList.add('intro');
 }
 intro.ring.addEventListener('click', beginHouse);
-function dwellBegin(c, open, now) {
-  const r = intro.ring.getBoundingClientRect(), pad = 30;
-  const over = !!c && c.x * innerWidth > r.left - pad && c.x * innerWidth < r.right + pad && c.y * innerHeight > r.top - pad && c.y * innerHeight < r.bottom + pad;
-  if (over && open && !intro.over) intro.since = now;
-  intro.over = over && open;
-  intro.el.classList.toggle('over', over);
-  const p = intro.over ? clamp((now - intro.since) / 1400, 0, 1) : 0;
-  intro.ring.style.setProperty('--p', p);
-  if (p >= 1) beginHouse();
-}
 // Stepping in swings the house round to its door and goes through it.
 function stepIn() { view.yawGoal = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2; view.insideT = 1; view.ipitch = 0; }
-// The Enter and Exit buttons: pinch (or make a fist) on it, then open the hand.
-// Rasika's copy: they used to be one round button beside the house; now they are two items on the
-// gesture bar. Only the one that applies right now (Enter outside, Exit inside) reacts; the other is
-// dimmed. Everything else (ring, gesture, click, animation) is the same as before.
 const doorInside = () => view.insideT > 0.5 || spot.v != null || !$('#focus').hidden;
-const door = { enter: $('#doorEnter'), exit: $('#doorExit'), over: false, armed: false, armedAt: 0, left: 0, cool: 0, now: 0,
-  get box() { return doorInside() ? this.exit : this.enter; },
-  get el() { return this.box.querySelector('.door-ring'); } };
+// The close button (top right of an opened photo, QR code or drawing): a plain click.
+// With a QR code open it closes it; while drawing it finishes the drawing; with a photo open it closes it.
 function doorAction() {
-  if (spot.v != null) { closeSpot(); door.cool = door.now + 800; return; }
-  if (ink.on) { finishDrawing(); door.cool = door.now + 1200; return; }
+  if (spot.v != null) { closeSpot(); return; }
+  if (ink.on) { finishDrawing(); return; }
   if (!$('#focus').hidden) closeFocus();
   else if (view.insideT > 0.5) view.insideT = 0;
   else stepIn();
-  view.ipitch = 0; twoHist.length = 0; door.cool = door.now + 1500;
+  view.ipitch = 0;
 }
-door.enter.querySelector('.door-ring').addEventListener('click', () => { if (!doorInside()) doorAction(); });
-door.exit.querySelector('.door-ring').addEventListener('click', () => { if (doorInside()) doorAction(); });
-
-// ---------- the gesture bar ----------
-// Labels from settings.js. The bar keeps to the free space between the "memories kept" count and the
-// QR code, and shrinks to fit when the window is small, so it never covers them.
-const gbar = $('#gbar');
-for (const el of gbar.querySelectorAll('[data-label]')) el.textContent = CONFIG.barLabels[el.dataset.label] || '';
-function placeBar() {
-  const gap = 12, top = $('.count').getBoundingClientRect().bottom + gap, qr = $('#qrbox').getBoundingClientRect();
-  const bottom = (qr.height ? qr.top : innerHeight) - gap, h = gbar.offsetHeight;
-  const s = clamp((bottom - top) / h, 0.4, 1);
-  gbar.style.setProperty('--bar-s', s.toFixed(3));
-  gbar.style.setProperty('--bar-top', ((top + bottom) / 2) + 'px');
-}
-addEventListener('resize', placeBar);
-new ResizeObserver(placeBar).observe($('#qrbox'));
-new ResizeObserver(placeBar).observe(gbar);
-document.fonts.ready.then(placeBar);
-placeBar();
-// While a gesture is held, its item in the bar glows softly (settings.js: highlightCurrentGesture).
-let barOn = null;
-function lightBar(g) {
-  if (!CONFIG.highlightCurrentGesture) g = null;
-  if (g === barOn) return;
-  barOn = g;
-  for (const el of gbar.querySelectorAll('.gitem:not(.door)')) el.classList.toggle('on', el.dataset.g === g);
-}
-const xc = { el: $('#xclose'), over: false, since: 0 };
+const xc = { el: $('#xclose') };
 xc.el.addEventListener('click', e => { e.stopPropagation(); doorAction(); });
-function dwellX(c, now) {
-  let over = false;
-  if (c && !xc.el.hidden && now > door.cool) {
-    const r = xc.el.getBoundingClientRect(), x = c.x * innerWidth, y = c.y * innerHeight, pad = 26;
-    over = x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
-  }
-  if (over && !xc.over) xc.since = now;
-  xc.over = over;
-  const p = over ? clamp((now - xc.since) / 900, 0, 1) : 0;
-  xc.el.style.setProperty('--p', p); xc.el.classList.toggle('over', over);
-  if (p >= 1) { xc.over = false; doorAction(); }
-  return over;
-}
-const overDoor = c => {
-  if (!c) return false;
-  const r = door.el.getBoundingClientRect(), x = c.x * innerWidth, y = c.y * innerHeight, pad = 40;
-  return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
-};
-function doorGesture(c, closed, now) {
-  door.now = now;
-  if (dwellX(c, now)) { door.armed = false; return; }
-  const over = now > door.cool && overDoor(c);
-  if (over) door.left = now;
-  const near = over || (door.armed && now - door.left < 450);   // a little grace: opening the hand often moves it
-  if (near && closed) { if (!door.armed) door.armedAt = now; door.armed = true; }
-  else if (near && door.armed && c && now - door.armedAt > 120) { door.armed = false; doorAction(); }
-  else if (!near) door.armed = false;
-  door.over = over;
-  const other = door.box === door.enter ? door.exit : door.enter;   // the dimmed one never shows a hover
-  other.classList.remove('over', 'armed'); other.querySelector('.door-ring').style.setProperty('--p', 0);
-  door.box.classList.toggle('over', over); door.box.classList.toggle('armed', door.armed);
-  door.el.style.setProperty('--p', door.armed ? 1 : over ? 0.18 : 0);
-}
-function doorLabel() {
+function doorLabel() {   // the close button shows only while something is open
   const open = spot.v != null || !$('#focus').hidden;
   if (xc.el.hidden === open) xc.el.hidden = !open;
-  const ins = view.insideT > 0.5 || open;
-  const t = ink.on ? 'Make a fist, then open, when you are done' : open ? 'Make a fist, then open, to go back'
-    : ins ? 'Make a fist, then open, to step out' : 'Pinch, then open, to step inside';
-  door.enter.classList.toggle('off', ins); door.exit.classList.toggle('off', !ins);
-  if (door.box.dataset.t !== t) {
-    door.box.dataset.t = t; door.el.setAttribute('aria-label', t); door.el.title = t;
-    const L = CONFIG.barLabels; door.exit.querySelector('span').textContent = ink.on ? L.exitDone : open ? L.exitBack : L.exit;
-  }
-  const v = $('#view'), vt = !ins ? 'Outside view' : open ? '' : preview || !CONFIG.gestures ? 'Click a piece to choose it' : 'Hold your open hand on a piece to choose it';
-  if (v.textContent !== vt) { v.textContent = vt; v.hidden = !vt; }
 }
-// Inside: hold an open hand on a piece; a ring fills around it, then the piece is chosen.
-const pick = { el: $('#pick'), key: null, v: null, since: 0, lost: 0, p: 0, fired: false };
-function pickTick(h, now) {
-  if (pick.fired) return;
-  if (h && h.voxel != null) {
-    if (pick.key === h.key) pick.lost = 0;
-    else if (pick.key == null || (pick.lost && now - pick.lost > 220)) { pick.key = h.key; pick.v = h.voxel; pick.since = now; pick.lost = 0; }
-    else if (!pick.lost) pick.lost = now;
-  } else if (pick.key != null) { if (!pick.lost) pick.lost = now; else if (now - pick.lost > 300) pick.key = null; }
-  pick.p = pick.key != null ? clamp((now - pick.since - 150) / 1300, 0, 1) : 0;
-  if (pick.p >= 1) {
-    pick.fired = true;
-    setTimeout(() => {
-      const v = pick.v, slot = [...pieces.keys()].find(s => voxelOf(s) === v);
-      if (view.insideT > 0.5) { if (slot != null) openFocus(pieces.get(slot)); else openSpot(v); }
-      pick.key = null; pick.fired = false; pick.p = 0;
-    }, 550);
-  }
-}
-const _pp = new THREE.Vector3(), _pq = new THREE.Vector3();
-function placePick() {
-  const el = pick.el, show = pick.key != null && view.insideT > 0.5 && spot.v == null && $('#focus').hidden;
-  if (!show) { if (!el.hidden) el.hidden = true; return; }
-  const sl = slots[pick.v], lift = uniforms.uLift.value;
-  _pp.copy(sl.pos); _pp.y += lift; _pq.set(P * 0.5, 0, 0).applyQuaternion(sl.rot).add(_pp);
-  _pp.project(camera); _pq.project(camera);
-  if (_pp.z > 1) { el.hidden = true; return; }
-  const x = (_pp.x + 1) / 2 * innerWidth, y = (1 - _pp.y) / 2 * innerHeight;
-  const half = Math.hypot((_pq.x - _pp.x) / 2 * innerWidth, (_pq.y - _pp.y) / 2 * innerHeight);
-  el.hidden = false;
-  el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.setProperty('--s', clamp(half * 3.2, 60, 260) + 'px'); el.style.setProperty('--p', pick.p);
-  el.classList.toggle('done', pick.fired);
-  const has = [...pieces.keys()].some(s => voxelOf(s) === pick.v);
-  const t = pick.fired ? 'Piece selected' : has ? 'Open this piece?' : 'Add a piece here?';
-  if ($('#pickText').textContent !== t) $('#pickText').textContent = t;
-}
+// The hand: only its position is kept (smoothed, for the cursor dots). Slow movements are steadied a
+// lot, fast ones still follow quickly. Someone in front of the camera keeps the house from scattering.
 function onHands(tr, now, G) {
   onHands.G = G;
   tracks = tr.filter(t => !t.lost);
   if (tracks.length) intro.seen = performance.now();
-  // smooth the hands: slow movements are steadied a lot, fast ones still follow quickly (no jitter, no lag)
-  const next = new Map(tracks.map(t => {
+  prev = new Map(tracks.map(t => {
     const r = toScreen(t), q = prev.get(t.id);
     if (!q) return [t.id, { ...r, t: now }];
     const sp = Math.hypot(r.x - q.x, r.y - q.y), k = clamp(0.18 + sp * 6, 0.18, 0.6);
     return [t.id, { x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k, t: now }];
   }));
-  const isFist = t => t.gesture === G.FIST || t.gesture === G.PINCH || t.gesture === G.THUMBS;
-  const isOpen = t => t.gesture === G.OPEN;
-  const inside = view.insideT > 0.5;
-  let mode = null, cursor = null; hint = '';
-  if (intro.on) {   // the start: hold an open hand on the circle
-    const t = tracks.find(isOpen) || tracks[0], c = t ? next.get(t.id) : null;
-    dwellBegin(c, t && isOpen(t), now);
-    for (const h of tracks) {   // any open hand blows the loose pieces around
-      const hc = next.get(h.id), hp = prev.get(h.id);
-      if (hp && isOpen(h)) { projectPieces(); pushAt(hp.x * innerWidth, hp.y * innerHeight, hc.x * innerWidth, hc.y * innerHeight); }
-    }
-    hint = t ? (intro.over ? 'keep it there' : 'hold your open hand on the circle') : '';
-    prev = next; pick.key = null;
-    active = null;
-    lightBar(null);
-    return;
-  }
-  // a hand on the round button belongs to the button (pinch or fist, then open)
-  const doorT = tracks.find(t => overDoor(next.get(t.id))) || (door.armed ? tracks[0] : null);
-  const doorC = doorT ? next.get(doorT.id) : null;
-  let chose = false;
-  const two = tracks.slice(0, 2).sort((a, b) => next.get(a.id).x - next.get(b.id).x);   // left, right on screen
-
-  // two hands, whatever their shape: watch how far apart they are over the last 1.5 s.
-  // In: backs of the hands together (hands curled, they often read as fists), then open them apart like curtains.
-  // Out: open palms apart, then pressed together; pressed palms often merge into one hand for the tracker.
-  if (two.length === 2) {
-    const [a, b] = two.map(t => next.get(t.id));
-    twoHist.push({ t: now, d: Math.hypot(a.x - b.x, a.y - b.y) });
-  } else if (tracks.length === 1 && twoHist.length && now - twoHist[twoHist.length - 1].t < 350 && twoHist[twoHist.length - 1].d < 0.22) {
-    twoHist.push({ t: now, d: 0.05 });   // the two hands just merged into one: palms together
-  }
-  twoHist = twoHist.filter(h => now - h.t < 1500);
-  let closing = false;
-  if (twoHist.length > 2) {
-    const d = twoHist[twoHist.length - 1].d, lo = Math.min(...twoHist.map(h => h.d)), hi = Math.max(...twoHist.map(h => h.d));
-    const recent = twoHist.filter(h => now - h.t < 450);
-    closing = recent.length > 1 && recent[0].d - d > 0.08;
-    const loAt = twoHist.findIndex(h => h.d === lo), hiAt = twoHist.findIndex(h => h.d === hi);
-    if (!inside && lo < 0.2 && d > lo + 0.25 && loAt < twoHist.length - 1) { view.insideT = 1; view.ipitch = 0; twoHist.length = 0; }   // together, then apart: in
-    else if (inside && hi > 0.3 && d < 0.15 && hiAt < twoHist.length - 1) {                                                              // apart, then together: out
-      if (!$('#focus').hidden) closeFocus(); else view.insideT = 0;
-      twoHist.length = 0;
-    }
-  }
-  if (two.length === 2 || closing) {
-    mode = 'step';
-    hint = inside ? 'press your palms together to step out' : 'backs of the hands together, then open them apart';
-  }
-
-  if (!inside) {
-    const t = two.length === 2 ? null : (tracks.find(isFist) || tracks.find(isOpen) || tracks[0]);
-    if (t && t === doorT) {
-      mode = 'step'; cursor = doorC; hint = door.armed ? 'now open your hand' : 'pinch, then open';
-    } else if (t && isFist(t)) {
-      mode = 'grab'; hint = 'holding · move to turn · open to let go';
-      const c = next.get(t.id), p = prev.get(t.id);
-      if (p) turn((c.x - p.x) * 3.2, (c.y - p.y) * 1.6);
-      view.vyaw = 0;
-    } else if (t && mode !== 'step') {
-      mode = 'stir'; hint = 'sweep through the house · pinch on the circle to step inside';
-      const c = next.get(t.id), p = prev.get(t.id); cursor = c;   // an open hand blows the pieces aside
-      pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true;   // Rasika: and lights the piece it is on
-      if (p) { projectPieces(); pushAt(p.x * innerWidth, p.y * innerHeight, c.x * innerWidth, c.y * innerHeight); }
-    }
-  } else if (ink.on && tracks[0]) {
-    // drawing on a piece: point one finger (or pinch) to draw, open the hand to move without drawing
-    const aim = tracks[0], c = next.get(aim.id); cursor = c; edgeSteer.x = edgeSteer.y = 0;
-    const pen = aim.gesture === G.POINT || aim.gesture === G.PINCH;
-    inkAt(c.x * innerWidth, c.y * innerHeight, pen && !door.over && !door.armed);
-    mode = 'point'; hint = pen ? 'drawing · open your hand to stop' : 'point one finger to draw · fist, then open, on the circle when done';
-  } else if (!closing) {
-    // inside: one hand is the cursor. Take it to the edge of the screen and the room turns that way;
-    // close it on a photo to open it. Two hands moving together turn the room with them.
-    edgeSteer.x = edgeSteer.y = 0;
-    if (two.length === 2) {
-      const [a, b] = two, ca = next.get(a.id), cb = next.get(b.id), pa = prev.get(a.id), pb = prev.get(b.id);
-      if (pa && pb) turn(((ca.x - pa.x) + (cb.x - pb.x)) * 2.2, ((ca.y - pa.y) + (cb.y - pb.y)) * 1.3);
-      view.vyaw = 0; mode = 'grab';
-      hint = !$('#focus').hidden ? 'palms together to step back' : 'move both hands to turn · palms together to step out';
-    } else if (tracks[0]) {
-      const aim = tracks[0], c = next.get(aim.id); cursor = c; pointerSource = 'hand';
-      pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true;
-      const zx = 0.2, zy = 0.16, onDoor = aim === doorT;
-      if (!onDoor) {
-        if (c.x < zx) edgeSteer.x = -(((zx - c.x) / zx) ** 1.4); else if (c.x > 1 - zx) edgeSteer.x = ((c.x - 1 + zx) / zx) ** 1.4;
-        if (c.y < zy) edgeSteer.y = -(((zy - c.y) / zy) ** 1.4); else if (c.y > 1 - zy) edgeSteer.y = ((c.y - 1 + zy) / zy) ** 1.4;
-      }
-      const choosing = !onDoor && isOpen(aim) && $('#focus').hidden && spot.v == null && !edgeSteer.x && !edgeSteer.y;
-      pickTick(choosing ? hover : null, now); chose = true;
-      mode = onDoor ? 'step' : 'point';
-      const opened = !$('#focus').hidden || spot.v != null;
-      hint = onDoor ? (door.armed ? 'now open your hand' : 'make a fist, then open')
-        : opened ? 'fist, then open, on the circle to go back' : edgeSteer.x || edgeSteer.y ? 'turning · come back to the middle to stop'
-        : pick.key != null ? 'keep your open hand there' : 'hold your open hand on a piece';
-    }
-  }
-  // the round button: pinch or fist on it, then open (the X: hold a hand on it)
-  if (!chose) pickTick(null, now);
-  doorGesture(doorC || cursor || (tracks.length === 1 ? next.get(tracks[0].id) : null), doorT ? isFist(doorT) : false, now);
-  if (!cursor && pointerSource === 'hand') pointerNdc = null;
-  prev = next;
-  active = mode;
-  // the gesture being made right now, for the bar (Enter/Exit show it on their own ring)
-  const aim = tracks[0];
-  const pen = aim && (aim.gesture === G.POINT || aim.gesture === G.PINCH) && !door.over && !door.armed;
-  lightBar(!inside ? (mode === 'grab' ? 'turn' : mode === 'stir' ? 'stir' : null)
-    : ink.on ? (pen ? 'draw' : null)
-    : edgeSteer.x || edgeSteer.y ? 'look' : pick.key != null ? 'choose' : null);
 }
+// The hand cursor: the coloured dots that follow the hand (no text next to it).
 function drawHands(now) {
   const W = handCanvas.width, H = handCanvas.height, dpr = devicePixelRatio;
   hctx.clearRect(0, 0, W, H);
@@ -1393,20 +1147,6 @@ function drawHands(now) {
       hctx.beginPath(); hctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, (fist ? 3.2 : 2.6) * dpr, 0, 7);
       hctx.fillStyle = `hsla(${(spin * 40 + i * 25) % 360}, 90%, 80%, 0.95)`; hctx.fill();
     }
-  }
-  if (active === 'step' && pts.length >= 2) {
-    const [a, b] = pts, n = Math.max(6, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (14 * dpr)));
-    hctx.fillStyle = 'rgba(255,220,235,0.6)';
-    for (let i = 1; i < n; i++) { hctx.beginPath(); hctx.arc(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, 2 * dpr, 0, 7); hctx.fill(); }
-  }
-  if (hint) {
-    const top = pts.reduce((m, q) => (q.y > m.y ? q : m), pts[0]), fs = 12 * dpr;
-    hctx.font = `500 ${fs}px 'Google Sans', system-ui, sans-serif`;
-    const w = hctx.measureText(hint).width + fs * 1.4, h = fs * 2;
-    const bx = clamp(top.x - w / 2, 8 * dpr, W - w - 8 * dpr), by = Math.min(H - h - 8 * dpr, top.y + 48 * dpr);
-    hctx.fillStyle = 'rgba(30,14,22,0.72)'; hctx.beginPath(); hctx.roundRect(bx, by, w, h, h / 2); hctx.fill();
-    hctx.strokeStyle = 'rgba(255,190,220,0.3)'; hctx.lineWidth = dpr; hctx.stroke();
-    hctx.fillStyle = '#fbe9f0'; hctx.textBaseline = 'middle'; hctx.textAlign = 'center'; hctx.fillText(hint, bx + w / 2, by + h / 2);
   }
 }
 
@@ -1504,4 +1244,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { wrongHandHint, lightBar, placeBar, doorInside, glowTick, setHover, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };

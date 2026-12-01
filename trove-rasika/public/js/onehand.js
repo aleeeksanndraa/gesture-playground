@@ -21,7 +21,7 @@ export class OneHand {
   constructor({
     want = SETTINGS.trackedHand,
     switchMs = SETTINGS.switchHandAfter * 1000,
-    hintMs = SETTINGS.wrongHandHintAfter * 1000,
+    hintMs = (SETTINGS.wrongHandHintAfter ?? 1) * 1000,   // the 'use your right hand' message is gone; kept for later
     swap = SETTINGS.swapHandedness,
     maxJump = 0.3,
   } = {}) {

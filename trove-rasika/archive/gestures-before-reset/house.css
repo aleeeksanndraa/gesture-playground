@@ -1,0 +1,159 @@
+/* Trove: the house board. A warm hazy room, small quiet type at the edges, the light does the talking. */
+@font-face { font-family: 'Google Sans'; src: url('../type/google-sans.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
+@font-face { font-family: 'Instrument Serif'; src: url('../type/instrument-serif.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: 'Instrument Serif'; src: url('../type/instrument-serif-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: block; }
+
+:root {
+  --cream: #fbe9ee;
+  --soft: rgba(251, 233, 238, 0.62);
+  --faint: rgba(251, 233, 238, 0.38);
+  --glass: rgba(40, 16, 28, 0.32);
+  --line: rgba(255, 200, 225, 0.16);
+  --irid: linear-gradient(110deg, #ff9a62, #ff5c9a 40%, #a77bff 75%, #6f9bff);
+  --font: 'Google Sans', -apple-system, system-ui, sans-serif;
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --edge: 2.6vmin;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, #160a10); color: var(--cream); font-family: var(--font);
+  -webkit-font-smoothing: antialiased; user-select: none; }
+body { cursor: grab; }
+body:active { cursor: grabbing; }
+#gl, #hands { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#hands { pointer-events: none; z-index: 5; }
+
+.brand { position: fixed; z-index: 3; left: var(--edge); top: var(--edge); display: flex; align-items: center; gap: 8px; color: var(--cream); pointer-events: none; }
+.brand .wordmark { display: block; height: clamp(26px, 3.6vmin, 44px); width: auto; filter: drop-shadow(0 2px 14px rgba(255, 92, 154, 0.35)); }
+
+.count { position: fixed; z-index: 3; right: var(--edge); top: var(--edge); text-align: right; display: grid; gap: 2px; pointer-events: none; }
+.count b { font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3.4vmin, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+.count span { font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
+
+.pill { border-radius: 999px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.view { position: fixed; z-index: 3; left: 50%; top: var(--edge); transform: translateX(-50%); padding: 6px 12px;
+  font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); pointer-events: none; }
+.view.inside { color: var(--cream); box-shadow: inset 0 0 0 1px rgba(255, 160, 200, 0.45); }
+
+
+.qr { position: fixed; z-index: 3; right: var(--edge); bottom: var(--edge); display: grid; justify-items: end; gap: 6px; text-align: right;
+  transition: transform 0.4s cubic-bezier(.2, 1.4, .4, 1); }
+.qr img { width: clamp(64px, 8vmin, 92px); aspect-ratio: 1; border-radius: 8px; background: #fff; padding: 4px; display: block;
+  box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0, 0, 0, 0.35); transition: box-shadow 0.4s; }
+.qr b { font-weight: 500; font-size: clamp(10px, 1.15vmin, 12px); letter-spacing: 0.02em; color: var(--cream); }
+.qr .url { font-size: 9px; letter-spacing: 0.04em; color: var(--faint); }
+.qr.call { transform: scale(1.06); transform-origin: bottom right; }
+.qr.call img { box-shadow: 0 0 0 2px rgba(255, 150, 200, 0.9), 0 0 40px rgba(180, 110, 255, 0.55); }
+
+.caption { position: fixed; z-index: 3; left: 50%; bottom: var(--edge); transform: translateX(-50%); margin: 0; max-width: 50vw; text-align: center;
+  font-size: clamp(10px, 1.2vmin, 13px); font-weight: 500; letter-spacing: 0.04em; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity 0.4s; pointer-events: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
+.caption:empty { opacity: 0; }
+/* "Please use your right hand": the same pill as the hint drawn under the hand */
+.handhint { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--edge) + 38px + clamp(64px, 7vmin, 90px) * 0.75); transform: translateX(-50%); margin: 0;
+  padding: 6px 12px; border-radius: 999px; background: rgba(30, 14, 22, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 190, 220, 0.3);
+  font-size: 12px; font-weight: 500; color: #fbe9f0; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.handhint.on { opacity: 1; }
+
+.cam { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--edge) + 26px); transform: translateX(-50%); width: clamp(64px, 7vmin, 90px); aspect-ratio: 4 / 3; border-radius: 8px;
+  overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--glass); display: block; }
+.cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.5; filter: saturate(0.6); }
+.cam span { display: none; }
+
+.focus { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; align-content: center; gap: 14px;
+  background: radial-gradient(60% 60% at 50% 50%, rgba(70, 20, 50, 0.5), rgba(8, 3, 6, 0.85)); animation: fade 0.4s ease; }
+.focus canvas { width: 50vmin; height: 50vmin; border-radius: 6px; animation: rise 0.6s cubic-bezier(.2, 1.3, .4, 1), halo 6s linear infinite;
+  box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(255, 92, 154, 0.4); }
+@keyframes halo { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(255, 140, 90, 0.4); } 33% { box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(255, 92, 154, 0.45); } 66% { box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(140, 110, 255, 0.45); } }
+.focus-art { position: relative; }
+.focus-art #focusInk { position: absolute; inset: 0; animation: none; box-shadow: none; background: none; cursor: crosshair; touch-action: none; }
+.focus.drawing { background: radial-gradient(60% 60% at 50% 50%, rgba(70, 20, 50, 0.35), rgba(8, 3, 6, 0.7)); }
+.focus p { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: scale(0.6) translateY(6vmin); opacity: 0; } }
+
+.offline { position: fixed; z-index: 6; left: 50%; top: calc(var(--edge) + 34px); transform: translateX(-50%); padding: 6px 12px; font-size: 11px; }
+.debug { position: fixed; z-index: 6; left: 50%; top: 4px; transform: translateX(-50%); font: 11px ui-monospace, Menlo, monospace;
+  color: #ffe; background: rgba(0, 0, 0, 0.6); padding: 3px 8px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .focus canvas { animation: none; } }
+/* the round button beside the house, as in the reference: pinch (or make a fist) on it, then open the hand */
+.door { position: fixed; z-index: 5; right: 11vw; top: 50%; transform: translateY(-50%); width: 22vmin; display: grid; justify-items: center; gap: 14px; text-align: center; }
+.door p, .begin p { margin: 0; font-size: clamp(10px, 1.25vmin, 13px); font-weight: 500; letter-spacing: 0.03em; color: var(--soft); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
+.door-ring, .begin-ring { --s: clamp(72px, 11vmin, 120px); width: var(--s); aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer; padding: 0; display: grid; place-items: center; color: var(--cream);
+  background: radial-gradient(closest-side, rgba(60, 22, 40, 0.55) 86%, transparent 87%), conic-gradient(from -90deg, #ff5c9a calc(var(--p, 0) * 360deg), rgba(255, 200, 225, 0.22) 0);
+  box-shadow: 0 0 0 9px rgba(255, 190, 220, 0.05), 0 0 0 10px rgba(255, 190, 220, 0.12), 0 0 40px rgba(255, 92, 154, 0.2);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: transform 0.35s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.35s; }
+.door-ring svg, .begin-ring svg { width: 40%; height: 40%; grid-area: 1 / 1; transition: opacity 0.25s, transform 0.25s; }
+.door-ring .i-fist { opacity: 0; transform: scale(0.8); }
+.door.inside .door-ring .i-open, .door.armed .door-ring .i-open { opacity: 0; transform: scale(0.8); }
+.door.inside .door-ring .i-fist, .door.armed .door-ring .i-fist { opacity: 1; transform: none; }
+.door.inside.armed .door-ring .i-open { opacity: 1; transform: none; } .door.inside.armed .door-ring .i-fist { opacity: 0; }
+.door.over .door-ring, .door-ring:hover, .begin.over .begin-ring, .begin-ring:hover { transform: scale(1.07);
+  box-shadow: 0 0 0 9px rgba(255, 150, 200, 0.1), 0 0 0 10px rgba(255, 150, 200, 0.4), 0 0 50px rgba(255, 92, 154, 0.45); }
+.door.armed .door-ring { transform: scale(0.94); box-shadow: 0 0 0 9px rgba(255, 92, 154, 0.18), 0 0 0 11px rgba(255, 92, 154, 0.8), 0 0 70px rgba(255, 92, 154, 0.7); }
+body.intro .door, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
+.door, .view { transition: opacity 0.8s; }
+
+/* Rasika: the gesture bar on the right. Same glass, icon circles and glow as the old gesture guide chips
+   (removed; they lived bottom left), the glow marking the gesture being made; the Enter and Exit buttons are the round door button, smaller.
+   Only the two buttons take clicks: the panel and the other items let the mouse through to the house. */
+.gbar { position: fixed; z-index: 5; right: var(--bar-margin, 20px); top: var(--bar-top, 50%); width: var(--bar-w, 90px); box-sizing: border-box;
+  display: grid; justify-items: center; gap: 2px; padding: 14px 0; border-radius: 999px;
+  background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transform: translateY(-50%) scale(var(--bar-s, 1)); transform-origin: right center; pointer-events: none; transition: opacity 0.8s; }
+.gitem { display: grid; justify-items: center; gap: 5px; width: 100%; padding: 6px 0; text-align: center; }
+.gitem svg { width: 22px; height: 22px; padding: 4px; border-radius: 50%; color: #ffc7d6; background: rgba(255, 255, 255, 0.06); flex: none;
+  transition: color 0.3s, background 0.3s, box-shadow 0.3s; }
+.gitem span { font-size: clamp(10px, 1.15vmin, 12px); font-weight: 500; letter-spacing: 0.02em; line-height: 1.2; color: var(--soft); transition: color 0.3s; }
+.gitem.on svg { background: var(--irid); color: #1d0a14; box-shadow: inset 0 0 0 1px rgba(255, 170, 210, 0.6), 0 0 24px rgba(255, 92, 154, 0.35); }
+.gitem.on span { color: #fff; }
+.gbar .door { position: static; transform: none; width: 100%; gap: 8px; padding: 10px 0 8px; }
+.gbar .door-ring { --s: calc(var(--bar-w, 90px) - 34px); pointer-events: auto; }
+.gbar .door-ring svg { width: 40%; height: 40%; padding: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; }
+.gbar .door span { color: var(--cream); }
+.gbar .door.off { opacity: 0.35; }
+.gbar .door.off .door-ring { cursor: default; }   /* still catches the click (and ignores it), so it can't fall through to a piece */
+body.intro .gbar { opacity: 0; }
+.gbar[hidden] { display: none; }   /* H hides the bar */
+body.intro .gbar .door-ring { pointer-events: none; }
+
+/* the start: loose pieces float across the room; hold an open hand on the circle and they gather into the house */
+.begin { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; align-content: center; gap: 18px; pointer-events: none; transition: opacity 0.9s 0.3s; }
+.begin-ring { --s: clamp(110px, 16vmin, 170px); pointer-events: auto; position: relative; animation: breathe 3.2s ease-in-out infinite; }
+.begin-ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255, 150, 200, 0.7); opacity: 0; pointer-events: none; }
+.begin .tagline { max-width: 22em; text-align: center; text-wrap: balance; font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: 0; font-size: clamp(18px, 2.6vmin, 30px); line-height: 1.2; color: var(--cream); text-shadow: 0 1px 18px rgba(0, 0, 0, 0.45); }
+.begin.go .begin-ring::after { animation: ripple 1.3s cubic-bezier(.2, .7, .3, 1) both; }
+.begin.go .begin-ring { animation: none; transform: scale(1.04); }
+.begin.go { opacity: 0; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 14px rgba(255, 190, 220, 0.06), 0 0 0 15px rgba(255, 190, 220, 0.16), 0 0 60px rgba(255, 92, 154, 0.3); } }
+@keyframes ripple { from { transform: scale(1); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
+
+/* inside: a ring fills around the piece under your open hand, then it is chosen */
+.pick { position: fixed; z-index: 5; left: 0; top: 0; width: var(--s, 80px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
+.pick i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from -90deg, #ff5c9a calc(var(--p, 0) * 360deg), rgba(255, 210, 230, 0.45) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  filter: drop-shadow(0 0 10px rgba(255, 92, 154, 0.7)); }
+.pick span { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+  font-size: clamp(10px, 1.2vmin, 13px); font-weight: 500; letter-spacing: 0.02em; color: var(--cream); background: rgba(40, 16, 28, 0.72); box-shadow: inset 0 0 0 1px var(--line); }
+.pick.done i { background: #ff5c9a; animation: pop 0.45s ease-out; }
+@keyframes pop { 50% { transform: scale(1.15); } }
+.spot { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; align-content: center; gap: 16px; cursor: pointer;
+  background: radial-gradient(60% 60% at 50% 50%, rgba(70, 20, 50, 0.45), rgba(8, 3, 6, 0.8)); animation: fade 0.4s ease; padding-bottom: 16vh; }
+.spot-piece { position: relative; width: 50vmin; aspect-ratio: 1; display: grid; place-items: center; perspective: 900px; }
+.spot-piece.come { animation: come 1.1s cubic-bezier(.25, .9, .3, 1.08) both; }
+@keyframes come { 0% { transform: translate(var(--fx, 0), var(--fy, 0)) scale(0.12) rotate(-25deg); opacity: 0.6; }
+  60% { transform: translate(0, 0) scale(1.04) rotate(4deg); opacity: 1; } 100% { transform: none; } }
+.spot-piece.come img { animation: open 0.7s 0.75s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes open { from { transform: scale(0.2) rotateY(90deg); opacity: 0; } }
+.spot-piece svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 30px rgba(255, 92, 154, 0.45));
+  backdrop-filter: blur(8px); animation: spotfloat 6s ease-in-out infinite; }
+@keyframes spotfloat { 50% { transform: rotate(-2deg) translateY(-6px); } }
+.spot-piece img { position: relative; width: 52%; aspect-ratio: 1; border-radius: 10px; background: #fff; padding: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); }
+.spot p { animation: fade 0.5s 1s both; margin: 0; text-align: center; display: grid; gap: 6px; }
+.spot b { font-weight: 500; font-size: clamp(14px, 1.8vmin, 20px); }
+.spot span { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
+.xclose { position: fixed; z-index: 6; left: calc(50% + 28vmin); top: calc(50% - 34vmin); width: clamp(48px, 7vmin, 72px); aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; color: var(--cream); background: conic-gradient(from -90deg, rgba(255, 150, 200, 0.6) calc(var(--p, 0) * 360deg), transparent 0), var(--glass);
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 220, 0.5), 0 0 24px rgba(255, 92, 154, 0.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: fade 0.4s 0.4s both; transition: transform 0.25s; }
+.xclose svg { width: 46%; height: 46%; }
+.xclose.over, .xclose:hover { transform: scale(1.12); background: var(--irid); color: #1d0a14; }
+[hidden] { display: none !important; }
