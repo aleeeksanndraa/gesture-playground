@@ -1150,8 +1150,10 @@ function onHands(tr, now, G) {
     return [t.id, { x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k, t: now }];
   }));
   const t = tracks[0], c = t ? prev.get(t.id) : null, pinching = !!t && t.gesture === G.PINCH;
-  // no grabbing while the house is still forming or while stepping in or out
-  const busy = intro.on || intro.g < 1 || Math.abs(view.inside - view.insideT) > 0.02 || view.yawGoal != null;
+  // no grabbing while the house is still forming or while stepping in or out, and the hand leaves the
+  // house alone while a photo or a QR code is open on top of it (like the mouse, which can't reach it then)
+  const covered = !$('#focus').hidden || spot.v != null;
+  const busy = intro.on || intro.g < 1 || Math.abs(view.inside - view.insideT) > 0.02 || view.yawGoal != null || covered;
   if (!grab.on) {
     if (pinching && now - t.since >= CONFIG.grabDelay * 1000 && !busy && !dragging) {   // the mouse drag started first: it wins
       grab.on = true; grab.last = { x: c.x, y: c.y }; grab.seen = grab.t = now; view.vyaw = 0;   // start where the hand is: no jump
@@ -1171,7 +1173,7 @@ function onHands(tr, now, G) {
     grab.on = false;
   }
   // touch glow: an open hand points at pieces, the same way the mouse does; pinching switches it off
-  if (t && !pinching && !grab.on) { pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true; }
+  if (t && !pinching && !grab.on && !covered) { pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true; }
   else if (pointerSource === 'hand') pointerNdc = null;
 }
 // The hand cursor: the coloured dots that follow the hand (no text next to it).
