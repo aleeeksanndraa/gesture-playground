@@ -35,6 +35,17 @@ export const SETTINGS = {
   // false = the original random light effects come back, to compare.
   calmGlass: true,
 
+  // ── Inside the house ────────────────────────────────────────────────────────
+  // true = the light inside is steady: the same every time you step in, and it doesn't change when
+  // you turn or move (no drifting colours, no shimmer, no flicker). false = the old moving light.
+  calmInside: true,
+  insideBrightness: 0.8,   // how bright it is inside (1 = as before, 0.8 = a little dimmer, 0.6 = much dimmer)
+
+  // ── How the pieces of the house sit together ───────────────────────────────
+  // The space between neighbouring pieces, as a part of a piece's width. 0 = joined edge to edge (the
+  // tabs slide into the notches); 0.055 = the old small gaps. Outside, the house still opens up a little.
+  pieceGap: 0,
+
   // ── Touch glow: pieces light up where your hand (or the mouse) touches them ─
   touchGlow: 1,          // how strongly a touched piece glows (1 = normal, 0 = off, 1.5 = brighter)
   touchFadeIn: 0.15,     // seconds a piece takes to light up when your hand reaches it

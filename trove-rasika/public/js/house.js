@@ -143,8 +143,11 @@ const slots = [];
   // the loosest pieces leave the house completely (a few vanish, leaving gaps)
   for (let i = slots.length - 1; i >= 0; i--) if (slots[i].loose > 0.93 && hash(i * 9.1) < 0.45) slots.splice(i, 1);
   for (const [i, s] of slots.entries()) {
-    const j = new THREE.Euler((hash(i * 2.2) - 0.5) * 0.12, (hash(i * 4.4) - 0.5) * 0.12, (hash(i * 6.6) - 0.5) * 0.16);
-    let pos = s.home.clone().addScaledVector(s.n, (hash(i * 8.8) - 0.5) * 0.06), q = s.q.clone().multiply(new THREE.Quaternion().setFromEuler(j));
+    // Rasika: the settled pieces sit exactly in their spots (no random tilt or offset), so they join up;
+    // the pieces coming loose and the floating ones keep their tilt
+    const settled = s.loose <= 0.32;
+    const j = settled ? new THREE.Euler() : new THREE.Euler((hash(i * 2.2) - 0.5) * 0.12, (hash(i * 4.4) - 0.5) * 0.12, (hash(i * 6.6) - 0.5) * 0.16);
+    let pos = s.home.clone().addScaledVector(s.n, settled ? 0 : (hash(i * 8.8) - 0.5) * 0.06), q = s.q.clone().multiply(new THREE.Quaternion().setFromEuler(j));
     if (s.loose > 0.78) {                                         // floating free around the house
       const out = 0.5 + hash(i * 5.5) * 2.0;
       pos.addScaledVector(s.n, out).add(new THREE.Vector3((hash(i * 7.3) - 0.5) * 1.6, -0.4 + hash(i * 3.9) * 1.2, (hash(i * 2.9) - 0.5) * 1.6));
@@ -166,7 +169,8 @@ const N = slots.length;
 // to within 0.002). Each tab faces a notch on the neighbouring piece, so they never touch.
 const STAMP = {
   tab: { hw: 0.046, h: 0.039 },          // tab: half-width, height
-  notch: { hw: 0.034, h: 0.039 },        // notch: half-width, depth
+  notch: { hw: 0.046, h: 0.039 },        // notch: half-width, depth. Rasika: as wide as a tab (the reference has
+                                         // 0.034), so with pieceGap 0 every tab slides cleanly into the notch facing it
   at: [0.128, 0.377, 0.622, 0.870],      // centres along each edge, from the start of that edge
   // reading order on the reference: top and right edges start with a notch, bottom and left with a tab
   top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN',
@@ -268,7 +272,10 @@ function puzzleGeometry(size, depth) {
   g.userData.bevelKept = k;                  // 1 = full bevel; less only at the tab and notch mouths
   return g;
 }
-const pieceGeo = puzzleGeometry(P * 0.9, 0.035);
+// Rasika: how big a piece is. With pieceGap 0 the pieces fill their spots and touch edge to edge;
+// 0.055 gives the old small gaps. PIECE is the flat front face (the bevel adds 5% around it).
+const PIECE = P * (1 - CONFIG.pieceGap) / 1.05;
+const pieceGeo = puzzleGeometry(PIECE, 0.035);
 function makeInstanced(base, n) {
   const g = new THREE.InstancedBufferGeometry().copy(base);
   const at = (name, size) => { const a = new Float32Array(n * size); g.setAttribute(name, new THREE.InstancedBufferAttribute(a, size)); return a; };
@@ -295,10 +302,11 @@ const cardTex = new THREE.CanvasTexture(cardCanvas);
 cardTex.colorSpace = THREE.SRGBColorSpace; cardTex.minFilter = THREE.LinearMipmapLinearFilter; cardTex.anisotropy = 4;
 
 const uniforms = {
-  uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: P * 0.9 },
+  uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: PIECE },
   uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
   uCalm: { value: CONFIG.calmGlass ? 1 : 0 }, uHoverGlow: { value: CONFIG.touchGlow },   // Rasika: calm glass, hover light
+  uCalmIn: { value: CONFIG.calmInside ? 1 : 0 }, uInBright: { value: CONFIG.insideBrightness },   // Rasika: steady, dimmer light inside
 };
 const glassVert = `
 attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade, aGlow;
@@ -310,7 +318,7 @@ void main(){
   float k = aLoose * aLoose;
   // the start: every piece floats loose across the room until a hand gathers them into the house
   float gi = clamp(uGather * 1.7 - aSeed * 0.7, 0.0, 1.0); gi = gi * gi * (3.0 - 2.0 * gi);
-  vec3 bob = vec3(sin(uTime * 0.5 + aSeed * 40.0), sin(uTime * 0.7 + aSeed * 23.0), cos(uTime * 0.45 + aSeed * 31.0)) * (0.015 + k * 0.16);
+  vec3 bob = vec3(sin(uTime * 0.5 + aSeed * 40.0), sin(uTime * 0.7 + aSeed * 23.0), cos(uTime * 0.45 + aSeed * 31.0)) * (0.015 * uScatter + k * 0.16);   // settled pieces hold still inside
   // the house keeps coming apart and gathering again, in slow waves that roll up through it
   float wave = 0.5 + 0.5 * sin(uTime * 0.42 - aOff.y * 0.45 + aSeed * 1.2);
   float wave2 = 0.5 + 0.5 * sin(uTime * 0.17 + aOff.x * 0.25 + aSeed * 0.6);
@@ -356,7 +364,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick, uCalm, uHoverGlow; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
+uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick, uCalm, uHoverGlow, uCalmIn, uInBright; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
 varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow, vUnder;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
@@ -368,12 +376,19 @@ vec3 pal(float h){
   if (h < 4.0) return mix(c3, c4, f); return mix(c4, c0, f);
 }
 void main(){
+  // Rasika: steady light inside. K goes from 0 (outside) to 1 (inside, with calmInside on) as you step in,
+  // so the light fades smoothly from the live outside look to a fixed inside look. Inside, nothing below
+  // depends on the time, on how far you turned (uTurn) or on the angle you look at a piece from (ndv):
+  // each "live" value is mixed with a "fixed" one (the same formula with time, turn and angle held still).
+  float K = uInside * uCalmIn;
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-  float ndv = abs(dot(N, V)), fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
+  float ndvL = abs(dot(N, V)), ndv = mix(ndvL, 0.8, K), fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
   vec3 q = vW * 0.3;
-  float field = sin(q.x * 1.3 + uTurn * 2.2 + uTime * 0.06) + sin(q.y * 1.6 - q.z * 0.9 + uTurn * 1.4) + sin((q.x + q.z) * 0.9 - uTime * 0.05) * 0.8;
-  float h = field * 0.2 + ndv * 0.35 + vSeed * 0.08 + uTurn * 0.25;
-  vec3 iri = pal(h);
+  float fieldL = sin(q.x * 1.3 + uTurn * 2.2 + uTime * 0.06) + sin(q.y * 1.6 - q.z * 0.9 + uTurn * 1.4) + sin((q.x + q.z) * 0.9 - uTime * 0.05) * 0.8;
+  float fieldF = sin(q.x * 1.3) + sin(q.y * 1.6 - q.z * 0.9) + sin((q.x + q.z) * 0.9) * 0.8;
+  float hL = fieldL * 0.2 + ndvL * 0.35 + vSeed * 0.08 + uTurn * 0.25, hF = fieldF * 0.2 + 0.8 * 0.35 + vSeed * 0.08;
+  float h = mix(hL, hF, K);
+  vec3 iri = mix(pal(hL), pal(hF), K);
   float lamp = 0.6 + 0.45 * exp(-length(vW - uLight) * 0.3);        // the warm lamp inside the house
   float has = step(0.0, vCell);
   vec3 col = iri * mix(0.75, 0.22, uInside);     // an empty spot: iridescent glass outside, a faint ghost inside
@@ -388,26 +403,27 @@ void main(){
   }
   // firelight: the lamp flickers, and small flames run up through the pieces
   // Rasika: with calm glass (uCalm = 1) the flames and the shimmer hold still at their average
-  float live = 1.0 - uCalm;
+  float live = (1.0 - uCalm) * (1.0 - K);   // also still inside with calmInside
   float flame = 0.92 + 0.08 * live * sin(uTime * 1.9 - vW.y * 1.6 + vSeed * 9.0) * sin(uTime * 1.2 - vW.y * 1.1 + vW.x * 0.6 + vSeed * 3.0);
   float shimmer = (0.9 + 0.1 * live * sin(uTime * 1.3 + vSeed * 20.0 + dot(vW, vec3(1.3, 0.7, 1.1)))) * flame * uFlick;
   col = mix(col, col * vec3(1.15, 0.92, 0.75), clamp((flame * uFlick - 0.95) * 3.0, 0.0, 1.0));
   col *= mix(lamp * shimmer, 0.85 + 0.15 * shimmer, has * uInside);   // photos keep their own colours
   // bright glassy rims where the light catches the edges and the bevel
   // a thin film of colour slides across every piece, plus a slow glint
-  vec3 film = pal(h * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + ndv * 1.2 + uTime * 0.03);
+  vec3 film = mix(pal(hL * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + ndvL * 1.2 + uTime * 0.03), pal(hF * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + 0.8 * 1.2), K);
   col = mix(col, col * 0.55 + film * 0.6 * lamp, 0.5 * (1.0 - uSolid * 0.6) * (1.0 - has * mix(0.3, 0.8, uInside)));
   float glint = pow(clamp(sin((vUv.x + vUv.y) * 3.0 - uTime * 0.5 + vSeed * 6.0) * 0.5 + 0.5, 0.0, 1.0), 14.0);
   col += film * glint * 0.3 * (1.0 - uSolid * 0.5) * (1.0 - has * 0.6 * uInside) * live;   // the sliding glint: off with calm glass
   // inside: every piece shimmers like a soap bubble, warmed by a fire low by the back wall
-  float th = vUv.x * 1.7 + vUv.y * 2.3 + sin(vUv.y * 5.0 + uTime * 0.35 + vSeed * 6.0) * 0.35 + ndv * 1.5 + uTime * 0.05;
-  vec3 bub = 0.5 + 0.5 * cos(6.2832 * (th + vec3(0.0, 0.33, 0.67)));
+  float thL = vUv.x * 1.7 + vUv.y * 2.3 + sin(vUv.y * 5.0 + uTime * 0.35 + vSeed * 6.0) * 0.35 + ndvL * 1.5 + uTime * 0.05;
+  float thF = vUv.x * 1.7 + vUv.y * 2.3 + sin(vUv.y * 5.0 + vSeed * 6.0) * 0.35 + 0.8 * 1.5;
+  vec3 bub = mix(0.5 + 0.5 * cos(6.2832 * (thL + vec3(0.0, 0.33, 0.67))), 0.5 + 0.5 * cos(6.2832 * (thF + vec3(0.0, 0.33, 0.67))), K);
   col = mix(col, col * 0.78 + bub * 0.3 * lamp, 0.5 * uInside * (1.0 - has * 0.75));
-  col += bub * (fres * 0.5 + vEdge * 0.35) * 0.45 * uInside;
+  col += bub * (fres * 0.5 + vEdge * 0.35) * 0.45 * uInside * (1.0 - 0.5 * has * K);   // less glow washing over the photos inside
   float fire = (0.86 + 0.14 * live * sin(uTime * 2.1 + vW.y * 2.0) * sin(uTime * 3.3 + vW.x)) * uFlick;   // steady with calm glass
   col *= mix(vec3(1.0), vec3(0.95, 0.74, 0.58), uInside);   // a dimmer, amber room
   col += vec3(1.0, 0.45, 0.14) * exp(-length(vW - uHearth) * 0.75) * 0.38 * fire * uInside * (0.5 + 0.5 * has);
-  vec3 rim = pal(h + 0.3) * (fres * 0.45 + vEdge * 0.45) * lamp;
+  vec3 rim = mix(pal(hL + 0.3), pal(hF + 0.3), K) * (fres * 0.45 + vEdge * 0.45) * lamp;
   rim *= mix(mix(1.0, 0.35, uInside), mix(1.0, 0.7, uInside), has);
   col += rim; alpha = max(alpha, (vEdge * 0.3 + fres * 0.15) * mix(mix(1.0, 0.35, uInside), 1.0, has));
   float age = uTime - vBirth;
@@ -417,10 +433,11 @@ void main(){
   // touch glow (aGlow, faded in and out): light blooming inside the glass where your hand touches it,
   // in the house's own shifting iridescent colours (pal), with a brighter, softly glowing rim
   float hg = smoothstep(0.0, 1.0, vGlow) * uHoverGlow;
-  vec3 tint = pal(h + 0.12 * sin(uTime * 0.6 + vSeed * 6.0));
+  vec3 tint = mix(pal(hL + 0.12 * sin(uTime * 0.6 + vSeed * 6.0)), pal(hF), K);
   col = mix(col, col * (0.75 + 0.75 * tint), clamp(0.7 * hg, 0.0, 1.0));   // the glass takes on the shifting colours (colour, not white)
   col += (tint * (0.16 + 0.22 * fres) + rim * 1.4) * hg;                    // light inside the glass, and a brighter rim
   alpha = mix(alpha, max(alpha, 0.75), clamp(hg, 0.0, 1.0));
+  col *= mix(1.0, uInBright, uInside);   // inside brightness (settings.js)
   if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(min(vW.y, 0.0) * mix(0.7, 0.2, uInside)); alpha *= 1.0 - vUnder; }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
   gl_FragColor = vec4(col * alpha, alpha);    // premultiplied, with a little extra glow
@@ -440,15 +457,17 @@ const mirror = new THREE.Mesh(H.g, mirrorMat); mirror.frustumCulled = false; mir
   x.fillStyle = g; x.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
 }
-const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, uTurn: uniforms.uTurn, uInside: uniforms.uInside, uFlick: { value: 1 } },
+const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, uTurn: uniforms.uTurn, uInside: uniforms.uInside, uFlick: { value: 1 }, uCalmIn: uniforms.uCalmIn },
   vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform float uTime, uTurn, uInside, uFlick; varying vec3 vW;
+  fragmentShader: `uniform float uTime, uTurn, uInside, uFlick, uCalmIn; varying vec3 vW;
   void main(){
-    float r = length(vW.xz), a = atan(vW.z, vW.x + 1e-4);
-    float rays = pow(clamp(0.5 + 0.5*sin(a*11.0 + sin(a*5.0)*1.5 + uTurn*0.6 + uTime*0.05), 0.0, 1.0), 5.0) * 0.7 + pow(clamp(0.5 + 0.5*sin(a*6.0 - 1.3 - uTime*0.04), 0.0, 1.0), 9.0) * 0.8;
+    float r = length(vW.xz), a = atan(vW.z, vW.x + 1e-4), K = uInside * uCalmIn;   // Rasika: still inside (calmInside)
+    float raysL = pow(clamp(0.5 + 0.5*sin(a*11.0 + sin(a*5.0)*1.5 + uTurn*0.6 + uTime*0.05), 0.0, 1.0), 5.0) * 0.7 + pow(clamp(0.5 + 0.5*sin(a*6.0 - 1.3 - uTime*0.04), 0.0, 1.0), 9.0) * 0.8;
+    float raysF = pow(clamp(0.5 + 0.5*sin(a*11.0 + sin(a*5.0)*1.5), 0.0, 1.0), 5.0) * 0.7 + pow(clamp(0.5 + 0.5*sin(a*6.0 - 1.3), 0.0, 1.0), 9.0) * 0.8;
+    float rays = mix(raysL, raysF, K);
     float fall = exp(-max(r - 2.5, 0.0) * 0.28);
     vec3 c1 = vec3(1.0, 0.6, 0.35), c2 = vec3(1.0, 0.45, 0.6), c3 = vec3(0.7, 0.6, 1.0);
-    vec3 tint = mix(mix(c1, c2, 0.5 + 0.5*sin(a*2.0 + uTurn)), c3, 0.35 + 0.35*sin(a*3.0 - 0.7));
+    vec3 tint = mix(mix(c1, c2, mix(0.5 + 0.5*sin(a*2.0 + uTurn), 0.5 + 0.5*sin(a*2.0), K)), c3, 0.35 + 0.35*sin(a*3.0 - 0.7));
     vec3 col = tint * tint * (rays * fall * 0.38 + exp(-r * 0.3) * 0.45) * (1.0 - uInside * 0.9) * uFlick;
     float fade = smoothstep(22.0, 7.0, r);
     vec3 base = vec3(0.16, 0.09, 0.1);
@@ -534,7 +553,7 @@ const centerGLSL = `
 uniform float uTime, uScatter, uLift;
 vec3 pieceCenter(vec3 o, float seed, float loose, vec3 disp, out float br, out float pf){
   float k = loose * loose;
-  vec3 bob = vec3(sin(uTime * 0.5 + seed * 40.0), sin(uTime * 0.7 + seed * 23.0), cos(uTime * 0.45 + seed * 31.0)) * (0.015 + k * 0.16);
+  vec3 bob = vec3(sin(uTime * 0.5 + seed * 40.0), sin(uTime * 0.7 + seed * 23.0), cos(uTime * 0.45 + seed * 31.0)) * (0.015 * uScatter + k * 0.16);
   float wave = 0.5 + 0.5 * sin(uTime * 0.42 - o.y * 0.45 + seed * 1.2);
   float wave2 = 0.5 + 0.5 * sin(uTime * 0.17 + o.x * 0.25 + seed * 0.6);
   br = (pow(clamp(wave, 0.0, 1.0), 4.0) * (0.3 + loose) + pow(clamp(wave2, 0.0, 1.0), 8.0) * 0.6) * uScatter * 0.35;
@@ -820,7 +839,8 @@ function frame(now) {
   uniforms.uLift.value = (0.55 + Math.sin(t * 0.6) * 0.12) * (1 - ease);   // the house hovers above the floor
   lampGlow.position.y = 1.6 + uniforms.uLift.value; roofGlow.position.y = 5 + uniforms.uLift.value;
   // firelight flicker, shared by the pieces, the lamp and the floor
-  const flick = CONFIG.calmGlass ? 1 : 1 + 0.035 * Math.sin(t * 2.3) + 0.025 * Math.sin(t * 3.7 + 1) + 0.015 * Math.sin(t * 5.1 + 2);   // steady with calm glass
+  const calmIn = CONFIG.calmInside ? ease : 0;   // Rasika: 1 = fully inside with calmInside: the light holds still
+  const flick = CONFIG.calmGlass ? 1 : 1 + (0.035 * Math.sin(t * 2.3) + 0.025 * Math.sin(t * 3.7 + 1) + 0.015 * Math.sin(t * 5.1 + 2)) * (1 - calmIn);   // steady with calm glass / inside
   uniforms.uFlick.value = flick; floorMat.uniforms.uFlick.value = flick;
   lampGlow.scale.setScalar(6);
   // inside, the walls hold still and their photos come into focus
@@ -828,9 +848,9 @@ function frame(now) {
   uniforms.uScatter.value = 1 - ease;
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
-  hearthGlow.material.opacity = ease * flick * (0.9 + (CONFIG.calmGlass ? 0 : 0.1 * Math.sin(t * 4.3)));
+  hearthGlow.material.opacity = ease * flick * (0.9 + (CONFIG.calmGlass ? 0 : 0.1 * Math.sin(t * 4.3) * (1 - calmIn)));
   dustMat.uniforms.uScale.value *= 1 - ease * 0.6;
-  compMat.uniforms.uBloom.value = lerp(1.1, 0.8, ease);
+  compMat.uniforms.uBloom.value = lerp(1.1, CONFIG.calmInside ? 0.6 : 0.8, ease);   // less glare inside
   const wasActive = simActive;
   stepPieces(dt);
   if (threadsDirty && t > threadsDirty) { threadsDirty = 0; buildThreads(); }
@@ -849,7 +869,7 @@ function frame(now) {
 
 // ---------- picking ----------
 let pointerNdc = null, pointerSource = 'mouse', dwell = { key: null, t: 0 };
-const pickBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(P * 0.9, P * 0.9, 0.08), new THREE.MeshBasicMaterial(), N);
+const pickBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(PIECE, PIECE, 0.08), new THREE.MeshBasicMaterial(), N);
 let pickLift = null;
 function placePickBoxes() {
   const m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), lift = uniforms.uLift.value;
