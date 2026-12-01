@@ -6,12 +6,11 @@
 // already followed stays followed until it has been gone for `switchHandAfter` seconds.
 import { SETTINGS } from '../settings.js';
 
-// hands.js gives MediaPipe the camera picture un-mirrored (the raw webcam image; only the screen
-// shows it mirrored). MediaPipe names hands as if the picture were mirrored like a selfie, so in
-// this project its "Left" is the user's real right hand. swapHandedness flips it for a camera
-// that does it the other way round.
+// hands.js gives MediaPipe the raw (un-mirrored) webcam picture; only the screen shows it mirrored.
+// Tested with a real hand on Rasika's laptop camera: with this setup MediaPipe's "Right" label is
+// the user's real right hand. swapHandedness flips it for a camera that does it the other way round.
 export function realHand(label, swap = SETTINGS.swapHandedness) {
-  let h = label === 'Left' ? 'right' : label === 'Right' ? 'left' : null;
+  let h = label === 'Right' ? 'right' : label === 'Left' ? 'left' : null;
   if (h && swap) h = h === 'right' ? 'left' : 'right';
   return h;
 }
