@@ -303,7 +303,7 @@ const uniforms = {
 const glassVert = `
 attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade, aGlow;
 uniform float uMirror, uTime, uSize, uLift, uScatter, uGather;
-varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow;
+varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow, vUnder;
 vec3 rot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
   // loose pieces breathe and drift a little
@@ -343,6 +343,9 @@ void main(){
     p = mix(rot(aQuat, lp) + far + push, p, gi);
   }
   p.y += uLift;
+  // Rasika: a piece floating below the floor has no reflection (mirrored, it would land above the floor
+  // and flare up blinding white on the start screen)
+  vUnder = 1.0 - smoothstep(-0.25, 0.05, p.y);
   if (uMirror > 0.5) p.y = -p.y;
   vec4 w = modelMatrix * vec4(p, 1.0);
   vec3 n = rot(aQuat, normal);
@@ -354,7 +357,7 @@ void main(){
 }`;
 const glassFrag = `
 uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick, uCalm, uHoverGlow; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
-varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow;
+varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow, vUnder;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
   h = fract(h) * 5.0;
@@ -414,7 +417,7 @@ void main(){
   // the piece under your hand or the mouse: the same light as the old hover, faded in and out (aGlow)
   float hg = smoothstep(0.0, 1.0, vGlow) * uHoverGlow;
   col = col * (1.0 + 0.5 * hg) + vec3(0.25, 0.2, 0.18) * hg; alpha = mix(alpha, max(alpha, 0.75), clamp(hg, 0.0, 1.0));
-  if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(vW.y * mix(0.7, 0.2, uInside)); }
+  if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(min(vW.y, 0.0) * mix(0.7, 0.2, uInside)); alpha *= 1.0 - vUnder; }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
   gl_FragColor = vec4(col * alpha, alpha);    // premultiplied, with a little extra glow
 }`;
