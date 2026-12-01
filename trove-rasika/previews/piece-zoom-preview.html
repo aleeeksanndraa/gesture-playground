@@ -6,8 +6,8 @@
 <title>Piece zoom preview</title>
 <!--
   PREVIEW ONLY: how clicking a piece inside the house could look. It is not connected to the house.
-  Open this file in Chrome (double-click it). Switch screens with the keys 1-4 (Esc: back to 1), or use
-  the buttons on screen: Image, Draw, Back, Done (shows the photo screen) and the close button.
+  Open this file in Chrome (double-click it). Switch screens with the keys 1-5 (Esc: back to 1), or use
+  the buttons on screen: Image, Draw, Camera, Back, Done and the shutter (both show the photo screen), close.
   Colours, fonts and glass come from the house (trove-rasika/public/css/house.css); the fonts are built in.
 -->
 <style>
@@ -51,11 +51,11 @@ button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 
 .close svg { width: 22px; height: 22px; }
 
 .layer { position: fixed; z-index: 10; display: none; }
-.screen-empty .choices, .screen-draw .tray, .screen-image .card { display: flex; }
+.screen-empty .choices, .screen-draw .tray, .screen-image .card, .screen-camera .shoot { display: flex; }
 
 /* 1 · Image / Draw */
 .choices { gap: 18px; }
-.choice { width: 150px; height: 160px; border-radius: 30px; display: grid; place-items: center; align-content: center; gap: 12px; font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
+.choice { width: var(--cw, 150px); height: var(--ch, 160px); border-radius: 30px; display: grid; place-items: center; align-content: center; gap: 12px; font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
 .choice svg { width: 64px; height: 64px; overflow: visible; }
 
 /* 2 · draw tray */
@@ -77,6 +77,16 @@ button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 
 .act svg { width: 16px; height: 16px; }
 .act.done { background: linear-gradient(150deg, rgba(255, 160, 205, 0.32), rgba(167, 123, 255, 0.18) 60%, rgba(40, 16, 28, 0.3)); }
 
+/* 5 · camera: a round glass shutter, Back, and a quiet line of text */
+.shoot { align-items: center; gap: 18px; }
+.shutter { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; }
+.shutter i { width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff6fa, #ffb3d4 55%, #ff5c9a);
+  box-shadow: 0 0 18px rgba(255, 92, 154, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.6); transition: transform 0.2s; }
+.shutter:active i { transform: scale(0.9); }
+.hintline { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+.flash { animation: flash 0.5s ease-out; }
+@keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+
 /* 3 · QR card */
 .card { flex-direction: column; align-items: center; gap: 14px; padding: 26px 30px 22px; border-radius: 30px; }
 .card .qrwrap { padding: 10px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(255, 210, 232, 0.4), 0 0 40px rgba(255, 92, 154, 0.25); }
@@ -91,6 +101,7 @@ button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 
 <svg id="scene" aria-hidden="true"></svg>
 <canvas id="photo" class="piececanvas"></canvas>
 <canvas id="ink" class="piececanvas"></canvas>
+<canvas id="cam" class="piececanvas"></canvas>
 <div class="vignette"></div>
 
 
@@ -104,6 +115,16 @@ button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 
   <button class="choice glass" data-go="draw" type="button">
     <svg viewBox="0 0 64 64"><use href="#icon-draw"/></svg>Draw
   </button>
+  <button class="choice glass" data-go="camera" type="button">
+    <svg viewBox="0 0 64 64"><use href="#icon-camera"/></svg>Camera
+  </button>
+</div>
+
+<!-- 5 · take a picture with the webcam -->
+<div class="layer shoot" id="shoot">
+  <button class="shutter glass" id="shutter" type="button" aria-label="Take the picture"><i></i></button>
+  <span class="hintline">Look into the camera</span>
+  <button class="back glass" data-go="empty" type="button"><svg viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
 </div>
 
 <!-- 2 · the drawing tray -->
@@ -149,6 +170,14 @@ button.glass:hover { transform: translateY(-2px) scale(1.02); box-shadow: inset 
       <path d="M22.5 37.5l-3.5 8 8-3.5" fill="url(#iconSun)" stroke="url(#iconRim)" stroke-width="1.4" stroke-linejoin="round"/>
       <path d="M40.5 11.5l4 3.2" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
     </g>
+    <g id="icon-camera">
+      <path d="M22 17l3-5h14l3 5" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.6" stroke-linejoin="round"/>
+      <rect x="8" y="17" width="48" height="34" rx="11" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.6"/>
+      <circle cx="32" cy="34" r="10" fill="none" stroke="url(#iconRim)" stroke-width="1.8"/>
+      <circle cx="32" cy="34" r="5.5" fill="url(#iconSun)" filter="url(#soft)"/>
+      <circle cx="47" cy="24" r="1.8" fill="#ffd1e6" filter="url(#soft)"/>
+      <path d="M13 23c3-2 8-3 12-3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+    </g>
     <g id="icon-neon">
       <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="#ff5c9a" stroke-opacity=".35" stroke-width="8" stroke-linecap="round" filter="url(#soft)"/>
       <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="url(#iconRim)" stroke-width="3.4" stroke-linecap="round"/>
@@ -193,23 +222,29 @@ let L = {};
 function layout() {
   const W = innerWidth, H = innerHeight, wide = W > H * 1.25;
   // the big piece: about 60% of the screen; in a tall, narrow window it leaves room below for the buttons or tray
-  const room = screen === 'draw' ? 345 : screen === 'empty' ? 175 : 0;   // the tray, the two buttons, or nothing below
+  const room = screen === 'draw' ? 345 : screen === 'empty' ? 175 : screen === 'camera' ? 100 : 0;   // the tray, the buttons, the shutter row, or nothing
   const S = wide ? Math.min(H * 0.6, W * 0.5) : Math.max(160, Math.min(W * 0.78, H * 0.6, H - 90 - 14 - room - 16));
   const cx = wide ? W * 0.43 : W / 2, cy = wide ? H * 0.52 : 90 + S / 2;
   L = { W, H, S, cx, cy, wide };
   drawScene();
   // the HTML parts that sit on the piece: photo, drawing canvas
-  for (const id of ['photo', 'ink']) {
+  for (const id of ['photo', 'ink', 'cam']) {
     const c = $('#' + id), pad = S * 0.06, size = S + pad * 2;
     c.style.left = (cx - size / 2) + 'px'; c.style.top = (cy - size / 2) + 'px'; c.style.width = c.style.height = size + 'px';
     c.width = c.height = Math.round(size * devicePixelRatio);
     c.style.clipPath = `path('${pathAt(S * 0.985, size / 2, size / 2)}')`;
   }
-  paintPhoto(); redrawInk();
+  paintPhoto(); redrawInk(); paintCam();
   const right = cx + S / 2 + S * 0.16, below = cy + S / 2 + 14;
   const place = (el, x, y, anchorX = 0, anchorY = 0.5) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.transform = `translate(${-anchorX * 100}%, ${-anchorY * 100}%)`; };
-  if (wide) { place($('#choices'), right, cy, 0, 0.5); $('#choices').style.flexDirection = 'column'; place($('#tray'), right, cy, 0, 0.5); }
-  else { place($('#choices'), cx, below, 0.5, 0); $('#choices').style.flexDirection = 'row'; place($('#tray'), cx, cy + S / 2 + 14, 0.5, 0); }
+  const ch = $('#choices');
+  if (wide) {   // three buttons in a column beside the piece, sized to fit its height
+    const bh = Math.min(160, (S + 40) / 3 - 12); ch.style.setProperty('--ch', bh + 'px'); ch.style.setProperty('--cw', Math.min(150, bh * 0.95 + 10) + 'px'); ch.style.gap = '14px';
+    place(ch, right, cy, 0, 0.5); ch.style.flexDirection = 'column'; place($('#tray'), right, cy, 0, 0.5); place($('#shoot'), right, cy, 0, 0.5); $('#shoot').style.flexDirection = 'column';
+  } else {      // three buttons in a row below the piece, sized to fit the width
+    const bw = Math.min(150, (W - 48) / 3 - 12); ch.style.setProperty('--cw', bw + 'px'); ch.style.setProperty('--ch', '160px'); ch.style.gap = '14px';
+    place(ch, cx, below, 0.5, 0); ch.style.flexDirection = 'row'; place($('#tray'), cx, cy + S / 2 + 14, 0.5, 0); place($('#shoot'), cx, below, 0.5, 0); $('#shoot').style.flexDirection = 'row';
+  }
   place($('#card'), cx, cy, 0.5, 0.5);
 }
 
@@ -262,6 +297,20 @@ function paintPhoto() {
   const v = x.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(22,10,16,0.55)');
   x.fillStyle = v; x.fillRect(0, 0, w, h);
 }
+
+// ---------- 5 · the camera viewfinder (placeholder: the real house shows the live webcam here) ----------
+function paintCam() {
+  const c = $('#cam'), x = c.getContext('2d'), w = c.width, h = c.height;
+  const g = x.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.5, w * 0.7); g.addColorStop(0, '#6a4048'); g.addColorStop(0.6, '#3a2028'); g.addColorStop(1, '#1e0e14');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,214,190,0.16)';                                       // a soft, out-of-focus person
+  x.beginPath(); x.arc(w * 0.5, h * 0.42, w * 0.13, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(w * 0.5, h * 0.86, w * 0.27, h * 0.24, 0, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(255,230,242,0.55)'; x.lineWidth = Math.max(2, w * 0.006); x.lineCap = 'round';   // corner marks of a viewfinder
+  const m = w * 0.16, k = w * 0.07;
+  for (const [ax, ay, sx, sy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) { x.beginPath(); x.moveTo(ax, ay + sy * k); x.lineTo(ax, ay); x.lineTo(ax + sx * k, ay); x.stroke(); }
+}
+$('#shutter').onclick = () => { const c = $('#cam'); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); setTimeout(() => { c.classList.remove('flash'); go('photo'); }, 450); };
 
 // ---------- 2 · glowing strokes: a bright core, a soft halo, added together so overlaps glow brighter ----------
 let strokes = [], cur = null;
@@ -343,12 +392,13 @@ function go(s) {
   $('#photo').style.display = s === 'photo' ? 'block' : 'none';
   $('#ink').style.display = s === 'draw' ? 'block' : 'none';
   $('#ink').style.cursor = s === 'draw' ? 'crosshair' : 'default';
+  $('#cam').style.display = s === 'camera' ? 'block' : 'none';
   $('#scene').style.opacity = s === 'image' ? 0.55 : 1;                           // the piece steps back behind the QR card
   if (!L.wide) layout();                                                           // a narrow window: make room for this screen's buttons
 }
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 $('#close').onclick = () => go('empty');
-addEventListener('keydown', e => { const k = { 1: 'empty', 2: 'draw', 3: 'image', 4: 'photo' }[e.key]; if (k) go(k); if (e.key === 'Escape') go('empty'); });
+addEventListener('keydown', e => { const k = { 1: 'empty', 2: 'draw', 3: 'image', 4: 'photo', 5: 'camera' }[e.key]; if (k) go(k); if (e.key === 'Escape') go('empty'); });
 addEventListener('resize', layout);
 exampleStrokes(); paintQR(); layout(); samples(); go('empty');
 </script>
