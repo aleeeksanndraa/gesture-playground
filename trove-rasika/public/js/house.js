@@ -963,7 +963,7 @@ addEventListener('keydown', e => {
   else if (k === 'r') { view.yaw = -0.5; view.pitch = 0.12; view.zoom = 1; view.insideT = 0; }
   else if (k === 'd') $('#debug').hidden = !$('#debug').hidden;
   else if (k === 'c') $('#cambubble').hidden = !$('#cambubble').hidden;
-  else if (k === 'h') $('#guide').hidden = !$('#guide').hidden;
+  else if (k === 'h') $('#gbar').hidden = !$('#gbar').hidden;   // Rasika: H hides the gesture bar (the old guide is gone)
   else if (k === 'x') addDemoPieces(e.shiftKey ? 300 : 60);
   else if (k === 'escape') closeFocus();
 });
@@ -984,7 +984,7 @@ function wrongHandHint(on) {
   el.classList.toggle('on', show);
 }
 async function initHands() {
-  if (!CONFIG.gestures) { $('#guide').classList.add('nohands'); return; }
+  if (!CONFIG.gestures) return;
   try {
     const { startHands, G } = await import('./hands.js');
     handStats = await startHands($('#cam'), (tr, now, info) => { onHands(tr, now, G); wrongHandHint(info.wrongHand); });
@@ -1181,7 +1181,7 @@ function onHands(tr, now, G) {
     }
     hint = t ? (intro.over ? 'keep it there' : 'hold your open hand on the circle') : '';
     prev = next; pick.key = null;
-    if (active !== null) { active = null; for (const el of document.querySelectorAll('#guide [data-g]')) el.classList.remove('on'); }
+    active = null;
     lightBar(null);
     return;
   }
@@ -1269,7 +1269,7 @@ function onHands(tr, now, G) {
   doorGesture(doorC || cursor || (tracks.length === 1 ? next.get(tracks[0].id) : null), doorT ? isFist(doorT) : false, now);
   if (!cursor && pointerSource === 'hand') pointerNdc = null;
   prev = next;
-  if (mode !== active) { active = mode; for (const el of document.querySelectorAll('#guide [data-g]')) el.classList.toggle('on', el.dataset.g === mode); }
+  active = mode;
   // the gesture being made right now, for the bar (Enter/Exit show it on their own ring)
   const aim = tracks[0];
   const pen = aim && (aim.gesture === G.POINT || aim.gesture === G.PINCH) && !door.over && !door.armed;
@@ -1395,8 +1395,6 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   preview = true;
   document.body.classList.add('preview');
   $('#qr').src = 'img/qr-preview.svg'; $('#url').textContent = 'preview · the board shows the real code';
-  const chips = { stir: 'Move the mouse to stir · drag to turn', step: 'Double-click to step in · scroll to look', point: 'Click a piece to open it' };
-  for (const [k, v] of Object.entries(chips)) $(`#guide [data-g="${k}"] span`).textContent = v;
   addDemoPieces(110);
 } else {
   await loadAll();
