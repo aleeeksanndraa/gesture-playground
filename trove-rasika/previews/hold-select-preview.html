@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold to select</title>
+<!--
+  PREVIEW ONLY: the calm zoomed-in piece screen and the one selection gesture, "hold an open palm".
+  The mouse stands in for the palm: rest it on a round item and a ring draws around it; when the ring
+  closes, the item is chosen. A plain click chooses at once. Draw on the piece by dragging the mouse.
+  Press D (or the small switch in the bottom-right corner) to show every hit area and ring.
+  Not connected to the house. Colours, fonts and glass come from trove-rasika/public/css/house.css.
+-->
+<style>
+@font-face { font-family: 'Instrument Serif'; src: url(data:font/woff2;base64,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) format('woff2'); font-style: italic; font-weight: 400; }
+:root {
+  --bg: #160a10; --plum: #2a141c; --cream: #fbe9ee; --faint: rgba(251, 233, 238, 0.4);
+  --irid: linear-gradient(110deg, #ff9a62, #ff5c9a 40%, #a77bff 75%, #6f9bff);
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --item: 96px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; color: var(--cream); font-family: -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none;
+  background: radial-gradient(70% 60% at 50% 45%, #33171f 0%, var(--plum) 45%, var(--bg) 100%); }
+#scene, #rings, #dev { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+#rings { z-index: 20; } #dev { z-index: 25; }
+.vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(75% 70% at 50% 50%, transparent 55%, rgba(8, 3, 6, 0.55) 100%); }
+
+/* glassmorphism: frosted, a soft blur, a thin bright edge, a gentle inner glow, a faint iridescent rim */
+.glass { position: fixed; z-index: 10; border: 0; padding: 0; color: var(--cream);
+  background: linear-gradient(150deg, rgba(255, 236, 246, 0.13), rgba(255, 190, 220, 0.04) 45%, rgba(40, 16, 28, 0.3));
+  backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.42), inset 0 -1px 0 rgba(255, 170, 210, 0.08),
+              inset 0 0 0 1px rgba(255, 210, 232, 0.14), inset 0 0 26px rgba(255, 140, 190, 0.10), 0 14px 40px rgba(6, 2, 4, 0.45);
+  transition: box-shadow 0.4s, opacity 0.4s, transform 0.4s; }
+.glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--irid); opacity: 0.45; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.glass::after { content: ''; position: absolute; inset: 1px 1px 45% 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 248, 252, 0.085), rgba(255, 248, 252, 0)); }
+
+/* a round item: every choice on this screen */
+.item { width: var(--item); height: var(--item); border-radius: 50%; display: grid; place-items: center; cursor: pointer; transform: translate(-50%, -50%); }
+.item svg { width: 42%; height: 42%; overflow: visible; }
+.item.chosen { box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.55), inset 0 0 0 2px rgba(255, 228, 242, 0.8), inset 0 0 30px rgba(255, 150, 200, 0.22),
+  0 0 0 4px rgba(255, 170, 215, 0.16), 0 0 34px var(--glow, rgba(255, 92, 154, 0.4)), 0 14px 40px rgba(6, 2, 4, 0.45); }
+.item.chosen::before { opacity: 1; }
+.item.off { opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(0.85); }
+.orb { width: 46%; height: 46%; border-radius: 50%; position: relative;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.85), var(--c) 42%, color-mix(in srgb, var(--c) 70%, #000) 100%);
+  box-shadow: 0 0 14px var(--c), 0 0 34px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.item.chosen .orb { box-shadow: 0 0 0 3px rgba(255, 245, 250, 0.9), 0 0 20px var(--c), 0 0 50px var(--c); }
+.shutter .orb { --c: #ff6fae; width: 58%; height: 58%; }
+
+/* the QR code (not a choice: no ring) and the camera circle */
+.qr { width: 150px; height: 150px; border-radius: 28px; display: grid; place-items: center; transform: translate(-50%, -50%); }
+.qr canvas { width: 112px; height: 112px; border-radius: 10px; background: #fff; padding: 6px; image-rendering: pixelated; box-shadow: 0 0 30px rgba(255, 92, 154, 0.2); }
+.lens { width: 168px; height: 168px; border-radius: 50%; padding: 8px; transform: translate(-50%, -50%); }
+.lens canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+
+/* things on the piece: the photo, the live camera during the countdown, the drawing, the countdown number */
+.oncanvas { position: fixed; z-index: 5; pointer-events: none; }
+#ink { pointer-events: auto; cursor: crosshair; }
+.count { position: fixed; z-index: 8; pointer-events: none; display: grid; place-items: center; font-family: var(--serif); font-style: italic; color: #fff4f8;
+  text-shadow: 0 0 30px rgba(255, 120, 180, 0.9), 0 0 80px rgba(167, 123, 255, 0.6); }
+.count.tick { animation: tick 1s ease-out; }
+@keyframes tick { 0% { transform: scale(1.25); opacity: 0; } 18% { opacity: 1; } 100% { transform: scale(0.92); opacity: 0.85; } }
+.flash { position: fixed; inset: 0; z-index: 30; background: #fff3f8; opacity: 0; pointer-events: none; }
+.flash.go { animation: flash 0.6s ease-out; }
+@keyframes flash { 0% { opacity: 0.7; } 100% { opacity: 0; } }
+.away { animation: away 1s ease-in forwards; }
+@keyframes away { to { transform: translateY(-50px) scale(0.6); opacity: 0; } }
+.fade { animation: fade 0.9s ease; }
+@keyframes fade { 40% { opacity: 0.15; } }
+.nudge { animation: nudge 0.35s; }
+@keyframes nudge { 30% { margin-left: -4px; } 70% { margin-left: 4px; } }
+
+/* developer switch (off by default): shows the hit areas and rings */
+.devswitch { position: fixed; z-index: 40; right: 14px; bottom: 12px; font: 600 10px/1 -apple-system, system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--faint); background: rgba(20, 8, 14, 0.5); border: 0; border-radius: 999px; padding: 7px 11px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 210, 232, 0.12); }
+.devswitch.on { color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 210, 232, 0.5); }
+.devnote { position: fixed; z-index: 40; right: 14px; bottom: 42px; font: 500 11px/1.4 -apple-system, system-ui, sans-serif; color: #c9ffb0; background: rgba(20, 8, 14, 0.7); padding: 6px 10px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<svg id="scene"></svg>
+<canvas id="photo" class="oncanvas"></canvas>
+<canvas id="livepiece" class="oncanvas"></canvas>
+<canvas id="ink" class="oncanvas"></canvas>
+<div class="count" id="count"></div>
+<div class="vignette"></div>
+
+<!-- LEFT, outer arc: colours · inner arc: brushes and undo -->
+<button class="glass item" data-k="colour" data-c="#ff4fa8" style="--c:#ff4fa8;--glow:rgba(255,79,168,.5)" aria-label="Pink"><span class="orb"></span></button>
+<button class="glass item" data-k="colour" data-c="#ff8a3c" style="--c:#ff8a3c;--glow:rgba(255,138,60,.5)" aria-label="Orange"><span class="orb"></span></button>
+<button class="glass item" data-k="colour" data-c="#a96bff" style="--c:#a96bff;--glow:rgba(169,107,255,.5)" aria-label="Violet"><span class="orb"></span></button>
+<button class="glass item" data-k="brush" data-b="neon" aria-label="Neon line"><svg viewBox="0 0 40 40"><use href="#icon-neon"/></svg></button>
+<button class="glass item" data-k="brush" data-b="sparkle" aria-label="Sparkle"><svg viewBox="0 0 40 40"><use href="#icon-sparkle"/></svg></button>
+<button class="glass item" data-k="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 6.5 4.5 11 9 15.5M5 11h9.5a5 5 0 0 1 0 10H12" fill="none" stroke="url(#iconRim)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
+<!-- RIGHT: the QR code, the camera, the shutter (and Retake after a photo) -->
+<div class="glass qr" id="qrbox"><canvas id="qr" width="29" height="29"></canvas></div>
+<div class="glass lens" id="lensbox"><canvas id="lens" width="320" height="320"></canvas></div>
+<button class="glass item shutter" data-k="shutter" aria-label="Take a photo"><span class="orb"></span></button>
+<button class="glass item off" data-k="retake" aria-label="Retake"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="url(#iconRim)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
+<!-- BELOW: Done · CORNER: close -->
+<button class="glass item" data-k="done" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="url(#iconRim)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="glass item" data-k="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="url(#iconRim)" stroke-width="2" stroke-linecap="round"/></svg></button>
+
+<svg id="rings"></svg>
+<svg id="dev"></svg>
+<div class="flash" id="flash"></div>
+<button class="devswitch" id="devswitch" type="button">Hit areas</button>
+<div class="devnote" id="devnote"></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="iconRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc2a0"/><stop offset=".45" stop-color="#ff8fbf"/><stop offset=".8" stop-color="#c7a8ff"/><stop offset="1" stop-color="#a8c0ff"/></linearGradient>
+    <linearGradient id="iconBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2f8" stop-opacity=".55"/><stop offset=".55" stop-color="#ffb3d4" stop-opacity=".16"/><stop offset="1" stop-color="#a77bff" stop-opacity=".22"/></linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <g id="icon-neon">
+      <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="#ff5c9a" stroke-opacity=".35" stroke-width="8" stroke-linecap="round" filter="url(#soft)"/>
+      <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="url(#iconRim)" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>
+    </g>
+    <g id="icon-sparkle">
+      <path d="M20 6l2.6 8.4L31 17l-8.4 2.6L20 28l-2.6-8.4L9 17l8.4-2.6z" fill="url(#iconBody)" stroke="url(#iconRim)" stroke-width="1.4" stroke-linejoin="round" filter="url(#soft)"/>
+      <circle cx="31" cy="29" r="2.4" fill="#ffd1e6" filter="url(#soft)"/><circle cx="10" cy="31" r="1.6" fill="#c7a8ff" filter="url(#soft)"/><circle cx="33" cy="9" r="1.4" fill="#ffc2a0" filter="url(#soft)"/>
+    </g>
+    <!-- the hold ring: thin, glowing, iridescent (like the begin circle's ring) -->
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".75" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
+    <filter id="ringGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+</svg>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  The numbers you may want to tweak. In the real house these move into trove-rasika/public/settings.js.
+// ─────────────────────────────────────────────────────────────────────────────
+const SET = {
+  holdTime: 1.2,       // seconds for the ring to go once round (then the item is chosen)
+  graceTime: 0.15,     // seconds before the ring starts, so passing over an item does nothing
+  leaveTime: 0.25,     // seconds the hand/mouse may slip off an item before the ring is cancelled
+  hitPadding: 20,      // pixels around an item that still count as "on it" (forgiving for a shaky hand)
+  itemSize: 96,        // how big a round item is, in pixels (at least 90)
+  ringGap: 10,         // how far the ring sits outside its item, in pixels
+  ringClearance: 24,   // extra space between two neighbouring rings, in pixels
+  undoRepeat: 0.6,     // holding on Undo keeps undoing, once every this many seconds
+};
+const $ = s => document.querySelector(s);
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  HOLD TO SELECT: one reusable helper for every choice (and later: starting the house, stepping
+//  in and out, choosing a piece). Give it items; feed it a pointer each frame ({x, y, open}).
+//  An open palm (or the mouse) resting on an item draws a ring once round; when it closes, the item is
+//  chosen, with a soft pulse. Leaving cancels (the ring unwinds); a pinch or fist (open: false) never
+//  chooses. After choosing, the pointer must leave and come back; items marked `repeat` keep going.
+// ─────────────────────────────────────────────────────────────────────────────
+class HoldToSelect {
+  constructor(svg, set) { this.svg = svg; this.set = set; this.items = []; }
+  add(el, onSelect, opts = {}) {
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', 'url(#ringGrad)'); ring.setAttribute('stroke-width', '2.5');
+    ring.setAttribute('stroke-linecap', 'round'); ring.setAttribute('filter', 'url(#ringGlow)');
+    const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    pulse.setAttribute('fill', 'none'); pulse.setAttribute('stroke', 'url(#ringGrad)'); pulse.setAttribute('stroke-width', '3'); pulse.setAttribute('opacity', '0');
+    this.svg.append(pulse, ring);
+    const it = { el, onSelect, repeat: !!opts.repeat, ring, pulse, p: 0, on: false, enter: 0, last: 0, needLeave: false, nextRepeat: 0, pulseT: -1 };
+    el.addEventListener('click', () => { if (this.enabled(it)) this.fire(it, performance.now(), true); });
+    this.items.push(it); return it;
+  }
+  enabled(it) { return !it.el.classList.contains('off') && it.el.getClientRects().length > 0; }   // shown, and not switched off
+  geom(it) { const r = it.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; }
+  fire(it, now, byClick) {
+    it.onSelect(it.el); it.pulseT = now; it.p = 0;
+    if (it.repeat && !byClick) it.nextRepeat = now + this.set.undoRepeat * 1000; else it.needLeave = !byClick;
+  }
+  update(ptr, now, dt) {
+    const S = this.set;
+    for (const it of this.items) {
+      const g = this.geom(it), ok = this.enabled(it);
+      const inside = ok && !!ptr && Math.hypot(ptr.x - g.x, ptr.y - g.y) <= g.r + S.hitPadding;
+      if (inside && ptr.open) { if (!it.on) { it.on = true; it.enter = now; } it.last = now; }
+      else if (it.on && now - it.last > S.leaveTime * 1000) { it.on = false; it.needLeave = false; it.nextRepeat = 0; }   // left: cancel
+      if (!it.on && !inside) it.needLeave = false;
+      if (it.on && !it.needLeave) {
+        if (it.nextRepeat) { if (now >= it.nextRepeat) this.fire(it, now, false); }                     // Undo: again every 0.6 s
+        else {
+          it.p = Math.min(1, Math.max(0, (now - it.enter - S.graceTime * 1000) / (S.holdTime * 1000)));
+          if (it.p >= 1) this.fire(it, now, false);
+        }
+      } else if (it.p > 0) it.p = Math.max(0, it.p - dt / 0.18);                                       // unwind quickly
+      // draw: the ring sits ringGap outside the item, clockwise from the top
+      const R = g.r + S.ringGap, C = 2 * Math.PI * R;
+      it.ring.setAttribute('cx', g.x); it.ring.setAttribute('cy', g.y); it.ring.setAttribute('r', R);
+      it.ring.setAttribute('transform', `rotate(-90 ${g.x} ${g.y})`);
+      it.ring.setAttribute('stroke-dasharray', `${(it.p * C).toFixed(1)} ${C.toFixed(1)}`);
+      it.ring.setAttribute('opacity', it.p > 0 ? 1 : 0);
+      const pt = it.pulseT < 0 ? 1 : (now - it.pulseT) / 500;                                          // the soft pulse of light
+      it.pulse.setAttribute('cx', g.x); it.pulse.setAttribute('cy', g.y); it.pulse.setAttribute('r', R + pt * 14);
+      it.pulse.setAttribute('opacity', pt < 1 ? (1 - pt) * 0.8 : 0);
+    }
+  }
+}
+
+// ---------- the stamp shape (as in the house) ----------
+const STAMP = { tab: { hw: 0.046, h: 0.039 }, notch: { hw: 0.046, h: 0.039 }, at: [0.128, 0.377, 0.622, 0.870], top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN' };
+function outline(body) {
+  const h = body / 2, pts = [], seg = 10;
+  const edge = (ax, ay, bx, by, kinds, rev) => {
+    const dx = (bx - ax) / body, dy = (by - ay) / body, nx = dy, ny = -dx;
+    const feats = STAMP.at.map((c, i) => ({ c: rev ? 1 - c : c, k: kinds[i] })).sort((p, q) => p.c - q.c);
+    pts.push([ax, ay]);
+    for (const { c, k } of feats) { const f = k === 'T' ? STAMP.tab : STAMP.notch, s = k === 'T' ? 1 : -1;
+      for (let j = 0; j <= seg; j++) { const th = j / seg * Math.PI, al = (c - f.hw * Math.cos(th)) * body, o = s * f.h * Math.sin(th) * body; pts.push([ax + dx * al + nx * o, ay + dy * al + ny * o]); } }
+  };
+  edge(-h, -h, h, -h, STAMP.bottom, false); edge(h, -h, h, h, STAMP.right, true); edge(h, h, -h, h, STAMP.top, true); edge(-h, h, -h, -h, STAMP.left, false);
+  return pts;
+}
+const pathAt = (body, cx, cy) => outline(body).map((p, i) => (i ? 'L' : 'M') + (cx + p[0]).toFixed(1) + ' ' + (cy - p[1]).toFixed(1)).join('') + 'Z';
+
+// ---------- state ----------
+const state = { colour: '#ff4fa8', brush: 'neon', strokes: [], photo: false, counting: false, dev: false };
+const items = el => document.querySelectorAll(`[data-k="${el}"]`);
+
+// ---------- layout: round items, every two neighbours far enough apart that their rings never touch ----------
+let L = {};
+function layout() {
+  const W = innerWidth, H = innerHeight, m = 22;
+  const d = SET.itemSize, rr = d / 2 + SET.ringGap, SP = 2 * rr + SET.ringClearance;   // ring radius, and the smallest distance between two centres
+  document.documentElement.style.setProperty('--item', d + 'px');
+  const bow = 18;                                                                      // how much the two arcs curve
+  const leftW = 2 * rr + bow + SP + 30, rightW = Math.max(150, SP + 2 * rr), rightGap = 44;   // the arcs (+30 px to the piece), the right column
+  const S = Math.max(240, Math.min(H - 2 * m - 22 - 2 * rr, W - 2 * m - leftW - rightW - rightGap, H * 0.72));
+  const cxMin = m + leftW + S / 2, cxMax = W - m - rightW - rightGap - S / 2;          // the piece sits in the middle of the space left over
+  const cx = (cxMin + cxMax) / 2, cy = m + S / 2 + Math.max(0, (H - 2 * m - S - 22 - 2 * rr) / 2);
+  L = { W, H, S, cx, cy, d, rr, SP };
+  // the left arcs: "(" shaped, hugging the piece. Inner arc: Neon line, Sparkle, Undo. Outer arc: the colours.
+  const innerX = cx - S / 2 - 30 - rr, outerX = innerX - SP;
+  const arc = (els, x0) => [...els].forEach((el, i) => { const t = i - 1; place(el, x0 - bow * (1 - t * t), cy + t * SP); });
+  arc(items('colour'), outerX); arc([...items('brush'), items('undo')[0]], innerX);
+  // the right column: QR square, camera circle, then the shutter (and Retake beside it)
+  const rx = W - m - rightW / 2, qrY = m + 2 * rr + 30 + 75;   // below the close item
+  place($('#qrbox'), rx, qrY); place($('#lensbox'), rx, qrY + 75 + 26 + 84);
+  const shY = qrY + 75 + 26 + 168 + 22 + rr;
+  place(items('shutter')[0], rx - SP / 2, shY); place(items('retake')[0], rx + SP / 2, shY);
+  place(items('done')[0], cx, cy + S / 2 + 22 + rr);
+  place(items('close')[0], W - m - rr, m + rr);
+  drawScene();
+  for (const id of ['photo', 'livepiece', 'ink']) {
+    const c = $('#' + id), size = S * 1.1;
+    c.style.left = (cx - size / 2) + 'px'; c.style.top = (cy - size / 2) + 'px'; c.style.width = c.style.height = size + 'px';
+    c.width = c.height = Math.round(size * Math.min(2, devicePixelRatio));
+    c.style.clipPath = `path('${pathAt(S * 0.985, size / 2, size / 2)}')`;
+  }
+  const cnt = $('#count'); cnt.style.left = (cx - S / 2) + 'px'; cnt.style.top = (cy - S / 2) + 'px'; cnt.style.width = cnt.style.height = S + 'px'; cnt.style.fontSize = (S * 0.55) + 'px';
+  paintPhoto(); redrawInk(); drawDev();
+}
+function place(el, x, y) { el.style.left = x + 'px'; el.style.top = y + 'px'; }
+
+function drawScene() {
+  const { W, H, S, cx, cy } = L, svg = $('#scene');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let n = '';
+  for (let gy = -3; gy <= 3; gy++) for (let gx = -4; gx <= 4; gx++) { if (!gx && !gy) continue;
+    const op = Math.max(0, 0.3 - Math.hypot(gx, gy) * 0.07);
+    n += `<path d="${pathAt(S, cx + gx * S, cy + gy * S)}" fill="url(#nGlass)" fill-opacity="${op * 1.3}" stroke="url(#rim)" stroke-opacity="${op}" stroke-width="1.2"/>`; }
+  const main = pathAt(S, cx, cy);
+  svg.innerHTML = `<defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".75" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
+    <linearGradient id="nGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ab8" stop-opacity=".2"/><stop offset="1" stop-color="#6b3a5a" stop-opacity=".12"/></linearGradient>
+    <linearGradient id="mainGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9ea" stop-opacity=".14"/><stop offset=".5" stop-color="#ff8cbc" stop-opacity=".06"/><stop offset="1" stop-color="#9a6bff" stop-opacity=".1"/></linearGradient>
+    <filter id="blurN"><feGaussianBlur stdDeviation="2.4"/></filter>
+    <filter id="glowRim" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <g filter="url(#blurN)">${n}</g>
+    <path d="${main}" fill="rgba(30,13,20,0.62)"/><path d="${main}" fill="url(#mainGlass)"/>
+    <path d="${main}" fill="none" stroke="url(#rim)" stroke-width="7" stroke-opacity=".24" filter="url(#glowRim)"/>
+    <path d="${main}" fill="none" stroke="url(#rim)" stroke-width="1.8"/>`;
+  $('#rings').setAttribute('viewBox', `0 0 ${W} ${H}`); $('#dev').setAttribute('viewBox', `0 0 ${W} ${H}`);
+}
+
+// ---------- drawing with glowing light ----------
+function mixWhite(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return `rgb(${Math.round(r + (255 - r) * k)},${Math.round(g + (255 - g) * k)},${Math.round(b + (255 - b) * k)})`; }
+function neon(x, pts, col, s) {
+  x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
+  const line = () => { x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke(); };
+  x.shadowColor = col; x.shadowBlur = 26 * s; x.strokeStyle = col; x.globalAlpha = 0.22; x.lineWidth = 22 * s; line();
+  x.shadowBlur = 12 * s; x.globalAlpha = 0.7; x.lineWidth = 8 * s; line();
+  x.shadowBlur = 4 * s; x.globalAlpha = 0.95; x.strokeStyle = mixWhite(col, 0.75); x.lineWidth = 3 * s; line(); x.restore();
+}
+function sparkle(x, pts, col, s, seed = 1) {
+  x.save(); x.globalCompositeOperation = 'lighter'; let r = seed * 9301 + 7; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < pts.length; i += 2) {
+    const [px, py] = pts[i], ox = (rnd() - 0.5) * 18 * s, oy = (rnd() - 0.5) * 18 * s, rad = (2 + rnd() * 5) * s;
+    const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rad * 3); g.addColorStop(0, mixWhite(col, 0.8)); g.addColorStop(0.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.globalAlpha = 0.85; x.beginPath(); x.arc(px + ox, py + oy, rad * 3, 0, 7); x.fill();
+    if (rnd() < 0.18) { const L2 = (6 + rnd() * 6) * s; x.strokeStyle = mixWhite(col, 0.85); x.lineWidth = 1.2 * s; x.globalAlpha = 0.9; x.shadowColor = col; x.shadowBlur = 8 * s;
+      x.beginPath(); x.moveTo(px + ox - L2, py + oy); x.lineTo(px + ox + L2, py + oy); x.moveTo(px + ox, py + oy - L2); x.lineTo(px + ox, py + oy + L2); x.stroke(); x.shadowBlur = 0; }
+  }
+  x.restore();
+}
+function redrawInk() { const c = $('#ink'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); const s = c.width / 900;
+  for (const st of state.strokes) (st.b === 'neon' ? neon : sparkle)(x, st.pts.map(([a, b]) => [a * c.width, b * c.height]), st.c, s, st.seed); }
+const ink = $('#ink'); let cur = null;
+ink.addEventListener('pointerdown', e => { if (state.counting) return; try { ink.setPointerCapture(e.pointerId); } catch {} cur = { b: state.brush, c: state.colour, seed: Math.random() * 100 | 0, pts: [] }; state.strokes.push(cur); addPt(e); });
+ink.addEventListener('pointermove', e => { if (cur) addPt(e); });
+ink.addEventListener('pointerup', () => { cur = null; });
+function addPt(e) { const r = ink.getBoundingClientRect(); cur.pts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]); redrawInk(); }
+
+// ---------- the photo and the live camera (placeholders) ----------
+function paintLive(c, t, round) {
+  const x = c.getContext('2d'), w = c.width, h = c.height, sway = Math.sin(t / 900) * w * 0.012, br = Math.sin(t / 1300) * h * 0.006;
+  const g = x.createRadialGradient(w * 0.5, h * 0.4, 0, w * 0.5, h * 0.5, w * 0.72); g.addColorStop(0, '#7a4a50'); g.addColorStop(0.6, '#40232c'); g.addColorStop(1, '#1e0e14');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,214,192,0.42)'; x.beginPath(); x.ellipse(w * 0.5 + sway, h * (round ? 0.44 : 0.4) + br, w * 0.14, h * 0.17, 0, 0, 7); x.fill();
+  x.fillStyle = 'rgba(160,90,110,0.55)'; x.beginPath(); x.ellipse(w * 0.5 + sway * 0.6, h * (round ? 0.98 : 0.92) + br, w * 0.32, h * 0.28, 0, 0, 7); x.fill();
+  x.fillStyle = 'rgba(60,24,34,0.5)'; x.beginPath(); x.ellipse(w * 0.5 + sway, h * (round ? 0.33 : 0.29) + br, w * 0.15, h * 0.08, 0, Math.PI, 0); x.fill();
+}
+function paintPhoto() { const c = $('#photo'); paintLive(c, state.shotAt || 0, false); const x = c.getContext('2d');
+  const warm = x.createLinearGradient(0, 0, 0, c.height); warm.addColorStop(0, 'rgba(255,170,120,0.1)'); warm.addColorStop(1, 'rgba(120,50,90,0.18)'); x.fillStyle = warm; x.fillRect(0, 0, c.width, c.height); }
+
+// ---------- what each item does ----------
+const hold = new HoldToSelect($('#rings'), SET);
+function mark() {
+  items('colour').forEach(el => el.classList.toggle('chosen', el.dataset.c === state.colour));
+  items('brush').forEach(el => el.classList.toggle('chosen', el.dataset.b === state.brush));
+}
+items('colour').forEach(el => hold.add(el, () => { state.colour = el.dataset.c; mark(); }));
+items('brush').forEach(el => hold.add(el, () => { state.brush = el.dataset.b; mark(); }));
+hold.add(items('undo')[0], el => { if (state.strokes.length) { state.strokes.pop(); redrawInk(); } else { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); } }, { repeat: true });
+function countdown() {
+  if (state.counting) return; state.counting = true;
+  const lp = $('#livepiece'); lp.style.display = 'block'; $('#photo').style.display = 'none';
+  const cnt = $('#count'); let n = 3;
+  const step = () => {
+    if (!n) { cnt.textContent = ''; lp.style.display = 'none'; const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+      state.counting = false; state.photo = true; state.shotAt = performance.now(); paintPhoto(); $('#photo').style.display = 'block'; items('retake')[0].classList.remove('off'); return; }
+    cnt.textContent = n; cnt.classList.remove('tick'); void cnt.offsetWidth; cnt.classList.add('tick'); n--; setTimeout(step, 1000);
+  };
+  step();
+}
+hold.add(items('shutter')[0], countdown);
+hold.add(items('retake')[0], countdown);
+hold.add(items('done')[0], () => { const parts = [$('#scene'), $('#photo'), $('#ink')]; parts.forEach(p => p.classList.add('away'));
+  setTimeout(() => { parts.forEach(p => p.classList.remove('away')); reset(); }, 1100); });
+hold.add(items('close')[0], () => { document.body.classList.remove('fade'); void document.body.offsetWidth; document.body.classList.add('fade'); setTimeout(reset, 400); });
+function reset() { state.strokes = []; state.photo = false; redrawInk(); $('#photo').style.display = 'none'; items('retake')[0].classList.add('off'); }
+
+// ---------- the mouse stands in for the open palm ----------
+let ptr = null;
+addEventListener('pointermove', e => { ptr = { x: e.clientX, y: e.clientY, open: true }; });
+document.addEventListener('pointerleave', () => { ptr = null; });
+addEventListener('blur', () => { ptr = null; });
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  hold.update(cur ? null : ptr, now, dt);          // while drawing on the piece, nothing is being chosen
+  paintLive($('#lens'), now, true); if (state.counting) paintLive($('#livepiece'), now, false);
+  requestAnimationFrame(frame);
+}
+
+// ---------- developer view: every hit area (dashed) and ring (solid), and a check that no two rings touch ----------
+function drawDev() {
+  const svg = $('#dev'); svg.innerHTML = ''; $('#devnote').style.display = state.dev ? 'block' : 'none'; if (!state.dev) return;
+  const els = hold.items.filter(it => hold.enabled(it)).map(it => hold.geom(it));
+  let html = '', worst = Infinity;
+  for (const g of els) {
+    html += `<circle cx="${g.x}" cy="${g.y}" r="${g.r + SET.hitPadding}" fill="rgba(160,255,140,0.06)" stroke="#a6ff8c" stroke-dasharray="4 4" stroke-width="1"/>`;
+    html += `<circle cx="${g.x}" cy="${g.y}" r="${g.r + SET.ringGap}" fill="none" stroke="#ffd36b" stroke-width="1"/>`;
+  }
+  for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+    const a = els[i], b = els[j]; worst = Math.min(worst, Math.hypot(a.x - b.x, a.y - b.y) - (a.r + SET.ringGap) - (b.r + SET.ringGap));
+  }
+  svg.innerHTML = html;
+  $('#devnote').textContent = worst >= SET.ringClearance - 0.5 ? `No ring touches another · closest gap between two rings: ${Math.round(worst)} px` : `Rings too close: ${Math.round(worst)} px`;
+  $('#devnote').style.color = worst >= SET.ringClearance - 0.5 ? '#c9ffb0' : '#ffb0b0';
+}
+const devBtn = $('#devswitch');
+const toggleDev = () => { state.dev = !state.dev; devBtn.classList.toggle('on', state.dev); drawDev(); };
+devBtn.onclick = toggleDev;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'd') toggleDev(); });
+
+// ---------- a placeholder QR code ----------
+(function () { const c = $('#qr'), x = c.getContext('2d'), n = 29; x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.fillStyle = '#1a0c14';
+  let r = 7; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (rnd() < 0.48) x.fillRect(i, j, 1, 1);
+  const f = (a, b) => { x.fillStyle = '#fff'; x.fillRect(a - 1, b - 1, 9, 9); x.fillStyle = '#1a0c14'; x.fillRect(a, b, 7, 7); x.fillStyle = '#fff'; x.fillRect(a + 1, b + 1, 5, 5); x.fillStyle = '#1a0c14'; x.fillRect(a + 2, b + 2, 3, 3); };
+  f(1, 1); f(n - 8, 1); f(1, n - 8); })();
+
+addEventListener('resize', layout);
+mark(); layout(); $('#photo').style.display = 'none'; $('#livepiece').style.display = 'none';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
