@@ -40,10 +40,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; color: var(--cream); fon
   background: linear-gradient(180deg, rgba(255, 248, 252, 0.085), rgba(255, 248, 252, 0)); }
 
 /* the bento boxes: rounded frosted rectangles that group the items by what they do */
-.box { z-index: 6; border-radius: 34px; background: linear-gradient(160deg, rgba(255, 236, 246, 0.08), rgba(255, 190, 220, 0.025) 45%, rgba(40, 16, 28, 0.22)); }
+.box { z-index: 6; border-radius: 34px; transition: width 0.45s cubic-bezier(.2, .9, .3, 1), box-shadow 0.4s; background: linear-gradient(160deg, rgba(255, 236, 246, 0.08), rgba(255, 190, 220, 0.025) 45%, rgba(40, 16, 28, 0.22)); }
 .box::before { opacity: 0.32; }
-/* a tag: a short title in a small glass pill on the box's top edge (a label only: no ring) */
-.tag { position: absolute; left: 22px; top: 0; transform: translateY(-50%); z-index: 2; padding: 6px 13px 6px; border-radius: 999px; white-space: nowrap;
+/* a tag: a short title in a small glass pill inside the box, top left (a label only: no ring) */
+.tag { position: absolute; left: 16px; top: 14px; z-index: 2; padding: 6px 13px 6px; border-radius: 999px; white-space: nowrap;
   font: 400 12.5px/1 var(--font); letter-spacing: 0.05em; color: var(--soft);
   background: linear-gradient(150deg, rgba(255, 236, 246, 0.16), rgba(60, 24, 40, 0.55)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.35), inset 0 0 0 1px rgba(255, 210, 232, 0.2), 0 6px 16px rgba(6, 2, 4, 0.35); }
@@ -105,7 +105,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; color: var(--cream); fon
 
 <!-- the three bento boxes -->
 <div class="glass box" id="boxDraw"><span class="tag">Draw</span></div>
-<div class="glass box" id="boxCam"><span class="tag">Take a picture</span></div>
+<div class="glass box" id="boxCam"><span class="tag">Take a photo</span></div>
 <div class="glass box" id="boxQr"><span class="tag">Upload a photo</span></div>
 
 <!-- Draw: colours, brushes, undo -->
@@ -243,41 +243,43 @@ function layout() {
   const W = innerWidth, H = innerHeight, m = 22, G = SET.gap, P = SET.boxPadding;
   const d = SET.itemSize, rr = d / 2 + SET.ringGap, rrD = SET.doneSize / 2 + SET.ringGap, SP = 2 * rr + SET.ringClearance, lens = SET.lensSize;
   document.documentElement.style.setProperty('--item', d + 'px'); document.documentElement.style.setProperty('--done', SET.doneSize + 'px');
-  const tagRoom = 14;                                                          // the tag pill reaches this far into the top of a box
-  // Draw box: two columns (colours | brushes and undo), three rows; each ring stays P px inside the box
-  const drawW = SP + 2 * (rr + P), drawMinH = 2 * SP + 2 * (rr + P) + tagRoom;
-  // Take a picture box: the camera circle, the shutter, and room for Retake beside it
-  const camW = P + 6 + lens + 12 + rr + SP + rr + P;
-  const sideW = drawW + G, rightW = camW + G;
-  // the close item: in the top-right corner when there is room above the boxes, else in the bottom-right corner
-  const topRoom = m + 2 * rr + 10;
-  const fitW = W - 2 * m - sideW - rightW;
+  const tagRoom = 48;                                                          // the tag sits inside the box, at the top: items start below it
+  const lensPad = 16;
+  // Draw box: two columns (colours | brushes and undo), three rows. It stays exactly as tall as the piece
+  // (if a row above the boxes for the close item would make the piece too short for it, close moves down).
+  const drawW0 = SP + 2 * (rr + P);
+  // Take a photo box: hugs the camera circle and the shutter; it widens when Retake appears
+  const camRowH = Math.max(lens, 2 * rr), camH = tagRoom + camRowH + P;
+  const camWfull = lensPad + lens + 12 + rr + SP + rr + P;
+  const sideW = drawW0 + G, rightW = camWfull + G;
+  const topRoom = m + 2 * rr + 10, fitW = W - 2 * m - sideW - rightW;
+  const drawMinH = tagRoom + 2 * SP + 2 * rr + P;
   let closeTop = true, top = topRoom;
   let S = Math.min(H - top - G - 2 * rrD - m, fitW);
   if (S < drawMinH) { closeTop = false; top = m; S = Math.min(H - top - G - 2 * rrD - m, fitW); }
   S = Math.max(S, 240);
-  const total = sideW + S + rightW, x0 = (W - total) / 2;                    // the whole block, centred on the screen
-  const cx = x0 + drawW + G + S / 2, cy = top + S / 2 + Math.max(0, (H - top - m - S - G - 2 * rrD) / 2) * (closeTop ? 0 : 1);
+  const total = sideW + S + rightW, x0 = (W - total) / 2;
+  const cx = x0 + drawW0 + G + S / 2, cy = top + S / 2 + Math.max(0, (H - top - m - S - G - 2 * rrD) / 2) * (closeTop ? 0 : 1);
   const pTop = cy - S / 2, pBot = cy + S / 2;
   L = { W, H, S, cx, cy, rr, SP, P };
-  // boxes: Draw (left, as tall as the piece) · Take a picture and Upload a photo (right, equal halves with a gap between)
-  const half = (S - G) / 2;
-  setBox($('#boxDraw'), x0, pTop, drawW, S);
-  setBox($('#boxCam'), cx + S / 2 + G, pTop, camW, half);
-  setBox($('#boxQr'), cx + S / 2 + G, pTop + half + G, camW, half);
-  // Draw box items: 3 rows, centred in the space below the tag
-  const dcy = pTop + tagRoom + (S - tagRoom) / 2, colA = x0 + P + rr, colB = colA + SP;
+  // Draw box (left): as tall as the piece, its rows centred in the space below the tag
+  setBox($('#boxDraw'), x0, pTop, drawW0, S);
+  const dcy = pTop + tagRoom + (S - tagRoom - P) / 2, colA = x0 + P + rr, colB = colA + SP;
   items('colour').forEach((el, i) => place(el, colA, dcy + (i - 1) * SP));
   [...items('brush'), ...items('undo')].forEach((el, i) => place(el, colB, dcy + (i - 1) * SP));
-  // Take a picture: camera circle, shutter, Retake on one line
-  const bx = cx + S / 2 + G, ccy = pTop + tagRoom / 2 + half / 2;
-  place($('#lensbox'), bx + P + 6 + lens / 2, ccy); size($('#lensbox'), lens, lens);
-  const shX = bx + P + 6 + lens + 12 + rr; place(items('shutter')[0], shX, ccy); place(items('retake')[0], shX + SP, ccy);
-  // Upload a photo: the QR square, centred
-  const q = Math.min(150, half - tagRoom - 2 * P - 8); place($('#qrbox'), bx + camW / 2, pTop + half + G + tagRoom / 2 + half / 2); size($('#qrbox'), q, q);
-  // under the piece: Trash and Done, centred, on one line, the same distance below the piece
+  // Take a photo (right, top-aligned with the piece): camera circle, shutter, and Retake once there is a photo
+  const bx = cx + S / 2 + G, rowCy = pTop + tagRoom + camRowH / 2;
+  const shX = bx + lensPad + lens + 12 + rr, withRetake = state.photo;
+  setBox($('#boxCam'), bx, pTop, (withRetake ? shX + SP + rr + P : shX + rr + P) - bx, camH);
+  place($('#lensbox'), bx + lensPad + lens / 2, rowCy); size($('#lensbox'), lens, lens);
+  place(items('shutter')[0], shX, rowCy); place(items('retake')[0], shX + SP, rowCy);
+  // Upload a photo (right, bottom-aligned with the piece): hugs the QR square
+  const q = 150, upW = Math.max(q + 2 * lensPad, 150), upH = tagRoom + q + lensPad;
+  setBox($('#boxQr'), bx, pBot - upH, upW, upH);
+  place($('#qrbox'), bx + upW / 2, pBot - lensPad - q / 2); size($('#qrbox'), q, q);
+  // under the piece: Trash and Done, centred as a pair, on one row
   const rowY = pBot + G + rrD, apart = rr + rrD + SET.ringClearance;
-  const shift = (SET.itemSize - SET.doneSize) / 4;                              // so the pair, Trash + the bigger Done, is centred as a whole
+  const shift = (SET.itemSize - SET.doneSize) / 4;
   place(items('trash')[0], cx - apart / 2 + shift, rowY); place(items('done')[0], cx + apart / 2 + shift, rowY);
   if (closeTop) place(items('close')[0], W - m - rr, m + rr); else place(items('close')[0], W - m - rr, rowY);
   drawScene();
@@ -368,7 +370,7 @@ function countdown() {
   const cnt = $('#count'), sh = it('shutter'); let n = 3;
   const step = () => {
     if (!n) { cnt.textContent = ''; sh.show = null; lp.style.display = 'none'; const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
-      state.counting = false; state.photo = true; state.shotAt = performance.now(); paintPhoto(); $('#photo').style.display = 'block'; items('retake')[0].classList.remove('off'); return; }
+      state.counting = false; state.photo = true; state.shotAt = performance.now(); paintPhoto(); $('#photo').style.display = 'block'; items('retake')[0].classList.remove('off'); layout(); return; }
     cnt.textContent = n; cnt.classList.remove('tick'); void cnt.offsetWidth; cnt.classList.add('tick'); sh.show = (4 - n) / 3; n--; setTimeout(step, 1000);
   };
   step();
@@ -379,7 +381,7 @@ hold.add(items('trash')[0], el => { if (!state.strokes.length && !state.photo) r
 hold.add(items('done')[0], () => { const parts = [$('#scene'), $('#photo'), $('#ink')]; parts.forEach(p => p.classList.add('away'));
   setTimeout(() => { parts.forEach(p => p.classList.remove('away')); clearPiece(); }, 1100); });
 hold.add(items('close')[0], () => { document.body.classList.remove('fade'); void document.body.offsetWidth; document.body.classList.add('fade'); setTimeout(clearPiece, 400); });
-function clearPiece() { state.strokes = []; state.photo = false; redrawInk(); $('#photo').style.display = 'none'; items('retake')[0].classList.add('off'); }
+function clearPiece() { state.strokes = []; state.photo = false; redrawInk(); $('#photo').style.display = 'none'; items('retake')[0].classList.add('off'); layout(); }
 
 // ---------- the mouse stands in for the open palm ----------
 let ptr = null, last = performance.now();
@@ -408,7 +410,7 @@ function screen(n) {
   if (n === 4) { state.photo = true; state.shotAt = 4200; }
   items('retake')[0].classList.toggle('off', !state.photo);
   $('#photo').style.display = state.photo ? 'block' : 'none';
-  mark(); paintPhoto(); redrawInk();
+  mark(); layout();
   document.querySelectorAll('#pv [data-s]').forEach(b => b.classList.toggle('sel', +b.dataset.s === n));
 }
 document.querySelectorAll('#pv [data-s]').forEach(b => b.onclick = () => screen(+b.dataset.s));
