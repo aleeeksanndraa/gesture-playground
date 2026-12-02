@@ -603,7 +603,7 @@ async function initHands() {
   if (!CONFIG.gestures) { $('#gestures').hidden = true; return; }
   try {
     const { startHands, G } = await import('./hands.js');
-    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G));
+    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter });   // only the user's two hands (see HandFilter)
     $('#cambubble').hidden = false;
   } catch (err) {
     console.warn('Hand tracking off:', err);
@@ -762,7 +762,8 @@ let fps = 60;
 function showDebug(dt) {
   fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
   $('#debug').textContent = `${fps.toFixed(0)} fps · ${bySlot.size} pieces · ${pages.length} atlas · ${renderer.info.render.calls} draw calls`
-    + (handStats ? ` · hands ${handStats.delegate} ${handStats.fps.toFixed(0)} fps` : ' · hands off');
+    + (handStats ? ` · hands ${handStats.delegate} ${handStats.fps.toFixed(0)} fps` : ' · hands off')
+    + (handStats?.filter ? ` · ${handStats.filter.debug.hands.filter(h => h.status === 'main' || h.status === 'second').length} of ${handStats.filter.debug.hands.length} hands kept` : '');
 }
 
 // Local test pieces (not saved, gone on reload): X adds 60, Shift+X adds 500.
