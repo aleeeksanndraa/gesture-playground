@@ -1,4 +1,4 @@
-// Rasika's copy: the zoomed-in screen for an empty place, and the one selection gesture.
+// Rasika's copy: the edit-piece menu (the zoomed-in screen for an empty place), and the one selection gesture.
 //
 // HoldToSelect: hold an open palm (or rest the mouse) on a round item; a thin glowing ring draws once
 // round, clockwise from the top; when it closes, the item is chosen (a soft pulse). Leaving cancels
@@ -6,13 +6,12 @@
 // except for items marked `repeat` (Undo). A mouse click chooses at once. Reusable for every future
 // choice (starting the house, stepping in and out, choosing a piece).
 //
-// The zoom screen: the big glass piece in the middle (the canvas) and three glass "bento" boxes:
-//   Draw (left): 3 glow colours, Neon line and Sparkle, Undo · Take a photo (right, top): the live camera
-//   (the webcam hand tracking already uses) and the shutter (3-2-1, then the photo lands on the piece;
-//   Retake appears) · Upload a photo (right, bottom): the QR code for this place.
-//   Under the piece: Trash (empties the piece) and Done (sends it into the house). Close in a corner.
-// Drawing: drag the mouse on the piece, or pinch on the piece and move the pinched hand.
-// All sizes and times come from settings.js.
+// The menu follows the Figma design "Edit-piece menu-v2" (a 1280 × 800 frame, scaled evenly to the screen):
+//   the big glass stamp piece in the middle · left: "Take a picture" (the live camera and the shutter;
+//   after a photo the shutter becomes Retake) and "Upload a photo" (the QR code for this place) ·
+//   right: Close, "Draw" (the one gradient brush) and Undo · over the bottom edge of the piece: Done and Trash.
+// Drawing: choose Draw first, then drag the mouse on the piece (or pinch on the piece and move the pinched hand).
+// Choosing Draw again switches drawing off. The brush settings are in settings.js.
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -59,25 +58,53 @@ export class HoldToSelect {
   }
 }
 
-// ---------- glowing strokes: a bright core and a soft halo, added together so overlaps glow brighter ----------
-function mixWhite(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return `rgb(${Math.round(r + (255 - r) * k)},${Math.round(g + (255 - g) * k)},${Math.round(b + (255 - b) * k)})`; }
-function neon(x, pts, col, s, glow) {
-  x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
-  const line = () => { x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke(); };
-  x.shadowColor = col; x.shadowBlur = 26 * s * glow; x.strokeStyle = col; x.globalAlpha = 0.22 * Math.min(1.5, glow); x.lineWidth = 22 * s; line();
-  x.shadowBlur = 12 * s * glow; x.globalAlpha = 0.7; x.lineWidth = 8 * s; line();
-  x.shadowBlur = 4 * s * glow; x.globalAlpha = 0.95; x.strokeStyle = mixWhite(col, 0.75); x.lineWidth = 3 * s; line(); x.restore();
+// ---------- the gradient brush: a glowing line whose colour flows along its length ----------
+// A soft halo, a glowing middle and a bright core. Each line is drawn whole on its own layer first (so it
+// never brightens where it crosses itself), then added onto the piece, so lines that cross each other glow brighter.
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+function makeRamp(cols) {
+  const rgb = cols.map(hexRgb);
+  if (rgb.length === 1) rgb.push(rgb[0]);
+  return t => {                                    // t runs on forever; the colours go there and back, so there is never a jump
+    let u = t % 2; if (u < 0) u += 2; if (u > 1) u = 2 - u;
+    const f = u * (rgb.length - 1), i = Math.min(rgb.length - 2, Math.floor(f)), k = f - i;
+    return rgb[i].map((v, j) => v + (rgb[i + 1][j] - v) * k);
+  };
 }
-function sparkle(x, pts, col, s, glow, seed = 1) {
-  x.save(); x.globalCompositeOperation = 'lighter'; let r = seed * 9301 + 7; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < pts.length; i += 2) {
-    const [px, py] = pts[i], ox = (rnd() - 0.5) * 18 * s, oy = (rnd() - 0.5) * 18 * s, rad = (2 + rnd() * 5) * s;
-    const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rad * 3 * glow); g.addColorStop(0, mixWhite(col, 0.8)); g.addColorStop(0.3, col); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.globalAlpha = 0.85; x.beginPath(); x.arc(px + ox, py + oy, rad * 3 * glow, 0, 7); x.fill();
-    if (rnd() < 0.18) { const L2 = (6 + rnd() * 6) * s; x.strokeStyle = mixWhite(col, 0.85); x.lineWidth = 1.2 * s; x.globalAlpha = 0.9; x.shadowColor = col; x.shadowBlur = 8 * s * glow;
-      x.beginPath(); x.moveTo(px + ox - L2, py + oy); x.lineTo(px + ox + L2, py + oy); x.moveTo(px + ox, py + oy - L2); x.lineTo(px + ox, py + oy + L2); x.stroke(); x.shadowBlur = 0; }
+const css = (c, white = 0) => `rgb(${c.map(v => Math.round(v + (255 - v) * white)).join(',')})`;
+const canFilter = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch { return false; } })();
+
+// pts: [[x, y]…] from 0 to 1 across the piece canvas. Draws one line onto ctx (w × h); layer is a scratch canvas of the same size.
+function gradientLine(ctx, layer, pts, w, h, B) {
+  if (!pts.length) return;
+  const s = w / 900 * B.width, P = pts.map(([a, b]) => [a * w, b * h]);
+  const along = [0]; for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const col = i => B.ramp(along[i] / B.length);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const pad = 40 * s * Math.max(1, B.glow) + 4;
+  const bx = Math.max(0, Math.floor(x0 - pad)), by = Math.max(0, Math.floor(y0 - pad));
+  const bw = Math.min(w, Math.ceil(x1 + pad)) - bx, bh = Math.min(h, Math.ceil(y1 + pad)) - by;
+  if (bw <= 0 || bh <= 0) return;
+  const lc = layer.getContext('2d');
+  const passes = [
+    { lw: 22, blur: 10 * B.glow, alpha: 0.38 * Math.min(1.5, B.glow), white: 0 },   // the soft halo
+    { lw: 8, blur: 3 * B.glow, alpha: 0.8, white: 0.1 },                              // the glow
+    { lw: 3, blur: 0, alpha: 0.95, white: 0.65 },                                     // the bright core
+  ].filter(p => p.alpha > 0);
+  for (const p of passes) {
+    lc.clearRect(bx, by, bw, bh); lc.lineCap = lc.lineJoin = 'round'; lc.lineWidth = p.lw * s;
+    if (P.length === 1) { lc.fillStyle = css(col(0), p.white); lc.beginPath(); lc.arc(P[0][0], P[0][1], p.lw * s / 2, 0, 7); lc.fill(); }
+    for (let i = 1; i < P.length; i++) {
+      const [ax, ay] = P[i - 1], [cx, cy] = P[i];
+      if (ax === cx && ay === cy) continue;
+      const g = lc.createLinearGradient(ax, ay, cx, cy); g.addColorStop(0, css(col(i - 1), p.white)); g.addColorStop(1, css(col(i), p.white));
+      lc.strokeStyle = g; lc.beginPath(); lc.moveTo(ax, ay); lc.lineTo(cx, cy); lc.stroke();
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.alpha;
+    if (p.blur > 0 && canFilter) ctx.filter = `blur(${(p.blur * s).toFixed(1)}px)`;
+    ctx.drawImage(layer, bx, by, bw, bh, bx, by, bw, bh); ctx.restore();
   }
-  x.restore();
 }
 // cover-fit an image, a canvas or a video frame into a square canvas (optionally mirrored like a selfie)
 function cover(ctx, src, w, h, mirror) {
@@ -88,139 +115,158 @@ function cover(ctx, src, w, h, mirror) {
   ctx.drawImage(src, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); ctx.restore(); return true;
 }
 
+// The icons, drawn exactly as in the Figma design (a 38 × 38 icon box; Done's is 44 × 44)
+const icon = (box, d, sw) => `<svg viewBox="0 0 ${box} ${box}"><path d="${d}" fill="none" stroke="url(#zmIconRim)" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICONS = {
-  neon: '<svg viewBox="0 0 40 40"><path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="#ff5c9a" stroke-opacity=".35" stroke-width="8" stroke-linecap="round" filter="url(#zmSoft)"/><path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="url(#zmIconRim)" stroke-width="3.4" stroke-linecap="round"/><path d="M7 28c5-14 11 6 16-6s8-10 11-8" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/></svg>',
-  sparkle: '<svg viewBox="0 0 40 40"><path d="M20 6l2.6 8.4L31 17l-8.4 2.6L20 28l-2.6-8.4L9 17l8.4-2.6z" fill="url(#zmIconBody)" stroke="url(#zmIconRim)" stroke-width="1.4" stroke-linejoin="round" filter="url(#zmSoft)"/><circle cx="31" cy="29" r="2.4" fill="#ffd1e6" filter="url(#zmSoft)"/><circle cx="10" cy="31" r="1.6" fill="#c7a8ff" filter="url(#zmSoft)"/><circle cx="33" cy="9" r="1.4" fill="#ffc2a0" filter="url(#zmSoft)"/></svg>',
-  undo: '<svg viewBox="0 0 24 24"><path d="M9 6.5 4.5 11 9 15.5M5 11h9.5a5 5 0 0 1 0 10H12" fill="none" stroke="url(#zmIconRim)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trash: icon(38, 'M8.7 11.05h20.58M15.03 11.05V8.2h7.92v2.85M11.87 11.05l1.42 19h11.4l1.43-19M16.62 16.6v8.7M21.37 16.6v8.7', 2),
+  done: icon(44, 'M9.1 22.87l8.25 8.25L34.77 13.7', 3.64),
+  close: icon(38, 'M10.3 10.3l17.42 17.42M27.72 10.3L10.3 27.72', 3.17),
+  undo: icon(38, 'M14.2 10.3L7.1 17.43l7.1 7.12M7.9 17.43h15.04a7.92 7.92 0 0 1 0 15.83H18.98', 3),
   retake: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="url(#zmIconRim)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  trash: '<svg viewBox="0 0 24 24"><path d="M5.5 7h13M9.5 7V5.2h5V7M7.5 7l.9 12h7.2l.9-12M10.5 10.5v5.5M13.5 10.5v5.5" fill="none" stroke="url(#zmIconRim)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  done: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="url(#zmIconRim)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  close: '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="url(#zmIconRim)" stroke-width="2" stroke-linecap="round"/></svg>',
+  brush: '<svg viewBox="-6 -6 71 38"><g filter="url(#zmBrushShadow)"><path d="M0 26.07C.94 14.91 6.36-5.64 20.52 1.46 38.22 10.32 44.12 36.46 59 1.46" fill="none" stroke="url(#zmBrushGrad)" stroke-opacity=".8" stroke-width="10" stroke-linecap="round"/></g></svg>',
 };
 const DEFS = `<svg width="0" height="0" style="position:absolute"><defs>
-  <linearGradient id="zmIconRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc2a0"/><stop offset=".45" stop-color="#ff8fbf"/><stop offset=".8" stop-color="#c7a8ff"/><stop offset="1" stop-color="#a8c0ff"/></linearGradient>
-  <linearGradient id="zmIconBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2f8" stop-opacity=".55"/><stop offset=".55" stop-color="#ffb3d4" stop-opacity=".16"/><stop offset="1" stop-color="#a77bff" stop-opacity=".22"/></linearGradient>
-  <filter id="zmSoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="zmIconRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc2a0"/><stop offset=".4" stop-color="#ff8fbf"/><stop offset=".8" stop-color="#c7a8ff"/><stop offset="1" stop-color="#a8c0ff"/></linearGradient>
+  <linearGradient id="zmBrushGrad" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".8" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
+  <filter id="zmBrushShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="2" flood-color="#000" flood-opacity=".3"/></filter>
   <linearGradient id="zmRingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".75" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
   <filter id="zmRingGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs></svg>`;
+
+// Where everything sits in the Figma frame (1280 × 800), in Figma pixels: x, y (top left), size
+const FIG = {
+  W: 1280, H: 800,
+  piece: { x: 349.8, y: 78.8, w: 589.4, h: 589.4 },                       // the stamp outline, tabs included
+  cam: { x: 108, y: 92, w: 199, h: 332, label: 26.5 },                    // "Take a picture" box (label: middle of the text, from the box top)
+  lens: { x: 144, y: 145, s: 128 }, shutter: { x: 163, y: 301, s: 90 },
+  qr: { x: 108, y: 456.3, w: 199.1, h: 212.7, label: 27.5 },              // "Upload a photo" box
+  qrCode: { x: 143, y: 510, w: 129, h: 130 },
+  draw: { x: 973, y: 252, w: 199, h: 221, label: 37 },                    // "Draw" box
+  brush: { x: 1017, y: 319, s: 112 },
+  close: { x: 1010, y: 97, s: 118.5 }, undo: { x: 1014, y: 516, s: 117 },
+  done: { x: 492, y: 596, s: 117.4 }, trash: { x: 683, y: 594, s: 117.4 },
+};
 
 // deps: { CONFIG, outline(body) → [[x,y]…] (y up), api, phoneUrl(), video, slotOf(v) → the slot already in place v or null,
 //         onSent(v, canvas, redrawSlot), onClose() }
 export function createZoom(deps) {
   const C = deps.CONFIG;
   const set = { hold: C.holdTime, grace: C.holdGrace, leave: C.holdLeave, hitPadding: C.holdHitPadding, ringGap: C.holdRingGap, repeat: C.undoRepeat };
+  const brush = { ramp: makeRamp(C.brushColours || ['#ff9a62', '#ff5c9a', '#a77bff', '#6f9bff']), length: Math.max(0.05, C.brushColourLength ?? 0.6), width: C.brushWidth ?? 1, glow: Math.max(0, C.brushGlow ?? 1) };
   const root = document.createElement('div'); root.id = 'zoom'; root.hidden = true;
-  const colourItems = C.drawColours.map(k => `<button class="zm-glass zm-item" data-k="colour" data-c="${k.colour}" style="--c:${k.colour}" aria-label="${k.name}"><span class="zm-orb"></span></button>`).join('');
   root.innerHTML = `${DEFS}
     <svg class="zm-piece" aria-hidden="true"></svg>
     <canvas class="zm-on" data-c="photo"></canvas><canvas class="zm-on" data-c="live"></canvas><canvas class="zm-on zm-ink" data-c="ink"></canvas>
     <div class="zm-count"></div>
-    <div class="zm-glass zm-box" data-b="draw"><span class="zm-tag">Draw</span></div>
-    <div class="zm-glass zm-box" data-b="cam"><span class="zm-tag">Take a photo</span></div>
-    <div class="zm-glass zm-box" data-b="qr"><span class="zm-tag">Upload a photo</span></div>
-    ${colourItems}
-    <button class="zm-glass zm-item" data-k="brush" data-b="neon" aria-label="Neon line">${ICONS.neon}</button>
-    <button class="zm-glass zm-item" data-k="brush" data-b="sparkle" aria-label="Sparkle">${ICONS.sparkle}</button>
-    <button class="zm-glass zm-item" data-k="undo" aria-label="Undo">${ICONS.undo}</button>
+    <div class="zm-glass zm-box" data-b="cam"><span class="zm-label">Take a picture</span></div>
+    <div class="zm-glass zm-box" data-b="qr"><span class="zm-label">Upload a photo</span></div>
+    <div class="zm-glass zm-box" data-b="draw"><span class="zm-label">Draw</span></div>
     <div class="zm-glass zm-lens"><canvas width="320" height="320"></canvas></div>
-    <button class="zm-glass zm-item zm-shutter" data-k="shutter" aria-label="Take a photo"><span class="zm-orb"></span></button>
-    <button class="zm-glass zm-item off" data-k="retake" aria-label="Retake">${ICONS.retake}</button>
-    <div class="zm-glass zm-qr"><img alt="QR code for this place"></div>
-    <button class="zm-glass zm-item" data-k="trash" aria-label="Empty the piece">${ICONS.trash}</button>
-    <button class="zm-glass zm-item zm-big" data-k="done" aria-label="Done">${ICONS.done}</button>
+    <button class="zm-glass zm-item zm-thin zm-shutter" data-k="shutter" aria-label="Take a picture"><span class="zm-orb"></span></button>
+    <button class="zm-glass zm-item zm-thin off" data-k="retake" aria-label="Retake">${ICONS.retake}</button>
+    <div class="zm-qr"><img alt="QR code for this place"></div>
+    <button class="zm-glass zm-item zm-brush" data-k="brush" aria-label="Draw" aria-pressed="false">${ICONS.brush}</button>
+    <button class="zm-glass zm-item zm-strong" data-k="undo" aria-label="Undo">${ICONS.undo}</button>
+    <button class="zm-glass zm-item zm-strong" data-k="trash" aria-label="Empty the piece">${ICONS.trash}</button>
+    <button class="zm-glass zm-item zm-strong zm-done" data-k="done" aria-label="Done">${ICONS.done}</button>
     <button class="zm-glass zm-item" data-k="close" aria-label="Close">${ICONS.close}</button>
     <svg class="zm-rings"></svg>
     <div class="zm-flash"></div>`;
   document.body.appendChild(root);
-  const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
+  const q = s => root.querySelector(s);
   const cv = name => q(`canvas[data-c="${name}"]`);
   const item = k => q(`[data-k="${k}"]`);
   const hold = new HoldToSelect(q('.zm-rings'), set);
 
-  const st = { v: null, colour: C.drawColours[0].colour, brush: 'neon', strokes: [], photo: null, phoneSlot: null, counting: false, pen: null, mouse: null, mouseAt: 0, hand: null, handPen: null, lastActive: 0, L: null };
+  const st = { v: null, drawOn: false, strokes: [], photo: null, phoneSlot: null, counting: false, pen: null, mouse: null, mouseAt: 0, hand: null, handPen: null, lastActive: 0, L: null };
+  const done = document.createElement('canvas'), layer = document.createElement('canvas');   // finished lines, and a scratch layer
 
-  // ---------- layout: the piece in the middle; Draw on the left, Take a photo and Upload a photo on the right ----------
+  // the stamp outline in "body" units, measured once, so the Figma outline box can be fitted exactly
+  const unit = deps.outline(1);
+  const ext = { x0: Math.min(...unit.map(p => p[0])), x1: Math.max(...unit.map(p => p[0])), y0: Math.min(...unit.map(p => -p[1])), y1: Math.max(...unit.map(p => -p[1])) };
+
+  // ---------- layout: the Figma frame, scaled evenly to fit the screen and centred ----------
   function layout() {
-    const W = innerWidth, H = innerHeight, m = 22, G = C.zoomPiecePadding, P = C.zoomBoxPadding;
-    const d = C.zoomItemSize, dDone = C.zoomDoneSize, rr = d / 2 + C.holdRingGap, rrD = dDone / 2 + C.holdRingGap, SP = 2 * rr + C.holdRingClearance, lens = C.zoomCameraSize;
-    root.style.setProperty('--item', d + 'px'); root.style.setProperty('--done', dDone + 'px');
-    const tagRoom = 48, lensPad = 16;
-    const drawW = SP + 2 * (rr + P);
-    const camRowH = Math.max(lens, 2 * rr), camH = tagRoom + camRowH + P, camWfull = lensPad + lens + 12 + rr + SP + rr + P;
-    const sideW = drawW + G, rightW = camWfull + G, fitW = W - 2 * m - sideW - rightW;
-    const drawMinH = tagRoom + 2 * SP + 2 * rr + P, below = G + dDone + C.holdRingGap;
-    let closeTop = true, top = m + 2 * rr + 10;
-    let S = Math.min(H - top - below - m, fitW);
-    if (S < drawMinH) { closeTop = false; top = G; S = Math.min(H - top - below - m, fitW); }
-    S = Math.max(S, 240);
-    const total = sideW + S + rightW, x0 = (W - total) / 2;
-    const cx = x0 + drawW + G + S / 2, cy = top + S / 2 + (closeTop ? 0 : Math.max(0, (H - top - m - S - below) / 2));
-    const pTop = cy - S / 2, pBot = cy + S / 2;
+    const W = innerWidth, H = innerHeight, k = Math.min(W / FIG.W, H / FIG.H), ox = (W - FIG.W * k) / 2, oy = (H - FIG.H * k) / 2;
+    const X = v => ox + v * k, Y = v => oy + v * k;
+    root.style.setProperty('--k', k);
+    const box = (b, f) => { const el = q(`[data-b="${b}"]`); Object.assign(el.style, { left: X(f.x) + 'px', top: Y(f.y) + 'px', width: f.w * k + 'px', height: f.h * k + 'px' }); el.style.setProperty('--ly', f.label * k + 'px'); };
+    const round = (el, f) => Object.assign(el.style, { left: X(f.x + f.s / 2) + 'px', top: Y(f.y + f.s / 2) + 'px', width: f.s * k + 'px', height: f.s * k + 'px' });
+    box('cam', FIG.cam); box('qr', FIG.qr); box('draw', FIG.draw);
+    round(q('.zm-lens'), FIG.lens); round(item('shutter'), FIG.shutter); round(item('retake'), FIG.shutter);   // Retake takes the shutter's place after a photo
+    round(item('brush'), FIG.brush); round(item('close'), FIG.close); round(item('undo'), FIG.undo); round(item('done'), FIG.done); round(item('trash'), FIG.trash);
+    Object.assign(q('.zm-qr').style, { left: X(FIG.qrCode.x) + 'px', top: Y(FIG.qrCode.y) + 'px', width: FIG.qrCode.w * k + 'px', height: FIG.qrCode.h * k + 'px' });
+    // the big glass piece: the stamp outline fitted to its Figma box
+    const fp = FIG.piece, S = fp.w * k / (ext.x1 - ext.x0);                       // S = the size of the square body, without the tabs
+    const cx = X(fp.x) - ext.x0 * S, cy = Y(fp.y) - ext.y0 * S;                   // the body's centre on screen
     st.L = { S, cx, cy };
-    const box = (b, x, y, w, h) => Object.assign(q(`[data-b="${b}"]`).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-    const at = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
-    box('draw', x0, pTop, drawW, S);
-    const dcy = pTop + tagRoom + (S - tagRoom - P) / 2, colA = x0 + P + rr, colB = colA + SP;
-    qa('[data-k="colour"]').forEach((el, i) => at(el, colA, dcy + (i - 1) * SP));
-    [...qa('[data-k="brush"]'), item('undo')].forEach((el, i) => at(el, colB, dcy + (i - 1) * SP));
-    const bx = cx + S / 2 + G, rowCy = pTop + tagRoom + camRowH / 2, shX = bx + lensPad + lens + 12 + rr;
-    box('cam', bx, pTop, (st.photo ? shX + SP + rr + P : shX + rr + P) - bx, camH);
-    const lensEl = q('.zm-lens'); at(lensEl, bx + lensPad + lens / 2, rowCy); lensEl.style.width = lensEl.style.height = lens + 'px';
-    at(item('shutter'), shX, rowCy); at(item('retake'), shX + SP, rowCy);
-    const qs = 150, upW = qs + 2 * lensPad, upH = tagRoom + qs + lensPad;
-    box('qr', bx, pBot - upH, upW, upH);
-    const qrEl = q('.zm-qr'); at(qrEl, bx + upW / 2, pBot - lensPad - qs / 2); qrEl.style.width = qrEl.style.height = qs + 'px';
-    const apart = rr + rrD + C.holdRingClearance, shift = (d - dDone) / 4;
-    at(item('trash'), cx - apart / 2 + shift, pBot + G + d / 2); at(item('done'), cx + apart / 2 + shift, pBot + G + dDone / 2);
-    at(item('close'), W - m - rr, closeTop ? m + rr : pBot + G + dDone / 2);
-    // the big glass piece (the stamp shape) and the canvases on it
-    const path = (body, ox, oy) => deps.outline(body).map((p, i) => (i ? 'L' : 'M') + (ox + p[0]).toFixed(1) + ' ' + (oy - p[1]).toFixed(1)).join('') + 'Z';
+    const path = (body, ox2, oy2) => deps.outline(body).map((p, i) => (i ? 'L' : 'M') + (ox2 + p[0]).toFixed(1) + ' ' + (oy2 - p[1]).toFixed(1)).join('') + 'Z';
     const svg = q('.zm-piece'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.transformOrigin = `${cx}px ${cy}px`;   // it comes towards you from its place in the wall
     const main = path(S, cx, cy);
-    svg.innerHTML = `<defs><linearGradient id="zmRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".75" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
-      <linearGradient id="zmGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9ea" stop-opacity=".14"/><stop offset=".5" stop-color="#ff8cbc" stop-opacity=".06"/><stop offset="1" stop-color="#9a6bff" stop-opacity=".1"/></linearGradient>
-      <filter id="zmGlowRim" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    svg.innerHTML = `<defs><linearGradient id="zmRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".8" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
+      <linearGradient id="zmGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9ea" stop-opacity=".1"/><stop offset=".5" stop-color="#ff8cbc" stop-opacity=".1"/><stop offset="1" stop-color="#9a6bff" stop-opacity=".1"/></linearGradient>
+      <clipPath id="zmInside"><path d="${main}"/></clipPath>
+      <filter id="zmGlowRim" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${(3 * k).toFixed(2)}"/></filter></defs>
       <path d="${main}" fill="rgba(30,13,20,0.7)"/><path d="${main}" fill="url(#zmGlass)"/>
-      <path d="${main}" fill="none" stroke="url(#zmRim)" stroke-width="7" stroke-opacity=".24" filter="url(#zmGlowRim)"/>
-      <path d="${main}" fill="none" stroke="url(#zmRim)" stroke-width="1.8"/>`;
+      <path d="${main}" fill="none" stroke="url(#zmRim)" stroke-width="${(14 * k).toFixed(1)}" stroke-opacity=".2" clip-path="url(#zmInside)" filter="url(#zmGlowRim)"/>
+      <path d="${main}" fill="none" stroke="url(#zmRim)" stroke-width="${(3 * k).toFixed(2)}"/>`;
     q('.zm-rings').setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const s2 = S * Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0) * 1.04, px = Math.round(s2 * Math.min(2, devicePixelRatio));
     for (const name of ['photo', 'live', 'ink']) {
-      const c = cv(name), s2 = S * 1.1;
+      const c = cv(name);
       Object.assign(c.style, { left: (cx - s2 / 2) + 'px', top: (cy - s2 / 2) + 'px', width: s2 + 'px', height: s2 + 'px', clipPath: `path('${path(S * 0.985, s2 / 2, s2 / 2)}')` });
-      c.width = c.height = Math.round(s2 * Math.min(2, devicePixelRatio));
+      c.width = c.height = px;
     }
+    done.width = done.height = layer.width = layer.height = px;
     Object.assign(q('.zm-count').style, { left: (cx - S / 2) + 'px', top: (cy - S / 2) + 'px', width: S + 'px', height: S + 'px', fontSize: (S * 0.55) + 'px' });
-    paintPhoto(); redraw();
+    paintPhoto(); redrawAll();
   }
 
   // ---------- the piece: photo + drawing ----------
   function paintPhoto() { const c = cv('photo'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (st.photo) cover(x, st.photo, c.width, c.height, false); c.style.display = st.photo ? 'block' : 'none'; }
-  function drawStrokes(x, w, h) { const s = w / 900 * C.brushSize; for (const k of st.strokes) (k.b === 'neon' ? neon : sparkle)(x, k.pts.map(([a, b]) => [a * w, b * h]), k.c, s, C.glowStrength, k.seed); }
-  function redraw() { const c = cv('ink'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); drawStrokes(x, c.width, c.height); }
+  function drawStrokes(x, w, h, lay) { for (const k of st.strokes) gradientLine(x, lay, k.pts, w, h, brush); }
+  function redrawAll() {                                                     // after undo, trash or a new size: draw every finished line again
+    const x = done.getContext('2d'); x.clearRect(0, 0, done.width, done.height);
+    for (const k of st.strokes) if (k !== st.pen) gradientLine(x, layer, k.pts, done.width, done.height, brush);
+    redraw();
+  }
+  function redraw() {                                                        // the finished lines plus the line being drawn now
+    const c = cv('ink'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(done, 0, 0);
+    if (st.pen) gradientLine(x, layer, st.pen.pts, c.width, c.height, brush);
+  }
   const ink = cv('ink');
   const toPiece = (sx, sy) => { const r = ink.getBoundingClientRect(); return [(sx - r.left) / r.width, (sy - r.top) / r.height]; };
   const onPiece = (sx, sy) => { const { S, cx, cy } = st.L; return Math.abs(sx - cx) <= S / 2 && Math.abs(sy - cy) <= S / 2; };
-  function penDown(sx, sy) { st.pen = { b: st.brush, c: st.colour, seed: Math.random() * 100 | 0, pts: [toPiece(sx, sy)] }; st.strokes.push(st.pen); redraw(); }
-  function penMove(sx, sy) { if (!st.pen) return; st.pen.pts.push(toPiece(sx, sy)); redraw(); }
-  function penUp() { if (st.pen && st.pen.pts.length < 2) st.pen.pts.push(st.pen.pts[0].map(v => v + 0.002)); st.pen = null; redraw(); }
-  ink.addEventListener('pointerdown', e => { if (st.counting) return; try { ink.setPointerCapture(e.pointerId); } catch {} st.mousePen = true; penDown(e.clientX, e.clientY); st.lastActive = performance.now(); });
+  function penDown(sx, sy) { st.pen = { pts: [toPiece(sx, sy)] }; st.strokes.push(st.pen); redraw(); }
+  function penMove(sx, sy) {
+    if (!st.pen) return;
+    const p = toPiece(sx, sy), l = st.pen.pts[st.pen.pts.length - 1], r = ink.getBoundingClientRect();
+    if (Math.hypot((p[0] - l[0]) * r.width, (p[1] - l[1]) * r.height) < 1.5) return;   // ignore tiny wiggles
+    st.pen.pts.push(p); redraw();
+  }
+  function penUp() {
+    if (!st.pen) return;
+    const x = done.getContext('2d'), pen = st.pen; st.pen = null;
+    gradientLine(x, layer, pen.pts, done.width, done.height, brush); redraw();   // the finished line joins the others
+  }
+  ink.addEventListener('pointerdown', e => { if (st.counting || !st.drawOn) return; try { ink.setPointerCapture(e.pointerId); } catch {} st.mousePen = true; penDown(e.clientX, e.clientY); st.lastActive = performance.now(); });
   ink.addEventListener('pointermove', e => { if (st.mousePen) penMove(e.clientX, e.clientY); });
-  ink.addEventListener('pointerup', () => { if (st.mousePen) { st.mousePen = false; penUp(); } });
+  const mouseUp = () => { if (st.mousePen) { st.mousePen = false; penUp(); } };
+  ink.addEventListener('pointerup', mouseUp); ink.addEventListener('pointercancel', mouseUp);
   root.addEventListener('pointermove', e => { st.mouse = { x: e.clientX, y: e.clientY, open: true }; st.mouseAt = performance.now(); st.lastActive = st.mouseAt; });
   root.addEventListener('pointerleave', () => { st.mouse = null; });
 
   // ---------- what each item does ----------
-  const mark = () => { qa('[data-k="colour"]').forEach(el => el.classList.toggle('chosen', el.dataset.c === st.colour)); qa('[data-k="brush"]').forEach(el => el.classList.toggle('chosen', el.dataset.b === st.brush)); };
+  const mark = () => { item('brush').classList.toggle('chosen', st.drawOn); item('brush').setAttribute('aria-pressed', st.drawOn); root.classList.toggle('zm-drawing', st.drawOn); };
   const nudge = el => { el.classList.remove('zm-nudge'); void el.offsetWidth; el.classList.add('zm-nudge'); };
-  qa('[data-k="colour"]').forEach(el => hold.add(el, () => { st.colour = el.dataset.c; mark(); }));
-  qa('[data-k="brush"]').forEach(el => hold.add(el, () => { st.brush = el.dataset.b; mark(); }));
-  hold.add(item('undo'), el => { if (st.strokes.length) { st.strokes.pop(); redraw(); } else nudge(el); }, { repeat: true });
+  hold.add(item('brush'), () => { st.drawOn = !st.drawOn; if (!st.drawOn) { st.mousePen = false; penUp(); st.handPen = false; } mark(); });
+  hold.add(item('undo'), el => { if (st.pen) penUp(); if (st.strokes.length) { st.strokes.pop(); redrawAll(); } else nudge(el); }, { repeat: true });
   const cameraReady = () => { const v = deps.video; return !!(v && v.srcObject && v.readyState >= 2 && v.videoWidth); };
+  const showRetake = () => { item('retake').classList.toggle('off', !st.photo); item('shutter').classList.toggle('off', !!st.photo); };
   function countdown() {
     if (st.counting || !cameraReady()) return;
     st.counting = true; cv('live').style.display = 'block'; cv('photo').style.display = 'none';
-    const cnt = q('.zm-count'), sh = hold.items.find(i => i.el === item('shutter')); let n = 3;
+    const cnt = q('.zm-count'), btn = st.photo ? item('retake') : item('shutter'), sh = hold.items.find(i => i.el === btn); let n = 3;
     const step = () => {
       if (st.v == null) { st.counting = false; sh.show = null; return; }                        // closed meanwhile
       if (!n) {
@@ -228,7 +274,7 @@ export function createZoom(deps) {
         const f = q('.zm-flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
         const shot = document.createElement('canvas'); shot.width = shot.height = 512;
         if (cameraReady()) { cover(shot.getContext('2d'), deps.video, 512, 512, true); st.photo = shot; st.phoneSlot = null; }   // mirrored, like the live view
-        st.counting = false; item('retake').classList.toggle('off', !st.photo); layout(); return;
+        st.counting = false; showRetake(); paintPhoto(); return;
       }
       cnt.textContent = n; cnt.classList.remove('zm-tick'); void cnt.offsetWidth; cnt.classList.add('zm-tick'); sh.show = (4 - n) / 3; n--; setTimeout(step, 1000);
     };
@@ -236,17 +282,19 @@ export function createZoom(deps) {
   }
   hold.add(item('shutter'), countdown);
   hold.add(item('retake'), countdown);
-  function emptyPiece() { st.strokes = []; st.photo = null; st.phoneSlot = null; item('retake').classList.add('off'); layout(); }
+  function emptyPiece() { st.pen = null; st.mousePen = false; st.handPen = false; st.strokes = []; st.photo = null; st.phoneSlot = null; showRetake(); paintPhoto(); redrawAll(); }
   hold.add(item('trash'), el => { if (!st.strokes.length && !st.photo) return nudge(el); emptyPiece(); });
   hold.add(item('done'), el => { if (!st.strokes.length && !st.photo) { nudge(el); return; } send(); });
   hold.add(item('close'), () => close());
 
   // ---------- Done: the piece (photo, drawing or both) goes into its place in the house ----------
   async function send() {
+    if (st.pen) penUp();
     const v = st.v, size = 512, big = Math.round(size * 1.1);
     const c = document.createElement('canvas'); c.width = c.height = big; const x = c.getContext('2d');
     if (st.photo) cover(x, st.photo, big, big, false); else { x.fillStyle = '#1a0b12'; x.fillRect(0, 0, big, big); }
-    drawStrokes(x, big, big);
+    const lay = document.createElement('canvas'); lay.width = lay.height = big;
+    drawStrokes(x, big, big, lay);
     const out = document.createElement('canvas'); out.width = out.height = size;
     out.getContext('2d').drawImage(c, (big - size) / 2, (big - size) / 2, size, size, 0, 0, size, size);   // just the piece itself
     const redrawSlot = st.phoneSlot != null ? st.phoneSlot : deps.slotOf(v);
@@ -257,18 +305,18 @@ export function createZoom(deps) {
 
   // ---------- open / close ----------
   function open(v, from) {
-    st.v = v; st.strokes = []; st.photo = null; st.phoneSlot = null; st.counting = false; st.pen = null; st.handPen = null; st.sending = false;
-    st.colour = C.drawColours[0].colour; st.brush = 'neon'; st.lastActive = performance.now();
+    st.v = v; st.strokes = []; st.photo = null; st.phoneSlot = null; st.counting = false; st.pen = null; st.mousePen = false; st.handPen = null; st.sending = false;
+    st.drawOn = false; st.lastActive = performance.now();
     const url = deps.phoneUrl(); q('.zm-qr img').src = url ? deps.api.qr(url + (url.includes('?') ? '&' : '?') + 'slot=' + v) : '';
     q('.zm-qr').classList.toggle('unavailable', !url);
-    item('retake').classList.add('off'); hold.reset(); mark();
+    showRetake(); hold.reset(); mark();
     root.hidden = false; layout();
     root.style.setProperty('--fx', `${from ? from.x - st.L.cx : 0}px`); root.style.setProperty('--fy', `${from ? from.y - st.L.cy : 0}px`);
     root.classList.remove('zm-come'); void root.offsetWidth; root.classList.add('zm-come');
   }
-  function close() { if (st.v == null) return; st.v = null; st.counting = false; root.hidden = true; q('.zm-count').textContent = ''; deps.onClose(); }
+  function close() { if (st.v == null) return; st.v = null; st.counting = false; st.pen = null; st.mousePen = false; st.handPen = null; root.hidden = true; q('.zm-count').textContent = ''; deps.onClose(); }
   // a photo sent from a phone for this place: it lands on the piece (and you can still draw on it)
-  function receivePhoto(slot, img) { if (st.v == null || st.sending) return; st.photo = img; st.phoneSlot = slot; item('retake').classList.add('off'); layout(); }
+  function receivePhoto(slot, img) { if (st.v == null || st.sending) return; st.photo = img; st.phoneSlot = slot; showRetake(); paintPhoto(); }
 
   // ---------- every frame: the live camera, the hand, the rings ----------
   let lastT = performance.now();
@@ -276,13 +324,13 @@ export function createZoom(deps) {
     if (st.v == null) return;
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     const ok = cameraReady();
-    q('.zm-lens').classList.toggle('unavailable', !ok); item('shutter').classList.toggle('unavailable', !ok);
+    q('.zm-lens').classList.toggle('unavailable', !ok); item('shutter').classList.toggle('unavailable', !ok); item('retake').classList.toggle('unavailable', !ok);
     const lc = q('.zm-lens canvas'), lx = lc.getContext('2d');
-    if (ok) cover(lx, deps.video, lc.width, lc.height, true); else { lx.fillStyle = '#2a1a20'; lx.fillRect(0, 0, lc.width, lc.height); }
+    if (ok) cover(lx, deps.video, lc.width, lc.height, true); else { lx.fillStyle = '#14080e'; lx.fillRect(0, 0, lc.width, lc.height); }
     if (st.counting && ok) { const c = cv('live'); cover(c.getContext('2d'), deps.video, c.width, c.height, true); }
-    // the hand draws with a pinch that starts on the piece
+    // the hand draws with a pinch that starts on the piece (only once Draw is chosen)
     const h = st.hand;
-    if (h && h.pinch && !st.counting) {
+    if (h && h.pinch && !st.counting && st.drawOn) {
       if (!st.handPen && st.pinchLatch) { st.pinchLatch = false; if (onPiece(h.x, h.y)) { st.handPen = true; penDown(h.x, h.y); } }
       else if (st.handPen) penMove(h.x, h.y);
     } else if (st.handPen) { st.handPen = false; penUp(); }
