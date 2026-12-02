@@ -1204,13 +1204,14 @@ function onHands(tr, now, G) {
     grab.on = false;
   }
   // touch glow: an open hand points at pieces, the same way the mouse does; pinching switches it off
-  // Rasika: the edit-piece menu gets the hand. While pinching it also gets the pinch point (halfway between the
-  // thumb tip and the index tip, mirrored like the cursor), where the line is drawn. Looking around is off
-  // while the menu is open (`covered` above), so a pinch there draws instead; it comes back when the menu closes.
+  // Rasika: the edit-piece menu gets the hand, with the point halfway between the thumb tip and the index tip
+  // (mirrored like the cursor): with Draw chosen, that is where the line is drawn and where the cursor dot sits.
+  // Looking around is off while the menu is open (`covered` above), so a pinch there draws instead; it comes
+  // back when the menu closes.
   if (zoom.isOpen()) {
-    let pinchAt = null;
-    if (t && pinching && t.landmarks) { const lm = t.landmarks, m = toScreen({ x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }); pinchAt = { x: m.x * innerWidth, y: m.y * innerHeight }; }
-    zoom.hand(t ? { x: c.x * innerWidth, y: c.y * innerHeight, open: t.gesture === G.OPEN, pinch: pinching, pinchFor: pinching ? (now - t.since) / 1000 : 0, pinchAt } : null);
+    let tips = null;
+    if (t && t.landmarks) { const lm = t.landmarks, m = toScreen({ x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }); tips = { x: m.x * innerWidth, y: m.y * innerHeight }; }
+    zoom.hand(t ? { x: c.x * innerWidth, y: c.y * innerHeight, open: t.gesture === G.OPEN, pinch: pinching, pinchFor: pinching ? (now - t.since) / 1000 : 0, tips } : null);
   }
   if (t && !pinching && !grab.on && !covered) { pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true; }
   else if (pointerSource === 'hand') pointerNdc = null;
@@ -1222,13 +1223,21 @@ function drawHands(now) {
   const G = onHands.G; if (!G || !tracks.length) return;
   const spin = now / 1000;
   const pts = tracks.map(t => { const p = prev.get(t.id) || toScreen(t); return { t, x: p.x * W, y: p.y * H }; });
-  // Rasika: drawing in the edit-piece menu: the cursor becomes a small glowing dot in the line's current colour,
-  // at the pinch point (where the line is drawn)
-  const pc = zoom.isOpen() && zoom.pinchCursor();
-  if (pc) {
-    const x = pc.x * dpr, y = pc.y * dpr, g = hctx.createRadialGradient(x, y, 0, x, y, 16 * dpr);
-    g.addColorStop(0, '#fff'); g.addColorStop(0.25, pc.colour); g.addColorStop(1, 'rgba(0,0,0,0)');
-    hctx.save(); hctx.globalCompositeOperation = 'lighter'; hctx.fillStyle = g; hctx.beginPath(); hctx.arc(x, y, 16 * dpr, 0, 7); hctx.fill(); hctx.restore();
+  // Rasika: with Draw chosen in the edit-piece menu, the cursor is a small dot at the fingertips (where the line
+  // goes): a thin ring while the hand is open, a glowing dot in the line's current colour while pinching
+  const dc = zoom.isOpen() && zoom.drawCursor();
+  if (dc) {
+    const x = dc.x * dpr, y = dc.y * dpr;
+    hctx.save();
+    if (dc.pinching) {
+      const g = hctx.createRadialGradient(x, y, 0, x, y, 16 * dpr);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.25, dc.colour); g.addColorStop(1, 'rgba(0,0,0,0)');
+      hctx.globalCompositeOperation = 'lighter'; hctx.fillStyle = g; hctx.beginPath(); hctx.arc(x, y, 16 * dpr, 0, 7); hctx.fill();
+    } else {
+      hctx.strokeStyle = 'rgba(255, 228, 242, 0.9)'; hctx.lineWidth = 2 * dpr; hctx.shadowColor = '#ff8fbf'; hctx.shadowBlur = 8 * dpr;
+      hctx.beginPath(); hctx.arc(x, y, 9 * dpr, 0, 7); hctx.stroke();
+    }
+    hctx.restore();
     pts.shift();   // the first hand is the one drawing: no dots for it
   }
   for (const { t, x, y } of pts) {

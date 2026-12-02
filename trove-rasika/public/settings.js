@@ -69,13 +69,15 @@ export const SETTINGS = {
   // The gradient brush: choose "Draw" in the menu first, then drag on the piece.
   brushColours: ['#ff9a62', '#ff5c9a', '#a77bff', '#6f9bff'],   // the colours the line flows through, in order (from the Figma brush)
   brushColourLength: 0.6, // how long a line is before it has flowed through all the colours (1 = the width of the piece)
-  brushWidth: 1,         // how thick the line is (1 = normal, 1.5 = thicker, 0.7 = thinner)
+  brushWidth: 1.3,       // how thick the line is (1.3 = now, 30% thicker than the first version; 1.6 = thicker, 1 = thinner)
   brushGlow: 1,          // how much the line glows (1 = normal, 0.5 = softer, 1.5 = stronger, 0 = no halo)
-  // Drawing with your hand: choose "Draw", then pinch your thumb and index finger together on the piece,
-  // move the pinched hand to draw, and open your fingers to stop. (How long to hold an open palm to
+  // Drawing with your hand: choose "Draw" (the cursor becomes a small dot at your fingertips), then pinch your
+  // thumb and index finger together on the piece, move the pinched hand to draw, and open your fingers to stop. (How long to hold an open palm to
   // choose a button is `holdTime`, above.)
   drawPinchDelay: 0.1,   // seconds a pinch must be held before the line starts (stops a quick flicker drawing a dot)
-  drawSmoothing: 0.5,    // how much the line is smoothed (0 = follows every wobble, 0.5 = soft curve, 0.8 = very smooth but lags)
+  drawSmoothing: 0.6,    // how steady the line and the cursor dot are when you move slowly (0 = follows every wobble,
+                         // 0.6 = steady, 0.85 = very steady). Fast movements are always followed closely.
+  drawReleaseDelay: 0.15, // seconds the fingers must stay open before the line stops (so a tiny flicker doesn't break it)
   drawHandLost: 0.3,     // if the camera loses your hand for longer than this many seconds, the line stops
 
   // ── Moving around: pinch, drag, open ───────────────────────────────────────
