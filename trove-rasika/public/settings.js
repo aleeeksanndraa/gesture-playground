@@ -88,7 +88,7 @@ export const SETTINGS = {
   soundKey: 'C',         // the key the music is in: C, C#, D, D#, E, F, F#, G, G#, A, A# or B
   soundTempo: 64,        // how slow the piano is, in beats per minute (50 = slower and more spacious, 80 = livelier)
   soundFadeIn: 4,        // seconds the music takes to fade in after your first click or key press
-  soundStartMuted: false, // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
+  soundStartMuted: true,  // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
 
   // ── Moving around: pinch, drag, open ───────────────────────────────────────
   turnSpeed: 1,          // how fast the view turns when you drag a pinch (1 = the same as dragging the mouse)
