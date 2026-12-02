@@ -84,9 +84,10 @@ export const SETTINGS = {
   // ── Sound (made live in the browser, no audio files) ───────────────────────
   // It starts after your first click or key press (browsers don't allow sound before that). M mutes it.
   soundVolume: 0.7,      // overall volume of all the sound (0 = silent, 1 = full)
-  soundBackground: 0.5,  // how loud the calm background sound is (0 = off, 1 = full)
-  soundKey: 'D',         // the base note everything is in: C, C#, D, D#, E, F, F#, G, G#, A, A# or B
-  soundFadeIn: 4,        // seconds the background takes to fade in after your first click or key press
+  soundBackground: 0.5,  // how loud the soft background piano is (0 = off, 1 = full)
+  soundKey: 'C',         // the key the music is in: C, C#, D, D#, E, F, F#, G, G#, A, A# or B
+  soundTempo: 64,        // how slow the piano is, in beats per minute (50 = slower and more spacious, 80 = livelier)
+  soundFadeIn: 4,        // seconds the music takes to fade in after your first click or key press
   soundStartMuted: false, // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
 
   // ── Moving around: pinch, drag, open ───────────────────────────────────────

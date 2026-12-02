@@ -1,9 +1,10 @@
 // Rasika's copy: the sound of the house, made live in the browser with the Web Audio API (no audio files).
 //
-// The background: a slow, warm pad. A soft drone on the base note with a gentle fifth and octave above it
-// (sine and triangle tones), through a mellow low-pass filter that drifts very slowly, with a slow volume
-// "breathing" and a long, airy reverb (built from generated noise). No melody, no rhythm, no loop: it is
-// made continuously, so there is never a seam or a click.
+// The background: slow, gentle solo piano that never repeats exactly. A soft felt-piano sound (built from a
+// few sine tones per note, warm and rounded, with a soft touch) plays a calm chord progression in one key:
+// a low bass note on each chord, a slow broken chord in the left hand and a sparse, wandering melody in the
+// right, at a slow walking pace, with a long, airy reverb. Over a few minutes it slowly swells a little and
+// settles again, like a quiet piece of background music.
 //
 // Browsers only allow sound after a real click or key press, so it waits silently until the first one,
 // then fades in. Inside the house it turns a little warmer and quieter. M mutes and unmutes (remembered
@@ -12,74 +13,130 @@
 const NOTES = { C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4, F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11 };
 const MUTE_KEY = 'trove-rasika-sound-muted';
 
+// The chords, in steps from the key's base note, and their notes: a calm, warm progression
+//   I – IV(maj7) – I – V – vi(7) – IV(add9) – I – V(sus4) … then a second, gentler version
+const CHORDS = {
+  I: [0, [0, 4, 7]], IV7: [5, [0, 4, 7, 11]], V: [7, [0, 4, 7]], vi7: [9, [0, 3, 7, 10]], IV9: [5, [0, 4, 7, 14]],
+  Vsus: [7, [0, 5, 7]], iii: [4, [0, 3, 7]], ii7: [2, [0, 3, 7, 10]], IV: [5, [0, 4, 7]],
+};
+const PROGRESSION = ['I', 'IV7', 'I', 'V', 'vi7', 'IV9', 'I', 'Vsus', 'vi7', 'iii', 'IV7', 'I', 'ii7', 'IV', 'Vsus', 'V'];
+const SCALE = [0, 2, 4, 5, 7, 9, 11];           // the major scale, for the melody's in-between notes
+
 export function createSound(C) {
   const vol = () => clamp(C.soundVolume ?? 0.7, 0, 1);
-  const bgVol = () => clamp(C.soundBackground ?? 0.5, 0, 1);
-  const semis = NOTES[String(C.soundKey || 'D').trim().toUpperCase()] ?? 2;
-  const root = 65.41 * Math.pow(2, semis / 12);         // the base note, low (C2 = 65.41 Hz … B2)
+  const musicVol = () => clamp(C.soundBackground ?? 0.5, 0, 1);
+  const key = NOTES[String(C.soundKey || 'C').trim().toUpperCase()] ?? 0;
+  const beat = () => 60 / clamp(C.soundTempo ?? 64, 30, 120);   // seconds per beat
 
   let muted = !!C.soundStartMuted;
   try { const m = localStorage.getItem(MUTE_KEY); if (m != null) muted = m === '1'; } catch {}
 
-  let ctx = null, master = null, padLevel = null, padFilter = null, reverb = null, insideNow = null;
+  let ctx = null, master = null, music = null, tone = null, reverb = null, insideNow = null, timer = 0;
   const glide = (param, value, seconds) => { const t = ctx.currentTime; param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.setTargetAtTime(value, t, Math.max(0.01, seconds / 3)); };
 
   // ---------- an airy reverb: a long, soft tail of noise that gets darker as it fades ----------
   function makeReverb() {
-    const rate = ctx.sampleRate, len = Math.round(rate * 6), ir = ctx.createBuffer(2, len, rate);
+    const rate = ctx.sampleRate, len = Math.round(rate * 5), ir = ctx.createBuffer(2, len, rate);
     for (let ch = 0; ch < 2; ch++) {
       const d = ir.getChannelData(ch); let lp = 0;
       for (let i = 0; i < len; i++) {
-        const t = i / rate, darker = 0.55 - 0.45 * Math.min(1, t / 4);      // later in the tail: more mellow
+        const t = i / rate, darker = 0.6 - 0.45 * Math.min(1, t / 3.5);      // later in the tail: more mellow
         lp += (Math.random() * 2 - 1 - lp) * darker;
-        d[i] = lp * Math.exp(-t / 1.5) * Math.min(1, t / 0.03);              // soft start, long gentle fade
+        d[i] = lp * Math.exp(-t / 1.2) * Math.min(1, t / 0.02);              // soft start, long gentle fade
       }
     }
     const conv = ctx.createConvolver(); conv.buffer = ir; return conv;
-  }
-
-  // ---------- slow movement: an oscillator far below hearing, moving a value up and down ----------
-  function lfo(seconds, depth, target, phase = 0) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.value = 1 / seconds; g.gain.value = depth; o.connect(g).connect(target);
-    o.start(ctx.currentTime + phase * seconds); return o;
   }
 
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     // everything ends here: the overall volume, then a gentle safety limiter so nothing can ever clip
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -10; limiter.knee.value = 12; limiter.ratio.value = 6; limiter.attack.value = 0.02; limiter.release.value = 0.6;
+    limiter.threshold.value = -10; limiter.knee.value = 12; limiter.ratio.value = 6; limiter.attack.value = 0.01; limiter.release.value = 0.5;
     master = ctx.createGain(); master.gain.value = 0;
     master.connect(limiter).connect(ctx.destination);
     reverb = makeReverb();
-    const reverbOut = ctx.createGain(); reverbOut.gain.value = 0.55; reverb.connect(reverbOut).connect(master);
+    const reverbOut = ctx.createGain(); reverbOut.gain.value = 0.5; reverb.connect(reverbOut).connect(master);
+    // the piano: all notes → a warm tone filter (softer inside) → the music volume → (dry + reverb)
+    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.Q.value = 0.4; tone.frequency.value = 5200;
+    music = ctx.createGain(); music.gain.value = musicVol() * 1.5;
+    tone.connect(music);
+    const dry = ctx.createGain(); dry.gain.value = 0.75; music.connect(dry).connect(master);
+    const send = ctx.createGain(); send.gain.value = 0.55; music.connect(send).connect(reverb);
+  }
 
-    // the pad: voices → breathing → mellow filter → (dry + reverb)
-    padFilter = ctx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.Q.value = 0.5; padFilter.frequency.value = 1100;
-    lfo(47, 220, padFilter.frequency);                                       // a slow, subtle drift in the filter
-    const breath = ctx.createGain(); breath.gain.value = 0.78;
-    lfo(16, 0.2, breath.gain, 0.75);                                         // breathing: about 16 seconds in and out
-    padLevel = ctx.createGain(); padLevel.gain.value = bgVol() * 0.42;
-    breath.connect(padFilter).connect(padLevel);
-    const dry = ctx.createGain(); dry.gain.value = 0.7; padLevel.connect(dry).connect(master);
-    const send = ctx.createGain(); send.gain.value = 0.8; padLevel.connect(send).connect(reverb);
-
-    // the voices: drone, octave, fifth, octave above, each gently swelling on its own slow cycle
-    const voices = [
-      { ratio: 1, type: 'sine', gain: 0.34, cents: 0, cycle: 29 },          // the drone
-      { ratio: 2, type: 'triangle', gain: 0.11, cents: 0, cycle: 37 },      // an octave up, a little warmth
-      { ratio: 2, type: 'sine', gain: 0.17, cents: 4, cycle: 23 },          // the same, a hair out of tune: gentle movement
-      { ratio: 3, type: 'sine', gain: 0.13, cents: -2, cycle: 41 },         // the fifth above that
-      { ratio: 4, type: 'sine', gain: 0.07, cents: 3, cycle: 31 },          // two octaves up
-      { ratio: 6, type: 'sine', gain: 0.025, cents: 0, cycle: 53 },         // a faint, airy fifth on top
-    ];
-    for (const v of voices) {
+  // ---------- one soft felt-piano note ----------
+  // midi: the note (60 = middle C); vel: how hard (0–1); len: seconds before the key is let go
+  function piano(t, midi, vel, len) {
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    const out = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 0.2;
+    const bright = Math.min(7000, 500 + f * 2.2 + vel * 1600);                // softer touch = darker
+    lp.frequency.setValueAtTime(bright, t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(260, f * 1.8), t + 2.2);   // the tone mellows as it rings
+    out.connect(lp).connect(tone);
+    const ring = clamp(7 - Math.log2(f / 65) * 1.2, 1.8, 7);                   // low notes ring longer than high ones
+    const parts = [[1, 1, 0], [1, 0.5, 1.6], [2, 0.38, 0], [3, 0.16, 0], [4, 0.08, 0], [5, 0.035, 0], [6, 0.018, 0]];
+    const end = t + len + 1.6;
+    for (const [n, a, cents] of parts) {
+      const fn = f * n * Math.sqrt(1 + 0.00035 * n * n);                      // piano strings are slightly out of tune with themselves
+      if (fn > 9000) break;
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = v.type; o.frequency.value = root * v.ratio; o.detune.value = v.cents;
-      g.gain.value = v.gain * 0.75; lfo(v.cycle, v.gain * 0.25, g.gain, Math.random());
-      o.connect(g).connect(breath); o.start();
+      o.frequency.value = fn; o.detune.value = cents;                         // two strings for the base tone: a gentle shimmer
+      const peak = a * vel * 0.22, tau = ring / (1 + 0.7 * (n - 1));
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.007 + (1 - vel) * 0.006);    // a soft felt touch, no click
+      g.gain.setTargetAtTime(peak * 0.35, t + 0.01, tau * 0.12);              // the quick first fall…
+      g.gain.setTargetAtTime(0, t + 0.01 + tau * 0.25, tau * 0.45);           // …then the long, soft ring
+      o.connect(g).connect(out); o.start(t); o.stop(end);
     }
+    out.gain.setValueAtTime(1, t);
+    out.gain.setTargetAtTime(0, t + len, 0.35);                               // the damper: a soft release
+  }
+
+  // ---------- the music: a gentle, never-repeating piece, written a little ahead of time ----------
+  let nextBeat = 0, beatNo = 0, melody = 72, arcStart = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const near = (pc, around, lo, hi) => {                                      // the note of this pitch (steps from the key) closest to `around`
+    let best = null; for (let m = lo; m <= hi; m++) if (((m - key) % 12 + 12) % 12 === ((pc % 12) + 12) % 12 && (best == null || Math.abs(m - around) < Math.abs(best - around))) best = m; return best;
+  };
+  function writeBeat(t, b) {
+    const per = 8, chordName = PROGRESSION[Math.floor(b / per) % PROGRESSION.length], [deg, tones] = CHORDS[chordName], inChord = b % per;
+    // a slow swell over about 2½ minutes: a little fuller and louder, then quiet and spacious again
+    const arc = 0.5 - 0.5 * Math.cos(2 * Math.PI * (t - arcStart) / 150), dyn = 0.7 + 0.3 * arc;
+    const B = beat(), human = () => rnd(-0.02, 0.025);
+    const chordPcs = tones.map(x => (deg + x) % 12);
+    if (inChord === 0) {                                                      // the bass note, held through the chord
+      const bass = near(deg, 41, 36, 47);
+      piano(t + Math.max(0, human()), bass, 0.5 * dyn, B * 7.5);
+      if (Math.random() < 0.5 + arc * 0.3) piano(t + 0.03, bass + 12, 0.28 * dyn, B * 7);
+    }
+    // the left hand: a slow broken chord in the middle
+    const lh = [[1, 1], [2, 2], [3, 1], [5, 2], [6, 1]].find(([at]) => at === inChord);
+    if (lh && Math.random() < 0.55 + 0.35 * arc) {
+      const pc = chordPcs[lh[1] % chordPcs.length];
+      piano(t + Math.max(0, human()), near(pc, 55, 48, 62), rnd(0.25, 0.36) * dyn, B * rnd(3, 5));
+    }
+    // the right hand: a sparse melody that wanders gently, mostly on the chord's notes
+    const chance = (inChord === 0 ? 0.65 : inChord % 2 === 0 ? 0.4 : 0.18) * (0.55 + 0.6 * arc);
+    if (Math.random() < chance) {
+      const pcs = Math.random() < 0.7 ? chordPcs : SCALE;
+      const options = [];
+      for (const pc of pcs) for (const m of [near(pc, melody - 5, 62, 79), near(pc, melody, 62, 79), near(pc, melody + 5, 62, 79)]) if (m != null && !options.includes(m)) options.push(m);
+      options.sort((a, c) => Math.abs(a - melody) - Math.abs(c - melody));
+      const m = pick(options.slice(0, 3));                                    // small steps feel calm
+      melody = m;
+      const when = t + Math.max(0, human()) + (Math.random() < 0.15 ? B / 2 : 0);
+      piano(when, m, rnd(0.32, 0.5) * dyn, B * rnd(1.5, 3.5));
+      if (inChord === 0 && Math.random() < 0.3) { const low = near(chordPcs[1], m - 4, 55, m - 3); if (low != null) piano(when + 0.02, low, 0.25 * dyn, B * 3); }   // now and then a soft note below
+    }
+  }
+  function scheduler() {
+    if (!ctx || ctx.state !== 'running' || muted) return;
+    const ahead = ctx.currentTime + 1.2;
+    if (nextBeat < ctx.currentTime) nextBeat = ctx.currentTime + 0.1;       // after a pause: carry on from now, nothing piles up
+    while (nextBeat < ahead) { writeBeat(nextBeat, beatNo); beatNo++; nextBeat += beat(); }
   }
 
   // the level the master should be at right now
@@ -92,7 +149,9 @@ export function createSound(C) {
     const t = ctx.currentTime;
     master.gain.setValueAtTime(0, t);
     master.gain.linearRampToValueAtTime(target(), t + Math.max(0.1, C.soundFadeIn ?? 4));   // the gentle fade-in
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    nextBeat = t + 0.3; beatNo = 0; arcStart = t;
+    timer = setInterval(scheduler, 250); scheduler();
+    if (ctx.state === 'suspended') ctx.resume().then(scheduler).catch(() => {});
   }
   // the first real click or key press anywhere starts the sound (before that, nothing happens)
   const unlock = () => { start(); if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume().catch(() => {}); };
@@ -102,7 +161,7 @@ export function createSound(C) {
   // M: mute and unmute everything, with a gentle fade; remembered on this computer
   function setMuted(m) {
     muted = m; try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch {}
-    if (ctx) glide(master.gain, target(), 1.2);
+    if (ctx) { glide(master.gain, target(), 1.2); if (!m) scheduler(); }
   }
   addEventListener('keydown', e => {
     if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target?.tagName || '')) return;
@@ -115,18 +174,21 @@ export function createSound(C) {
     if (!ctx) return;
     clearTimeout(hideTimer);
     if (document.hidden) { glide(master.gain, 0, 0.4); hideTimer = setTimeout(() => { if (document.hidden) ctx.suspend().catch(() => {}); }, 500); }
-    else ctx.resume().then(() => glide(master.gain, target(), 1.5)).catch(() => {});
+    else ctx.resume().then(() => { glide(master.gain, target(), 1.5); scheduler(); }).catch(() => {});
   });
 
   // inside the house: a little warmer (less high end) and a little quieter, changing over about 2 seconds
   function setInside(inside) {
     if (!ctx || inside === insideNow) return;
     insideNow = inside;
-    glide(padFilter.frequency, inside ? 800 : 1100, 2);
-    glide(padLevel.gain, bgVol() * 0.42 * (inside ? 0.82 : 1), 2);
+    glide(tone.frequency, inside ? 2600 : 5200, 2);
+    glide(music.gain, musicVol() * 1.5 * (inside ? 0.82 : 1), 2);
   }
 
-  return { setInside, setMuted, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx };
+  // for testing: write the music for the next `seconds` straight away (used to render it offline)
+  function writeAhead(seconds) { const end = ctx.currentTime + seconds; while (nextBeat < end) { writeBeat(nextBeat, beatNo); beatNo++; nextBeat += beat(); } }
+
+  return { setInside, setMuted, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _writeAhead: writeAhead };
 }
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, +v || 0)); }
