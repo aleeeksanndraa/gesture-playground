@@ -74,10 +74,11 @@ const canFilter = (() => { try { return 'filter' in document.createElement('canv
 
 // One line on three layers (a soft halo, a glow and a bright core), drawn a little at a time: each new bit of
 // the line is added to the layers (already blurred), so drawing stays light and fast however long the line gets.
-// pts are from 0 to 1 across the piece canvas (w × h); scratch: three canvases of that size to reuse.
+// pts are from 0 to 1 across the piece canvas (w × h); scratch: three canvases of that size to reuse;
+// px: canvas pixels per screen pixel, so the line is brushWidth screen pixels wide (the halo spreads wider).
 class GradientLine {
-  constructor(w, h, B, scratch) {
-    this.w = w; this.h = h; this.B = B; this.s = w / 900 * B.width; this.pts = []; this.along = 0; this.lastCol = null;
+  constructor(w, h, B, scratch, px) {
+    this.w = w; this.h = h; this.B = B; this.s = px * B.width / 8; this.pts = []; this.along = 0; this.lastCol = null;
     const passes = [
       { lw: 22, blur: 10 * B.glow, alpha: 0.38 * Math.min(1.5, B.glow), white: 0 },   // the soft halo
       { lw: 8, blur: 3 * B.glow, alpha: 0.8, white: 0.1 },                              // the glow
@@ -106,7 +107,7 @@ class GradientLine {
     for (const { p, c } of this.layers) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.alpha; ctx.drawImage(c, 0, 0); ctx.restore(); }
   }
 }
-function gradientLine(ctx, scratch, pts, w, h, B) { if (!pts.length) return; const L = new GradientLine(w, h, B, scratch); for (const p of pts) L.add(p); L.drawOnto(ctx); }
+function gradientLine(ctx, scratch, pts, w, h, B, px) { if (!pts.length) return; const L = new GradientLine(w, h, B, scratch, px); for (const p of pts) L.add(p); L.drawOnto(ctx); }
 // One Euro filter: steadies the pinch point when the hand moves slowly, follows closely when it moves fast
 class Steady {
   constructor(minCutoff, beta) { this.minCutoff = minCutoff; this.beta = beta; this.x = null; this.dx = 0; this.t = 0; }
@@ -165,7 +166,7 @@ const FIG = {
 export function createZoom(deps) {
   const C = deps.CONFIG;
   const set = { hold: C.holdTime, grace: C.holdGrace, leave: C.holdLeave, hitPadding: C.holdHitPadding, ringGap: C.holdRingGap, repeat: C.undoRepeat };
-  const brush = { ramp: makeRamp(C.brushColours || ['#ff9a62', '#ff5c9a', '#a77bff', '#6f9bff']), length: Math.max(0.05, C.brushColourLength ?? 0.6), width: C.brushWidth ?? 1, glow: Math.max(0, C.brushGlow ?? 1) };
+  const brush = { ramp: makeRamp(C.brushColours || ['#ff9a62', '#ff5c9a', '#a77bff', '#6f9bff']), length: Math.max(0.05, C.brushColourLength ?? 0.6), width: C.brushWidth ?? 10, glow: Math.max(0, C.brushGlow ?? 1) };
   const root = document.createElement('div'); root.id = 'zoom'; root.hidden = true;
   root.innerHTML = `${DEFS}
     <svg class="zm-piece" aria-hidden="true"></svg>
@@ -232,17 +233,18 @@ export function createZoom(deps) {
       c.width = c.height = px;
     }
     for (const c of [done, ...liveLayers, ...workLayers]) c.width = c.height = px;
-    if (st.pen) { st.pen.live = new GradientLine(px, px, brush, liveLayers); for (const p of st.pen.pts) st.pen.live.add(p); }
+    st.s2 = s2;
+    if (st.pen) { st.pen.live = new GradientLine(px, px, brush, liveLayers, px / s2); for (const p of st.pen.pts) st.pen.live.add(p); }
     Object.assign(q('.zm-count').style, { left: (cx - S / 2) + 'px', top: (cy - S / 2) + 'px', width: S + 'px', height: S + 'px', fontSize: (S * 0.55) + 'px' });
     paintPhoto(); redrawAll();
   }
 
   // ---------- the piece: photo + drawing ----------
   function paintPhoto() { const c = cv('photo'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (st.photo) cover(x, st.photo, c.width, c.height, false); c.style.display = st.photo ? 'block' : 'none'; }
-  function drawStrokes(x, w, h, lay) { for (const k of st.strokes) gradientLine(x, lay, k.pts, w, h, brush); }
+  function drawStrokes(x, w, h, lay) { for (const k of st.strokes) gradientLine(x, lay, k.pts, w, h, brush, w / st.s2); }
   function redrawAll() {                                                     // after undo, trash or a new size: draw every finished line again
     const x = done.getContext('2d'); x.clearRect(0, 0, done.width, done.height);
-    for (const k of st.strokes) if (k !== st.pen) gradientLine(x, workLayers, k.pts, done.width, done.height, brush);
+    for (const k of st.strokes) if (k !== st.pen) gradientLine(x, workLayers, k.pts, done.width, done.height, brush, done.width / st.s2);
     redraw();
   }
   let paintSoon = false;
@@ -261,7 +263,7 @@ export function createZoom(deps) {
   const onItem = (sx, sy) => hold.items.some(it => hold.enabled(it) && (g => Math.hypot(sx - g.x, sy - g.y) <= g.r)(hold.geom(it)));
   function penDown(sx, sy) {
     const p = toPiece(sx, sy);
-    st.pen = { pts: [p], len: 0, live: new GradientLine(done.width, done.height, brush, liveLayers) }; st.pen.live.add(p);
+    st.pen = { pts: [p], len: 0, live: new GradientLine(done.width, done.height, brush, liveLayers, done.width / st.s2) }; st.pen.live.add(p);
     st.strokes.push(st.pen); redraw();
   }
   function penMove(sx, sy) {
@@ -358,17 +360,27 @@ export function createZoom(deps) {
     if (ok) cover(lx, deps.video, lc.width, lc.height, true); else { lx.fillStyle = '#14080e'; lx.fillRect(0, 0, lc.width, lc.height); }
     if (st.counting && ok) { const c = cv('live'); cover(c.getContext('2d'), deps.video, c.width, c.height, true); }
     // The hand draws (only once Draw is chosen): pinch the thumb and index finger together ON the piece to start,
-    // move the pinched hand to draw, open the fingers to stop. The line follows the point between the two
-    // fingertips, steadied (see hand() below). A pinch that starts off the piece (or on a button) does nothing.
-    // A split-second flicker in the pinch, or the camera losing the hand for a moment, doesn't break the line.
+    // move the pinched hand to draw, open the fingers to stop. While pinching, the pen moves with the whole hand
+    // (fixed to the palm, which holds much stiller than the fingertips), steadied, and pulled along on a short
+    // string, so small shakes never reach the line (see hand() below). A pinch that starts off the piece (or on a
+    // button) does nothing. A split-second flicker in the pinch, or the camera losing the hand for a moment,
+    // doesn't break the line.
     const h = st.hand, tip = st.tip;
     if (st.handPen) {
-      const brief = h ? now - st.lastPinch <= (C.drawReleaseDelay ?? 0.15) * 1000 : now - st.handGoneAt <= (C.drawHandLost ?? 0.3) * 1000;
-      if (!st.drawOn || st.counting || !((h && h.pinch) || brief)) { st.handPen = false; penUp(); }
-      else if (h && h.pinch) penMove(tip.x, tip.y);
+      const held = h && st.holding;
+      const brief = h ? now - st.lastPinch <= (C.drawReleaseDelay ?? 0.25) * 1000 : now - st.handGoneAt <= (C.drawHandLost ?? 0.4) * 1000;
+      if (!st.drawOn || st.counting || !(held || brief)) { st.handPen = false; penUp(); }
+      else if (held) {
+        const R = string(), dx = tip.x - st.penAt.x, dy = tip.y - st.penAt.y, d = Math.hypot(dx, dy);
+        if (d > R) { st.penAt.x += dx * (1 - R / d); st.penAt.y += dy * (1 - R / d); }
+        const k = 1 - Math.pow(1 - (0.6 - smooth() * 0.35), dt * 60);         // and the corners rounded off, so curves stay round
+        st.penInk.x += (st.penAt.x - st.penInk.x) * k; st.penInk.y += (st.penAt.y - st.penInk.y) * k;
+        penMove(st.penInk.x, st.penInk.y);
+      }
     } else if (h && h.pinch && tip && st.drawOn && !st.counting && st.pinchLatch && h.pinchFor >= (C.drawPinchDelay ?? 0.1)) {
       st.pinchLatch = false;                                                  // the pinch has been held long enough to count
-      if (onPiece(tip.x, tip.y) && !onItem(tip.x, tip.y)) { st.handPen = true; penDown(tip.x, tip.y); }
+      const r = st.raw || tip;                                                // where the fingers really are now (not the steadied, trailing dot)
+      if (onPiece(r.x, r.y) && !onItem(r.x, r.y)) { snapTo(r); st.handPen = true; st.penAt = { ...r }; st.penInk = { ...r }; penDown(r.x, r.y); }
     }
     // which pointer chooses: the mouse if it moved lately, else the hand (nothing while a line is being drawn).
     // With Draw chosen the hand points with its fingertips (where the cursor dot is), otherwise with the palm.
@@ -378,28 +390,44 @@ export function createZoom(deps) {
     hold.update(ptr, now, dt);
     if (C.zoomIdleClose > 0 && now - st.lastActive > C.zoomIdleClose * 1000 && !st.counting) close();   // nobody there for a long time: close (nothing is sent)
   }
+  // How smooth the hand's line is: drawSmoothing from 0 (follows every wobble) to 10 (very smooth).
+  const smooth = () => Math.min(10, Math.max(0, C.drawSmoothing ?? 10)) / 10;
+  const string = () => smooth() * 22;                                          // the "string" the pen is pulled along on, in pixels
   // the hand, from the house, in screen pixels, or null:
-  // { x, y (the cursor: the palm), open, pinch, pinchFor (seconds the pinch has lasted), tips: { x, y } (between the thumb and index fingertips) }
-  let steady = null;
+  // { x, y (the palm, already steadied), open, pinch, pinchFor (seconds the pinch has lasted),
+  //   pinchGap (how far apart the thumb and index tips are, for the size of the hand), tips: { x, y } (between those tips) }
+  let steady = null, lastRaw = null, odd = 0;
   function hand(h) {
     const now = performance.now(), was = !!(st.hand && st.hand.pinch);
     if (!h) { if (st.hand) st.handGoneAt = now; st.hand = null; st.pinchLatch = false; return; }
-    if (!st.hand && now - (st.handGoneAt || 0) > 500) steady = null;          // a hand (back) after a while: start afresh
-    if (!steady) {
-      const sm = Math.min(0.95, Math.max(0, C.drawSmoothing ?? 0.6)), cut = 0.4 + (1 - sm) * 4;
-      steady = [new Steady(cut, 0.004), new Steady(cut, 0.004)];
-    }
-    const p = h.tips || h;
-    st.tip = { x: steady[0].filter(p.x, now), y: steady[1].filter(p.y, now) };   // steady when slow, close behind when fast
+    if (!st.hand && now - (st.handGoneAt || 0) > 500) { steady = null; lastRaw = null; }   // a hand (back) after a while: start afresh
+    // still pinching? A real pinch, or (once a line is going) the fingers still nearly together even if the
+    // camera briefly calls the hand something else: lines no longer stop at odd moments
+    const release = C.gestureSensitivity?.pinchRelease ?? 0.45;
+    st.holding = !!h.pinch || (st.handPen && h.pinchGap != null && h.pinchGap < release * 1.15);
+    if (st.holding) st.lastPinch = now;
+    // where the hand points: between the fingertips; while pinching, fixed to the palm from the moment the pinch began
+    if (!st.holding && !st.handPen) st.anchor = null;
+    const tips = h.tips || h;
+    if (st.holding && !st.anchor) st.anchor = { dx: tips.x - h.x, dy: tips.y - h.y };
+    const raw = st.anchor ? { x: h.x + st.anchor.dx, y: h.y + st.anchor.dy } : tips;
+    // a single wild frame (the camera mis-reading the hand) is ignored, so the cursor doesn't jump
+    const ref = lastRaw;
+    if (ref && Math.hypot(raw.x - ref.x, raw.y - ref.y) > (C.drawJumpLimit ?? 90) && odd < 2) { odd++; st.hand = { ...h }; return; }
+    odd = 0; lastRaw = raw; st.raw = raw;
+    if (!steady) { const cut = 3.5 - smooth() * 3.1, beta = 0.006 - smooth() * 0.0045; steady = [new Steady(cut, beta), new Steady(cut, beta)]; }
+    st.tip = { x: steady[0].filter(raw.x, now), y: steady[1].filter(raw.y, now) };   // steady when slow, close behind when fast
     st.hand = { ...h };
-    if (h.pinch) st.lastPinch = now;
     if (h.pinch && !was) st.pinchLatch = true;          // a pinch just started (kept until it has lasted long enough)
     if (!h.pinch) st.pinchLatch = false;
   }
-  // the hand cursor while Draw is chosen: a small dot at the fingertips (glowing in the line's colour while pinching), else null
+  // start the steadying afresh from p (a line begins exactly where the fingers are)
+  function snapTo(p) { if (steady) { steady[0].x = p.x; steady[1].x = p.y; steady[0].dx = steady[1].dx = 0; } st.tip = { ...p }; }
+  // the hand cursor while Draw is chosen: a small dot (glowing in the line's colour at the end of the line while drawing), else null
   function drawCursor() {
     if (st.v == null || !st.drawOn || !st.hand || !st.tip) return null;
-    return { x: st.tip.x, y: st.tip.y, pinching: !!(st.hand.pinch || st.handPen), colour: penColour() };
+    const at = st.handPen && st.penInk ? st.penInk : st.tip;
+    return { x: at.x, y: at.y, pinching: !!(st.holding || st.handPen), colour: penColour() };
   }
   addEventListener('resize', () => { if (st.v != null) layout(); });
   addEventListener('keydown', e => { if (st.v != null && e.key === 'Escape') close(); });

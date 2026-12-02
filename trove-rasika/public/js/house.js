@@ -1209,9 +1209,13 @@ function onHands(tr, now, G) {
   // Looking around is off while the menu is open (`covered` above), so a pinch there draws instead; it comes
   // back when the menu closes.
   if (zoom.isOpen()) {
-    let tips = null;
-    if (t && t.landmarks) { const lm = t.landmarks, m = toScreen({ x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }); tips = { x: m.x * innerWidth, y: m.y * innerHeight }; }
-    zoom.hand(t ? { x: c.x * innerWidth, y: c.y * innerHeight, open: t.gesture === G.OPEN, pinch: pinching, pinchFor: pinching ? (now - t.since) / 1000 : 0, tips } : null);
+    let tips = null, pinchGap = null;
+    if (t && t.landmarks) {
+      const lm = t.landmarks, m = toScreen({ x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 });
+      tips = { x: m.x * innerWidth, y: m.y * innerHeight };
+      pinchGap = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / (Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y) || 1e-6);   // thumb–index gap for the hand's size
+    }
+    zoom.hand(t ? { x: c.x * innerWidth, y: c.y * innerHeight, open: t.gesture === G.OPEN, pinch: pinching, pinchFor: pinching ? (now - t.since) / 1000 : 0, pinchGap, tips } : null);
   }
   if (t && !pinching && !grab.on && !covered) { pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true; }
   else if (pointerSource === 'hand') pointerNdc = null;
