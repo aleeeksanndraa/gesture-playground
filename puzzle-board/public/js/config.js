@@ -21,6 +21,31 @@ export const CONFIG = {
   // 256 is good for about 1,500 pieces on a normal laptop; 128 for many thousands.
   pieceTexture: 256,
 
+  // The edit-piece menu: click an empty place inside the house (or hold an open hand on it).
+  // Choosing in the menu: hold an open palm (or rest the mouse) on a round item; a click chooses at once.
+  holdTime: 1.2,         // seconds the glowing ring takes to go once round; then the item is chosen
+  holdGrace: 0.15,       // seconds before the ring starts, so just passing over an item does nothing
+  holdLeave: 0.25,       // seconds your hand may slip off an item before the ring is cancelled
+  holdHitPadding: 20,    // pixels around an item that still count as "on it" (forgiving for a shaky hand)
+  holdRingGap: 10,       // how far the ring sits outside its item, in pixels
+  holdRingClearance: 24, // the smallest space between two neighbouring rings, in pixels
+  undoRepeat: 0.6,       // holding on Undo keeps undoing, once every this many seconds
+  // Sizes and spaces in the menu.
+  zoomItemSize: 90,      // how big the round items are, in pixels (at least 90)
+  zoomDoneSize: 106,     // Done is a little bigger than the other items
+  zoomPiecePadding: 40,  // free space around the big piece: to the boxes, to Trash and Done, to the top
+  zoomBoxPadding: 14,    // space between a ring and the edge of its box
+  zoomCameraSize: 128,   // the live camera circle, in pixels
+  zoomIdleClose: 180,    // seconds with nobody there before the menu closes by itself (nothing is sent); 0 = never
+  // The glow colours to draw with (the first one is chosen when the menu opens).
+  drawColours: [
+    { name: 'Pink', colour: '#ff4fa8' },
+    { name: 'Orange', colour: '#ff8a3c' },
+    { name: 'Violet', colour: '#a96bff' },
+  ],
+  brushSize: 1,          // how thick the strokes are (1 = normal, 1.5 = thicker)
+  glowStrength: 1,       // how much the strokes glow (1 = normal, 0.5 = softer, 1.5 = stronger)
+
   // Online without the laptop server (GitHub Pages + a free Supabase project, see supabase.sql).
   // Leave empty to use the Node server. The anon key is public by design; never put the
   // service_role key here.
