@@ -55,9 +55,13 @@ export function createSound(C) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     // everything ends here: the overall volume, then a gentle safety limiter so nothing can ever clip
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -10; limiter.knee.value = 12; limiter.ratio.value = 6; limiter.attack.value = 0.01; limiter.release.value = 0.5;
+    limiter.threshold.value = -10; limiter.knee.value = 12; limiter.ratio.value = 8; limiter.attack.value = 0.003; limiter.release.value = 0.5;
+    // and a soft ceiling just under full scale: even with every volume at full, it can't clip
+    const ceiling = ctx.createWaveShaper(), curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) { const x = i / 1024 - 1; curve[i] = 0.95 * Math.tanh(x / 0.95); }
+    ceiling.curve = curve; ceiling.oversample = '2x';
     master = ctx.createGain(); master.gain.value = 0;
-    master.connect(limiter).connect(ctx.destination);
+    master.connect(limiter).connect(ceiling).connect(ctx.destination);
     reverb = makeReverb();
     const reverbOut = ctx.createGain(); reverbOut.gain.value = 0.5; reverb.connect(reverbOut).connect(master);
     // the piano: all notes → a warm tone filter (softer inside) → the music volume → (dry + reverb)
