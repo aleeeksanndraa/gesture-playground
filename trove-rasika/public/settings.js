@@ -69,7 +69,7 @@ export const SETTINGS = {
   // The gradient brush: choose "Draw" in the menu first, then drag on the piece.
   brushColours: ['#ff9a62', '#ff5c9a', '#a77bff', '#6f9bff'],   // the colours the line flows through, in order (from the Figma brush)
   brushColourLength: 0.6, // how long a line is before it has flowed through all the colours (1 = the width of the piece)
-  brushWidth: 10,        // how thick the line is, in screen pixels (the soft glow spreads a little wider)
+  brushWidth: 20,        // how thick the line is, in screen pixels (the soft glow spreads a little wider)
   brushGlow: 1,          // how much the line glows (1 = normal, 0.5 = softer, 1.5 = stronger, 0 = no halo)
   // Drawing with your hand: choose "Draw" (the cursor becomes a small dot at your fingertips), then pinch your
   // thumb and index finger together on the piece, move the pinched hand to draw, and open your fingers to stop. (How long to hold an open palm to
