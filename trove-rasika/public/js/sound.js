@@ -9,6 +9,9 @@
 // Browsers only allow sound after a real click or key press, so it waits silently until the first one,
 // then fades in. Inside the house it turns a little warmer and quieter. M mutes and unmutes (remembered
 // on this computer). It pauses while the browser tab is hidden. All the settings are in settings.js.
+//
+// The glass chimes: touching a tile (with the hand or the mouse) plays one soft glass chime, together with
+// its glow, on a note from a calm scale in the same key, so chimes always sound good with the piano.
 
 const NOTES = { C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4, F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11 };
 const MUTE_KEY = 'trove-rasika-sound-muted';
@@ -31,7 +34,7 @@ export function createSound(C) {
   let muted = !!C.soundStartMuted;
   try { const m = localStorage.getItem(MUTE_KEY); if (m != null) muted = m === '1'; } catch {}
 
-  let ctx = null, master = null, music = null, tone = null, reverb = null, insideNow = null, timer = 0;
+  let ctx = null, master = null, music = null, tone = null, reverb = null, chimes = null, insideNow = null, timer = 0;
   const glide = (param, value, seconds) => { const t = ctx.currentTime; param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.setTargetAtTime(value, t, Math.max(0.01, seconds / 3)); };
 
   // ---------- an airy reverb: a long, soft tail of noise that gets darker as it fades ----------
@@ -63,6 +66,10 @@ export function createSound(C) {
     tone.connect(music);
     const dry = ctx.createGain(); dry.gain.value = 0.75; music.connect(dry).connect(master);
     const send = ctx.createGain(); send.gain.value = 0.55; music.connect(send).connect(reverb);
+    // the glass chimes: their own volume (a little quieter inside) → (dry + the same airy reverb)
+    chimes = ctx.createGain(); chimes.gain.value = chimeVol();
+    const cDry = ctx.createGain(); cDry.gain.value = 0.8; chimes.connect(cDry).connect(master);
+    const cSend = ctx.createGain(); cSend.gain.value = 0.6; chimes.connect(cSend).connect(reverb);
   }
 
   // ---------- one soft felt-piano note ----------
@@ -139,6 +146,57 @@ export function createSound(C) {
     while (nextBeat < ahead) { writeBeat(nextBeat, beatNo); beatNo++; nextBeat += beat(); }
   }
 
+  // ---------- the glass chimes: a soft tap on a small piece of glass, when a tile is touched ----------
+  const chimeVol = () => clamp(C.chimeVolume ?? 0.5, 0, 1);
+  const midiOf = (name, fallback) => {                                      // 'G4' → 67
+    const m = /^([A-G])([#b]?)(-?\d)$/i.exec(String(name || '').trim()); if (!m) return fallback;
+    return 12 * (+m[3] + 1) + NOTES[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+  };
+  // the notes chimes can play: the scale, in the music's key, between the lowest and highest note
+  const chimeNotes = (() => {
+    const scale = (Array.isArray(C.chimeScale) && C.chimeScale.length ? C.chimeScale : [0, 2, 4, 7, 9]).map(x => ((x % 12) + 12) % 12);
+    const lo = midiOf(C.chimeLowest, 67), hi = Math.max(lo, midiOf(C.chimeHighest, 86)), out = [];
+    for (let m = lo; m <= hi; m++) if (scale.includes(((m - key) % 12 + 12) % 12)) out.push(m);
+    return out.length ? out : [72];
+  })();
+  const ringing = [], recent = [], lastByTile = new Map();
+  let lastChime = 0;
+  function glass(t, midi, level) {
+    const f = 440 * Math.pow(2, (midi - 69) / 12), ring = clamp(C.chimeRing ?? 2, 0.5, 5);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.3; lp.frequency.value = clamp(C.chimeSoftness ?? 3200, 600, 12000);
+    lp.connect(chimes);
+    // a few pure tones, like glass: the base tone rings longest, the higher ones fade much faster
+    for (const [ratio, amp, life] of [[1, 1, 1], [2.76, 0.32, 0.3], [5.4, 0.1, 0.12]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f * ratio; o.detune.value = ratio === 1 ? 0 : 3;
+      const peak = amp * level * 0.18, tau = ring * life / 4;               // ~4 time constants: fades to near silence
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.01);                       // a soft 10 ms touch
+      g.gain.setTargetAtTime(0, t + 0.01, tau);
+      o.connect(g).connect(lp); o.start(t); o.stop(t + ring * life + 0.3);
+    }
+    ringing.push(t + ring * 0.75);
+  }
+  // a tile was touched: id (the same tile always gives the same note), height 0 (bottom) … 1 (top), side (its angle around the house)
+  function touch(id, height, side) {
+    if (!ctx || muted || document.hidden || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (now - (lastByTile.get(id) ?? -9) < 0.6) return;                      // the hand flickering on a tile's edge: once is enough
+    lastByTile.set(id, now);
+    while (ringing.length && ringing[0] < now) ringing.shift();
+    if (ringing.length >= Math.max(1, C.chimeMaxAtOnce ?? 6)) return;        // never too many at once
+    const t = Math.max(now + 0.005, lastChime + clamp(C.chimeGap ?? 0.12, 0, 1));
+    if (t - now > 0.35) return;                                             // a fast sweep: skip rather than pile up
+    while (recent.length && recent[0] < now - 1.2) recent.shift();
+    recent.push(now);
+    const busy = recent.length >= 3 ? 0.6 : recent.length === 2 ? 0.8 : 1;    // quick touches in a row are quieter
+    // the note: higher tiles give higher notes, with a little randomness from the tile's place
+    const r = Math.abs(Math.sin(id * 12.9898 + side * 78.233) * 43758.5453) % 1;
+    const n = chimeNotes.length, i = Math.round(clamp(height, 0, 1) * (n - 1) + (r - 0.5) * 3);
+    lastChime = t;
+    glass(t, chimeNotes[Math.min(n - 1, Math.max(0, i))], busy * (0.85 + r * 0.15));
+  }
+
   // the level the master should be at right now
   const target = () => (muted || document.hidden ? 0 : vol());
 
@@ -184,12 +242,13 @@ export function createSound(C) {
     insideNow = inside;
     glide(tone.frequency, inside ? 2600 : 5200, 2);
     glide(music.gain, musicVol() * 1.5 * (inside ? 0.82 : 1), 2);
+    glide(chimes.gain, chimeVol() * (inside ? 0.75 : 1), 2);
   }
 
   // for testing: write the music for the next `seconds` straight away (used to render it offline)
   function writeAhead(seconds) { const end = ctx.currentTime + seconds; while (nextBeat < end) { writeBeat(nextBeat, beatNo); beatNo++; nextBeat += beat(); } }
 
-  return { setInside, setMuted, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _master: () => master, _writeAhead: writeAhead };
+  return { setInside, setMuted, touch, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _master: () => master, _writeAhead: writeAhead, _glass: (t, m, l) => glass(t, m, l), _notes: () => chimeNotes };
 }
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, +v || 0)); }

@@ -933,9 +933,17 @@ function setHover(h) {
 // Every touched piece has its own glow value, so moving across the house leaves a fading trail
 // (touchFadeIn, touchFadeOut, at most touchMaxPieces glowing at once).
 const glowing = { house: new Map(), cards: new Map() };
+const chimeAt = { tile: -1 };   // Rasika: the tile the last chime was for
 function glowTick(dt) {
   const fadeIn = Math.max(0.01, CONFIG.touchFadeIn), fadeOut = Math.max(0.01, CONFIG.touchFadeOut), most = Math.max(1, CONFIG.touchMaxPieces);
   const want = { house: spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1, cards: hover && hover.card != null ? hover.card : -1 };
+  // Rasika: a soft glass chime when the hand (or the mouse) reaches a tile, together with its glow; once per
+  // tile, not again while it rests there. Nothing while the edit-piece menu is open (its buttons don't chime).
+  if (spot.v == null) {
+    const tile = want.cards >= 0 && hover && hover.slot != null ? voxelOf(hover.slot) : want.house;
+    if (tile != null && tile >= 0 && tile !== chimeAt.tile) { const h = slots[tile] && slots[tile].home; if (h) sound.touch(tile, h.y / HOUSE_H, Math.atan2(h.z, h.x)); }
+    chimeAt.tile = tile != null && tile >= 0 ? tile : -1;
+  } else chimeAt.tile = spot.v;
   for (const [which, inst] of [['house', H], ['cards', F]]) {
     const m = glowing[which], id = want[which];
     if (id >= 0 && !m.has(id)) m.set(id, 0);
