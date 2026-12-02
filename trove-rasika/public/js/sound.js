@@ -158,13 +158,14 @@ export function createSound(C) {
   addEventListener('pointerdown', unlock, { capture: true });
   addEventListener('keydown', unlock, { capture: true });
 
-  // M: mute and unmute everything, with a gentle fade; remembered on this computer
-  function setMuted(m) {
-    muted = m; try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch {}
-    if (ctx) { glide(master.gain, target(), 1.2); if (!m) scheduler(); }
-  }
+  // M: mute and unmute everything, with a gentle fade; remembered on this computer, and every other tab
+  // with the house open in this browser follows along (otherwise a second tab would keep playing)
+  function apply(m) { muted = m; if (ctx) { glide(master.gain, target(), 1.2); if (!m) scheduler(); } }
+  function setMuted(m) { apply(m); try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch {} }
+  addEventListener('storage', e => { if (e.key === MUTE_KEY && e.newValue != null) apply(e.newValue === '1'); });
   addEventListener('keydown', e => {
-    if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target?.tagName || '')) return;
+    const isM = e.code === 'KeyM' || (e.key || '').toLowerCase() === 'm';   // the M key on any keyboard layout
+    if (!isM || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test(e.target?.tagName || '')) return;
     setMuted(!muted);
   });
 
@@ -188,7 +189,7 @@ export function createSound(C) {
   // for testing: write the music for the next `seconds` straight away (used to render it offline)
   function writeAhead(seconds) { const end = ctx.currentTime + seconds; while (nextBeat < end) { writeBeat(nextBeat, beatNo); beatNo++; nextBeat += beat(); } }
 
-  return { setInside, setMuted, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _writeAhead: writeAhead };
+  return { setInside, setMuted, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _master: () => master, _writeAhead: writeAhead };
 }
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, +v || 0)); }
