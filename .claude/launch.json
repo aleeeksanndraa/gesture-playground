@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "trove",
+      "runtimeExecutable": "/opt/homebrew/bin/node",
+      "runtimeArgs": ["puzzle-board/server.js"],
+      "port": 8080
+    }
+  ]
+}

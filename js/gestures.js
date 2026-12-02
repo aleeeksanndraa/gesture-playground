@@ -84,6 +84,7 @@ export class HandTracker {
         this.tracks.set(t.id, t);
       } else { t = this.tracks.get(best); unmatched.delete(best); }
       t.wrist = wrist; t.seen = now; t.lost = false; t.landmarks = h.landmarks;
+      if (h.hand) t.hand = h.hand;   // 'Left' / 'Right' from MediaPipe, when the caller passes it
 
       const { g, scale } = classify(h.landmarks, t.gesture === G.PINCH);
       if (g === t.raw) t.rawCount++; else { t.raw = g; t.rawCount = 1; }
@@ -95,9 +96,12 @@ export class HandTracker {
       t.scale = t.scale == null ? scale : t.scale * 0.8 + scale * 0.2;
 
       // Cursor: the index fingertip; palm centre for open hand / fist / thumbs.
+      // palmCursor: always the palm centre. It barely moves when the fingers change shape, so the
+      // cursor doesn't jump about while the gesture flickers (a pinch flickers between pinch,
+      // point and relaxed, and each of those used to put the cursor on a different finger).
       const lm = h.landmarks;
       let p, src;
-      if (t.gesture === G.OPEN || t.gesture === G.FIST || t.gesture === G.THUMBS) { p = { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 }; src = 'palm'; }
+      if (this.palmCursor || t.gesture === G.OPEN || t.gesture === G.FIST || t.gesture === G.THUMBS) { p = { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 }; src = 'palm'; }
       else if (t.gesture === G.PINCH) { p = { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }; src = 'pinch'; }
       else { p = lm[8]; src = 'tip'; }
       if (src !== t.src) { t.fx.reset(); t.fy.reset(); t.src = src; }   // no streak when the cursor source jumps
