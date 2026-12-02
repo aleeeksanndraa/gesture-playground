@@ -71,6 +71,12 @@ export const SETTINGS = {
   brushColourLength: 0.6, // how long a line is before it has flowed through all the colours (1 = the width of the piece)
   brushWidth: 1,         // how thick the line is (1 = normal, 1.5 = thicker, 0.7 = thinner)
   brushGlow: 1,          // how much the line glows (1 = normal, 0.5 = softer, 1.5 = stronger, 0 = no halo)
+  // Drawing with your hand: choose "Draw", then pinch your thumb and index finger together on the piece,
+  // move the pinched hand to draw, and open your fingers to stop. (How long to hold an open palm to
+  // choose a button is `holdTime`, above.)
+  drawPinchDelay: 0.1,   // seconds a pinch must be held before the line starts (stops a quick flicker drawing a dot)
+  drawSmoothing: 0.5,    // how much the line is smoothed (0 = follows every wobble, 0.5 = soft curve, 0.8 = very smooth but lags)
+  drawHandLost: 0.3,     // if the camera loses your hand for longer than this many seconds, the line stops
 
   // ── Moving around: pinch, drag, open ───────────────────────────────────────
   turnSpeed: 1,          // how fast the view turns when you drag a pinch (1 = the same as dragging the mouse)

@@ -237,13 +237,18 @@ export function createZoom(deps) {
   const ink = cv('ink');
   const toPiece = (sx, sy) => { const r = ink.getBoundingClientRect(); return [(sx - r.left) / r.width, (sy - r.top) / r.height]; };
   const onPiece = (sx, sy) => { const { S, cx, cy } = st.L; return Math.abs(sx - cx) <= S / 2 && Math.abs(sy - cy) <= S / 2; };
-  function penDown(sx, sy) { st.pen = { pts: [toPiece(sx, sy)] }; st.strokes.push(st.pen); redraw(); }
+  // is (sx, sy) on one of the round buttons (Done and Trash sit over the piece's bottom edge)?
+  const onItem = (sx, sy) => hold.items.some(it => hold.enabled(it) && (g => Math.hypot(sx - g.x, sy - g.y) <= g.r)(hold.geom(it)));
+  function penDown(sx, sy) { st.pen = { pts: [toPiece(sx, sy)], len: 0 }; st.strokes.push(st.pen); redraw(); }
   function penMove(sx, sy) {
     if (!st.pen) return;
     const p = toPiece(sx, sy), l = st.pen.pts[st.pen.pts.length - 1], r = ink.getBoundingClientRect();
     if (Math.hypot((p[0] - l[0]) * r.width, (p[1] - l[1]) * r.height) < 1.5) return;   // ignore tiny wiggles
+    st.pen.len += Math.hypot(p[0] - l[0], p[1] - l[1]);
     st.pen.pts.push(p); redraw();
   }
+  // the colour the line has reached right now (the colour of the dot on the hand cursor)
+  const penColour = () => css(brush.ramp((st.pen ? st.pen.len : 0) / brush.length), 0.15);
   function penUp() {
     if (!st.pen) return;
     const x = done.getContext('2d'), pen = st.pen; st.pen = null;
@@ -328,26 +333,49 @@ export function createZoom(deps) {
     const lc = q('.zm-lens canvas'), lx = lc.getContext('2d');
     if (ok) cover(lx, deps.video, lc.width, lc.height, true); else { lx.fillStyle = '#14080e'; lx.fillRect(0, 0, lc.width, lc.height); }
     if (st.counting && ok) { const c = cv('live'); cover(c.getContext('2d'), deps.video, c.width, c.height, true); }
-    // the hand draws with a pinch that starts on the piece (only once Draw is chosen)
-    const h = st.hand;
-    if (h && h.pinch && !st.counting && st.drawOn) {
-      if (!st.handPen && st.pinchLatch) { st.pinchLatch = false; if (onPiece(h.x, h.y)) { st.handPen = true; penDown(h.x, h.y); } }
-      else if (st.handPen) penMove(h.x, h.y);
-    } else if (st.handPen) { st.handPen = false; penUp(); }
+    // The hand draws (only once Draw is chosen): pinch the thumb and index finger together ON the piece to start,
+    // move the pinched hand to draw, open the fingers to stop. The line follows the pinch point (between the
+    // two fingertips), softly smoothed. A pinch that starts off the piece (or on a button) does nothing.
+    const h = st.hand, at = h && h.pinchAt;
+    if (h && h.pinch && at && !st.counting && st.drawOn) {
+      if (!st.handPen) {
+        if (st.pinchLatch && h.pinchFor >= (C.drawPinchDelay ?? 0.1)) {      // the pinch has been held long enough to count
+          st.pinchLatch = false;
+          if (onPiece(at.x, at.y) && !onItem(at.x, at.y)) { st.handPen = true; st.sp = { ...at }; penDown(at.x, at.y); }
+        }
+      } else {
+        const k = 1 - Math.pow(Math.min(0.95, Math.max(0, C.drawSmoothing ?? 0.5)), dt * 60);   // light smoothing: a soft curve, not jittery
+        st.sp.x += (at.x - st.sp.x) * k; st.sp.y += (at.y - st.sp.y) * k;
+        penMove(st.sp.x, st.sp.y);
+      }
+    } else if (st.handPen) {
+      // fingers opened (or Draw switched off): stop. The hand lost for a moment: wait a little before stopping.
+      const gone = !h && now - st.handGoneAt <= (C.drawHandLost ?? 0.3) * 1000 && st.drawOn && !st.counting;
+      if (!gone) { st.handPen = false; penUp(); }
+    }
     // which pointer chooses: the mouse if it moved lately, else the hand (nothing while a pen is down)
     const ptr = st.pen ? null : (st.mouse && now - st.mouseAt < 1500 ? st.mouse : h ? { x: h.x, y: h.y, open: h.open } : st.mouse);
     if (h) st.lastActive = now;
     hold.update(ptr, now, dt);
     if (C.zoomIdleClose > 0 && now - st.lastActive > C.zoomIdleClose * 1000 && !st.counting) close();   // nobody there for a long time: close (nothing is sent)
   }
-  // the hand, from the house: { x, y, open, pinch } in screen pixels, or null
+  // the hand, from the house, in screen pixels, or null:
+  // { x, y (the cursor: the palm), open, pinch, pinchFor (seconds the pinch has lasted), pinchAt: { x, y } (between the fingertips) }
   function hand(h) {
     const was = !!(st.hand && st.hand.pinch);
+    if (!h && st.hand) st.handGoneAt = performance.now();
     st.hand = h ? { ...h } : null;
     if (h && h.pinch && !was) st.pinchLatch = true;          // a pinch just started (kept until the next frame looks at it)
     if (!h || !h.pinch) st.pinchLatch = false;
   }
   addEventListener('resize', () => { if (st.v != null) layout(); });
   addEventListener('keydown', e => { if (st.v != null && e.key === 'Escape') close(); });
-  return { open, close, tick, hand, receivePhoto, isOpen: () => st.v != null, place: () => st.v, hold, _state: st };
+  // while the hand pinches with Draw chosen: where the dot on the hand cursor goes, and its colour (else null)
+  function pinchCursor() {
+    const h = st.hand;
+    if (st.v == null || !st.drawOn || !h || !h.pinch || !h.pinchAt) return null;
+    const p = st.handPen && st.sp ? st.sp : h.pinchAt;
+    return { x: p.x, y: p.y, colour: penColour() };
+  }
+  return { open, close, tick, hand, receivePhoto, pinchCursor, isOpen: () => st.v != null, place: () => st.v, hold, _state: st };
 }
