@@ -81,6 +81,14 @@ export const SETTINGS = {
   drawJumpLimit: 90,     // pixels: a sudden jump bigger than this in a single camera frame is ignored (a mis-read hand)
   drawHandLost: 0.4,     // if the camera loses your hand for longer than this many seconds, the line stops
 
+  // ── Sound (made live in the browser, no audio files) ───────────────────────
+  // It starts after your first click or key press (browsers don't allow sound before that). M mutes it.
+  soundVolume: 0.7,      // overall volume of all the sound (0 = silent, 1 = full)
+  soundBackground: 0.5,  // how loud the calm background sound is (0 = off, 1 = full)
+  soundKey: 'D',         // the base note everything is in: C, C#, D, D#, E, F, F#, G, G#, A, A# or B
+  soundFadeIn: 4,        // seconds the background takes to fade in after your first click or key press
+  soundStartMuted: false, // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
+
   // ── Moving around: pinch, drag, open ───────────────────────────────────────
   turnSpeed: 1,          // how fast the view turns when you drag a pinch (1 = the same as dragging the mouse)
   grabDelay: 0.1,        // seconds a pinch must be held steady before it grabs (stops tiny flickers counting)

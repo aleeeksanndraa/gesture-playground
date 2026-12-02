@@ -12,6 +12,7 @@ import { SETTINGS as CONFIG } from '../settings.js';
 }
 import { api } from './api.js';
 import { TOPICS, topicOf } from './topics.js';
+import { createSound } from './sound.js';   // Rasika: the calm background sound (made live, no audio files)
 import { createZoom } from './zoom.js';   // Rasika: the zoomed-in screen for an empty place, and hold-to-select
 
 const $ = s => document.querySelector(s);
@@ -863,6 +864,7 @@ function frame(now) {
   trailMat.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() / 900 * 16;
   updateTrails(t);
   zoom.tick(now);
+  sound.setInside(view.inside > 0.5);   // Rasika: a little warmer and quieter inside
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
   if (!intro.on) updateHover(); else setHover(null);
   glowTick(dt);
@@ -1025,6 +1027,7 @@ const spot = { v: null, timer: 0 };
 }
 // Rasika: choosing an empty place opens the zoomed-in screen (js/zoom.js): draw, take a photo, or
 // scan the QR code for this place. spot.v is the place while it is open (it keeps that piece lit).
+const sound = createSound(CONFIG);   // Rasika: starts on the first click or key press; M mutes
 const zoom = createZoom({
   CONFIG, api, video: $('#cam'),
   outline: body => stampOutline(body).map(p => [p.x, p.y]),
@@ -1349,4 +1352,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { zoom, grab, doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { zoom, sound, grab, doorInside, doorAction, glowTick, setHover, intro, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
