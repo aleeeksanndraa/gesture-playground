@@ -866,7 +866,7 @@ function frame(now) {
   zoom.tick(now);
   sound.setInside(view.inside > 0.5);   // Rasika: a little warmer and quieter inside
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
-  if (!intro.on) updateHover(); else setHover(null);
+  if (!intro.on) updateHover(); else { setHover(null); landingTouch(); }   // Rasika: clinks on the landing screen too
   glowTick(dt);
   renderFrame(t);
   drawHands(now);
@@ -934,6 +934,23 @@ function setHover(h) {
 // (touchFadeIn, touchFadeOut, at most touchMaxPieces glowing at once).
 const glowing = { house: new Map(), cards: new Map() };
 const chimeAt = { tile: -1 };   // Rasika: the tile the last chime was for
+// Rasika: on the landing screen the pieces float loose and nothing glows, but the hand (or the mouse) passing over
+// a piece still plays that piece's own glass clink (the same one it has in the house). A resting pointer plays nothing.
+const landing = { piece: -1, at: null };
+function landingTouch() {
+  let p = null;
+  if (pointerSource === 'hand' && pointerNdc) p = { x: (pointerNdc.x * 0.5 + 0.5) * innerWidth, y: (0.5 - pointerNdc.y * 0.5) * innerHeight };
+  else if (pointerSource === 'mouse' && lastPush) p = lastPush;
+  if (!p) { landing.piece = -1; landing.at = null; return; }
+  if (landing.at && Math.hypot(p.x - landing.at.x, p.y - landing.at.y) < 2) return;   // resting: nothing new
+  landing.at = { x: p.x, y: p.y };
+  projectPieces();
+  const R = Math.max(14, innerHeight * 0.022);                                  // about the size of a floating piece on screen
+  let best = -1, bd = R;
+  for (let i = 0; i < N; i++) { const d = Math.hypot(scr[i * 2] - p.x, scr[i * 2 + 1] - p.y); if (d < bd) { bd = d; best = i; } }
+  if (best >= 0 && best !== landing.piece) { const h = slots[best] && slots[best].home; if (h) sound.touch(best, h.y / HOUSE_H, Math.atan2(h.z, h.x)); }
+  landing.piece = best;
+}
 function glowTick(dt) {
   const fadeIn = Math.max(0.01, CONFIG.touchFadeIn), fadeOut = Math.max(0.01, CONFIG.touchFadeOut), most = Math.max(1, CONFIG.touchMaxPieces);
   const want = { house: spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1, cards: hover && hover.card != null ? hover.card : -1 };
