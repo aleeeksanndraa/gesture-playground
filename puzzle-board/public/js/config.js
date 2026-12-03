@@ -1,8 +1,22 @@
 // Settings for the board and the phone page. Change and reload.
 export const CONFIG = {
-  // The question on the board and on the phone. Change it every week if you like.
+  // The question on the board (the phone page has its own words, below).
   question: 'What makes you feel at home?',
   hint: 'Scan to add your piece',
+
+  // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
+  landingTitle: 'What feels like home to you?',   // the big question at the top
+  landingHint: 'hold up both hands to begin',     // the small line under the circle
+  // how big the question, the hands circle and the small line are, compared with the Figma: 1 = the Figma size,
+  // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
+  landingSize: 0.6,
+
+  // ── The phone page (after scanning the QR code; Figma frame "Stories_Project" 333-1545) ──
+  phoneLine: 'Choose an image that reminds you of home.',  // the line above the glass piece
+  phoneChooseButton: 'choose your photo',                   // the glass pill that opens the photos
+  phoneChosenLine: 'Drag the photo to choose what shows.',  // the line once a photo is in the piece
+  phoneSendButton: 'send to the house',                     // the pill once a photo is in the piece
+  phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the line after sending
 
   // Start view: 'wall' (the puzzle) or 'sphere' (floating 3D gallery).
   startLayout: 'wall',
@@ -73,6 +87,26 @@ export const CONFIG = {
   ],
   brushSize: 1,          // how thick the strokes are (1 = normal, 1.5 = thicker)
   glowStrength: 1,       // how much the strokes glow (1 = normal, 0.5 = softer, 1.5 = stronger)
+
+  // ── Sound (made live in the browser, no audio files; from Rasika's copy) ──────
+  // It starts after your first click or key press (browsers don't allow sound before that). M mutes it.
+  soundVolume: 0.7,      // overall volume of all the sound (0 = silent, 1 = full)
+  soundBackground: 0.5,  // how loud the soft background piano is (0 = off, 1 = full)
+  soundKey: 'C',         // the key the music is in: C, C#, D, D#, E, F, F#, G, G#, A, A# or B
+  soundTempo: 64,        // how slow the piano is, in beats per minute (50 = slower and more spacious, 80 = livelier)
+  soundFadeIn: 4,        // seconds the music takes to fade in after your first click or key press
+  soundStartMuted: true,  // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
+  // The glass clinks: every piece has its own soft glass clink (its own note and kind of glass: a small glass
+  // tink, a wine-glass rim, two glass beads or a glass bowl), played when your hand (or the mouse) reaches it.
+  chimeVolume: 0.15,     // how loud the glass clinks are (0 = off, 1 = full); a little quieter inside
+  chimeChance: 1,        // how many touches make a sound (1 = every piece you touch, 0.5 = about half)
+  chimeSoftness: 5000,   // how soft they sound: lower = softer and duller (3500), higher = brighter and crisper (7000)
+  chimeRing: 0.35,       // how long they ring, in seconds (the wine glass and the bowl ring about twice as long)
+  chimeScale: [0, 2, 4, 5, 7, 9, 11], // the notes they use, in steps above the key's note: the C major scale (with soundKey 'C')
+  chimeLowest: 'G5',     // the lowest note (the bowl sounds an octave lower)
+  chimeHighest: 'D7',    // the highest note (keep it below about 'E7' so it never gets piercing)
+  chimeMaxAtOnce: 6,     // the most glass sounds ringing at the same time
+  chimeGap: 0.08,        // the smallest gap between two clinks, in seconds (bigger = fewer in a quick sweep)
 
   // Online without the laptop server (GitHub Pages + a free Supabase project, see supabase.sql).
   // Leave empty to use the Node server. The anon key is public by design; never put the

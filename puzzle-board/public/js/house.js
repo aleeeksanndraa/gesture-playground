@@ -3,6 +3,7 @@
 // step in through the door: inside, every pane is a shimmering piece of light.
 import * as THREE from './three.module.min.js';
 import { CONFIG } from './config.js';
+import { createSound } from './sound.js';   // soft background piano and a glass clink per piece (from Rasika's copy, no audio files)
 import { api } from './api.js';
 import { TOPICS, topicOf } from './topics.js';
 import { createPieceUI } from './pieceui.js';   // the piece screen for an empty place (title, draw, camera, undo, trash, QR)
@@ -153,6 +154,7 @@ const slots = [];
   slots.sort((a, b) => a.prio - b.prio);
 }
 const N = slots.length;
+const sound = createSound(CONFIG);   // starts on the first click or key press; M mutes and unmutes
 
 // The square glass STAMP shape instead of the jigsaw.
 // A square body with sharp corners; half-ellipse tabs stick out and half-ellipse notches cut in, four
@@ -865,6 +867,7 @@ function frame(now) {
   if (!tracks.length) edgeSteer.x = edgeSteer.y = 0;
   doorLabel();
   const ease = frameCamera(dt);
+  sound.setInside(view.inside > 0.5);   // the sound is a little warmer and quieter inside
   dustMat.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() / 900 * 18;
   // floating cards drift slowly around you inside
   uniforms.uLift.value = (0.55 + Math.sin(t * 0.6) * 0.12) * (1 - ease);   // the house hovers above the floor
@@ -890,7 +893,7 @@ function frame(now) {
   updateTrails(t);
   zoom.tick(now);
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
-  if (!intro.on) updateHover(); else setHover(null);
+  if (!intro.on) updateHover(); else { setHover(null); landingTouch(); }   // clinks on the start screen too
   placePick();
   renderFrame(t);
   drawHands(now);
@@ -914,6 +917,28 @@ const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(piec
 outline.computeLineDistances();
 outline.visible = false; outline.renderOrder = 9; world.add(outline);
 let pointerMoved = true;
+// every piece has its own soft glass clink (sound.js), played when the hand or the mouse reaches it
+function clinkFor(h) {
+  const v = h.voxel != null ? h.voxel : h.slot != null ? voxelOf(h.slot) : null;
+  const home = v != null && slots[v] && slots[v].home;
+  if (home) sound.touch(v, home.y / HOUSE_H, Math.atan2(home.z, home.x));
+}
+// on the start screen the pieces float loose and nothing glows, but passing over a piece still plays its clink
+const landing = { piece: -1, at: null };
+function landingTouch() {
+  let p = null;
+  if (pointerSource === 'hand' && pointerNdc) p = { x: (pointerNdc.x * 0.5 + 0.5) * innerWidth, y: (0.5 - pointerNdc.y * 0.5) * innerHeight };
+  else if (pointerSource === 'mouse' && lastPush) p = lastPush;
+  if (!p) { landing.piece = -1; landing.at = null; return; }
+  if (landing.at && Math.hypot(p.x - landing.at.x, p.y - landing.at.y) < 2) return;   // resting: nothing new
+  landing.at = { x: p.x, y: p.y };
+  projectPieces();
+  const Rr = Math.max(14, innerHeight * 0.022);                                 // about the size of a floating piece on screen
+  let best = -1, bd = Rr;
+  for (let i = 0; i < N; i++) { const d = Math.hypot(scr[i * 2] - p.x, scr[i * 2 + 1] - p.y); if (d < bd) { bd = d; best = i; } }
+  if (best >= 0 && best !== landing.piece) clinkFor({ voxel: best });
+  landing.piece = best;
+}
 function updateHover() {
   if (!pointerNdc) { setHover(null); return; }
   // a resting pointer keeps its piece, so the highlight doesn't jump while the house moves
@@ -941,7 +966,7 @@ function updateHover() {
 }
 function setHover(h) {
   const key = h ? (h.card != null ? 'c' + h.card : 'v' + h.voxel) : null;
-  if (key !== (hover && hover.key)) { hover = h ? { ...h, key } : null; dwell = { key, t: performance.now() }; }
+  if (key !== (hover && hover.key)) { hover = h ? { ...h, key } : null; dwell = { key, t: performance.now() }; if (hover && spot.v == null) clinkFor(hover); }   // the piece's glass clink
   uniforms.uHover.value = spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1;
   cardMat.uniforms.uHover.value = hover && hover.card != null ? hover.card : -1;
   if (!hover && spot.v == null) { outline.visible = false; $('#qrbox').classList.remove('call'); setCaption(''); return; }
@@ -1183,6 +1208,10 @@ const edgeSteer = { x: 0, y: 0 }, steerS = { x: 0, y: 0 };
 // The start screen: the pieces float loose until someone holds an open hand on the circle.
 const IDLE = 90000;
 const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), since: 0, over: false, seen: performance.now() };
+// the words and the size of the start screen (from config.js)
+if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
+if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
+intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.yaw = 0.35; view.pitch = 0.12;
@@ -1703,4 +1732,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { get handStats() { return handStats; }, set handStats(v) { handStats = v; }, zoom, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { sound, get handStats() { return handStats; }, set handStats(v) { handStats = v; }, zoom, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
