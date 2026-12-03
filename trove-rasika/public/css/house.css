@@ -101,7 +101,8 @@ body.intro .brand, body.intro .count, body.intro .qr, body.intro .cam { opacity:
 .begin-title { top: calc(50% + (211 - 400) * var(--lk)); white-space: nowrap; text-align: center;
   font-family: var(--serif); font-style: normal; font-weight: 400; font-size: calc(70 * var(--ls) * var(--lk)); letter-spacing: 0.01em; line-height: 1.2; color: #fff;
   text-shadow: 0 2px 24px rgba(40, 6, 20, 0.35); }
-.begin-hint { top: calc(50% + (585 - 400) * var(--lk)); white-space: nowrap; text-align: center;
+/* the small line keeps the Figma's gap under the circle, shrunk with the circle (landingSize) */
+.begin-hint { top: calc(50% + (28 + 157 * var(--ls)) * var(--lk)); white-space: nowrap; text-align: center;
   font-family: var(--flex); font-weight: 400; font-size: max(11px, calc(24 * var(--ls) * var(--lk))); letter-spacing: 0.01em; line-height: 1.2; color: rgba(255, 255, 255, 0.9);
   text-shadow: 0 1px 14px rgba(40, 6, 20, 0.45); }
 /* the frosted glass circle (Figma: 208 px, a 20 % light grey fill) with a thin bright edge and the two hands inside */
