@@ -22,6 +22,14 @@ export const CONFIG = {
   // Outside the house the pieces keep their usual gap and their slow movement.
   insidePieceGap: 0,
 
+  // ── The phone link (the address inside the QR code) ──
+  // Leave both empty and the server finds the laptop's address by itself (it prints which one, and
+  // whether phones can reach it). Restart the server after changing these.
+  // phoneAddress: force the address, e.g. 'http://172.20.10.4:8080' when the laptop is on your phone's hotspot.
+  phoneAddress: '',
+  // publicLink: a public https address you already have (the phone-link start file makes one for you instead).
+  publicLink: '',
+
   // ── The phone page (after scanning the QR code; Figma frames "Stories_Project" 333-1545 and 340-1586) ──
   phoneHeading: 'Add a piece of your home',                 // the serif heading under the wordmark (on every moment)
   phoneLine: 'Choose an image that reminds you of home.',  // the small line under the heading

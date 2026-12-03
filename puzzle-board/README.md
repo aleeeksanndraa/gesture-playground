@@ -28,12 +28,20 @@ the laptop:
    and send. University Wi-Fi (eduroam) usually blocks phones from reaching a laptop, so at HvA
    turn on your phone's or laptop's **hotspot** and put the laptop and visitors on that, or bring a
    small travel router.
-2. **Public link over mobile data.** Install Cloudflare's free tunnel once
-   (`brew install cloudflared`), then start with `TUNNEL=1 node server.js`. After a few seconds the
-   QR code switches to a `https://….trycloudflare.com` address that works from any phone, on any
-   network. No account needed. The address changes every time you restart.
+2. **Public link (works on any network, also mobile data).** Double-click
+   **`Start Trove with phone link.command`**. It starts the server, opens a free Cloudflare link and
+   opens the house in Chrome. Wait for the box "OPEN THIS ON YOUR PHONE FIRST" in its window and open
+   that link on your phone: if it loads, the QR code on the board (which now shows the same link) works.
+   No account needed. The link changes every time you start.
+   It needs `cloudflared` once: download `cloudflared-darwin-arm64.tgz` (Apple-chip Macs; `-amd64` for
+   Intel) from https://github.com/cloudflare/cloudflared/releases/latest, unpack it, and put the
+   `cloudflared` file in `puzzle-board/tools/` (git ignores that folder). `brew install cloudflared`
+   works too. From a terminal: `TUNNEL=1 node server.js`.
 
-You can also set your own address for the QR code: `PUBLIC_URL=https://example.com node server.js`.
+The server prints which address it put in the QR code and whether phones can reach it. It never
+uses a VPN or virtual adapter. If the laptop is not on Wi-Fi but shares its internet as its own
+Wi-Fi network (Internet Sharing), phones must join that network. To force an address, set
+`phoneAddress` (or `publicLink`) in `public/js/config.js`, or start with `PUBLIC_URL=https://… node server.js`.
 
 ### Where things are saved
 
