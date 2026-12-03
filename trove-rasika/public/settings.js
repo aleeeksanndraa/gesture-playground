@@ -7,12 +7,19 @@
 export const SETTINGS = {
 
   // ── Words ──────────────────────────────────────────────────────────────────
-  // The question at the top of the phone page.
+  // The old question at the top of the phone page (not shown any more: the phone page follows the new Figma, see below).
   question: 'What makes you feel at home?',
   // The title on the start screen.
   landingTitle: 'What feels like home to you?',
   // The small label under the number in the top right corner.
   counterLabel: 'Stories added',
+
+  // ── The phone page (after scanning the QR code; its layout comes from the Figma frame 333-1545) ──
+  phoneLine: 'Choose an image that reminds you of home.',   // the line under the wordmark
+  phoneChooseButton: 'choose your photo',                   // the glass pill
+  phoneChosenLine: 'Drag the photo to choose what shows.',  // the line once a photo is in the piece
+  phoneSendButton: 'send to the house',                     // the pill once a photo is in the piece
+  phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the line after sending
 
   // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
   landingHint: 'hold up both hands to begin',   // the small line under the circle
