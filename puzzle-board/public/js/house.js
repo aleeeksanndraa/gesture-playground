@@ -303,6 +303,7 @@ const uniforms = {
   uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: P * 0.9 },
   uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 }, uFocusId: { value: -1 }, uFocusFade: { value: 0 }, uFocusTex: { value: focusTex }, uFocusHas: { value: 0 }, uFocusFlip: { value: new THREE.Vector2() },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
+  uCalmLand: { value: CONFIG.calmLanding === false ? 0 : 1 },   // the calm start screen (config.js: calmLanding)
 };
 const glassVert = `
 attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade;
@@ -361,7 +362,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uBlur, uPhoto, uFade, uSolid, uFlick; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
+uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
 varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
@@ -374,11 +375,17 @@ vec3 pal(float h){
 }
 void main(){
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-  float ndv = abs(dot(N, V)), fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
+  // the calm start screen (calmLanding): a loose, floating piece (vGi < 1) keeps its resting glass look, so nothing
+  // lights up or flickers by itself: no edges flaring as it tumbles, no sliding film or glint, no flicker, no flash.
+  // K goes from 1 (loose at the start) to 0 as the piece gathers into the house. Touch glow is added later, unchanged.
+  float K = uCalmLand * (1.0 - vGi), live = 1.0 - K;
+  float ndvL = abs(dot(N, V)), ndv = mix(ndvL, 0.8, K), fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
   vec3 q = vW * 0.3;
-  float field = sin(q.x * 1.3 + uTurn * 2.2 + uTime * 0.06) + sin(q.y * 1.6 - q.z * 0.9 + uTurn * 1.4) + sin((q.x + q.z) * 0.9 - uTime * 0.05) * 0.8;
-  float h = field * 0.2 + ndv * 0.35 + vSeed * 0.08 + uTurn * 0.25;
-  vec3 iri = pal(h);
+  float fieldL = sin(q.x * 1.3 + uTurn * 2.2 + uTime * 0.06) + sin(q.y * 1.6 - q.z * 0.9 + uTurn * 1.4) + sin((q.x + q.z) * 0.9 - uTime * 0.05) * 0.8;
+  float fieldF = sin(q.x * 1.3) + sin(q.y * 1.6 - q.z * 0.9) + sin((q.x + q.z) * 0.9) * 0.8;
+  float hL = fieldL * 0.2 + ndvL * 0.35 + vSeed * 0.08 + uTurn * 0.25, hF = fieldF * 0.2 + 0.8 * 0.35 + vSeed * 0.08;
+  float h = mix(hL, hF, K);
+  vec3 iri = mix(pal(hL), pal(hF), K);
   float lamp = 0.6 + 0.45 * exp(-length(vW - uLight) * 0.3);        // the warm lamp inside the house
   float has = step(0.0, vCell);
   vec3 col = iri * mix(0.75, 0.22, uInside);     // an empty spot: iridescent glass outside, a faint ghost inside
@@ -404,30 +411,30 @@ void main(){
     col += vec3(1.0, 0.78, 0.55) * 0.12 * (1.0 - uSolid);
   }
   // firelight: the lamp flickers, and small flames run up through the pieces
-  float flame = 0.92 + 0.08 * sin(uTime * 1.9 - vW.y * 1.6 + vSeed * 9.0) * sin(uTime * 1.2 - vW.y * 1.1 + vW.x * 0.6 + vSeed * 3.0);
-  float shimmer = (0.9 + 0.1 * sin(uTime * 1.3 + vSeed * 20.0 + dot(vW, vec3(1.3, 0.7, 1.1)))) * flame * uFlick;
+  float flame = 0.92 + 0.08 * live * sin(uTime * 1.9 - vW.y * 1.6 + vSeed * 9.0) * sin(uTime * 1.2 - vW.y * 1.1 + vW.x * 0.6 + vSeed * 3.0);
+  float shimmer = (0.9 + 0.1 * live * sin(uTime * 1.3 + vSeed * 20.0 + dot(vW, vec3(1.3, 0.7, 1.1)))) * flame * uFlick;
   col = mix(col, col * vec3(1.15, 0.92, 0.75), clamp((flame * uFlick - 0.95) * 3.0, 0.0, 1.0));
   col *= mix(lamp * shimmer, 0.85 + 0.15 * shimmer, has * uInside);   // photos keep their own colours
   // bright glassy rims where the light catches the edges and the bevel
   // a thin film of colour slides across every piece, plus a slow glint
-  vec3 film = pal(h * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + ndv * 1.2 + uTime * 0.03);
+  vec3 film = mix(pal(hL * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + ndvL * 1.2 + uTime * 0.03), pal(hF * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + 0.8 * 1.2), K);
   col = mix(col, col * 0.55 + film * 0.6 * lamp, 0.5 * (1.0 - uSolid * 0.6) * (1.0 - has * mix(0.3, 0.8, uInside)));
   float glint = pow(clamp(sin((vUv.x + vUv.y) * 3.0 - uTime * 0.5 + vSeed * 6.0) * 0.5 + 0.5, 0.0, 1.0), 14.0);
-  col += film * glint * 0.3 * (1.0 - uSolid * 0.5) * (1.0 - has * 0.6 * uInside);
+  col += film * glint * 0.3 * (1.0 - uSolid * 0.5) * (1.0 - has * 0.6 * uInside) * live;   // the sliding glint (off on the calm start screen)
   // inside: every piece shimmers like a soap bubble, warmed by a fire low by the back wall
   float th = vUv.x * 1.7 + vUv.y * 2.3 + sin(vUv.y * 5.0 + uTime * 0.35 + vSeed * 6.0) * 0.35 + ndv * 1.5 + uTime * 0.05;
   vec3 bub = 0.5 + 0.5 * cos(6.2832 * (th + vec3(0.0, 0.33, 0.67)));
   col = mix(col, col * 0.78 + bub * 0.3 * lamp, 0.5 * uInside * (1.0 - has * 0.75));
   col += bub * (fres * 0.5 + vEdge * 0.35) * 0.45 * uInside;
-  float fire = (0.86 + 0.14 * sin(uTime * 2.1 + vW.y * 2.0) * sin(uTime * 3.3 + vW.x)) * uFlick;
+  float fire = (0.86 + 0.14 * live * sin(uTime * 2.1 + vW.y * 2.0) * sin(uTime * 3.3 + vW.x)) * uFlick;
   col *= mix(vec3(1.0), vec3(0.95, 0.74, 0.58), uInside);   // a dimmer, amber room
   col += vec3(1.0, 0.45, 0.14) * exp(-length(vW - uHearth) * 0.75) * 0.38 * fire * uInside * (0.5 + 0.5 * has);
-  vec3 rim = pal(h + 0.3) * (fres * 0.45 + vEdge * 0.45) * lamp;
+  vec3 rim = mix(pal(hL + 0.3), pal(hF + 0.3), K) * (fres * 0.45 + vEdge * 0.45) * lamp;
   rim *= mix(mix(1.0, 0.35, uInside), mix(1.0, 0.7, uInside), has);
   col += rim; alpha = max(alpha, (vEdge * 0.3 + fres * 0.15) * mix(mix(1.0, 0.35, uInside), 1.0, has));
   float age = uTime - vBirth;
-  col += vec3(1.0, 0.85, 0.7) * has * step(2.6, age) * exp(-max(age - 2.6, 0.0) * 1.8) * 0.7;   // a soft flash as it lands
-  col += vec3(1.0, 0.8, 0.6) * vFly * 2.5; alpha = max(alpha, vFly);                                 // bright while it falls
+  col += vec3(1.0, 0.85, 0.7) * has * step(2.6, age) * exp(-max(age - 2.6, 0.0) * 1.8) * 0.7 * live;   // a soft flash as it lands (not on the calm start screen)
+  col += vec3(1.0, 0.8, 0.6) * vFly * 2.5 * live; alpha = max(alpha, vFly);                                 // bright while it falls
   alpha = max(alpha, 0.16 * (1.0 - vGi)); col *= mix(1.0, mix(0.7, 0.45, has), sqrt(1.0 - vGi));   // loose pieces at the start: soft, not blinding
   // outside, the piece under the mouse lights up at once. Inside, the piece under your hand starts
   // unlit and glows brighter the longer you hold it (uGlowId); the one you just left fades out (uFadeId).
@@ -435,7 +442,13 @@ void main(){
   float gl = abs(vId - uGlowId) < 0.5 ? uHoverGlow : abs(vId - uFadeId) < 0.5 ? uFadeGlow : 0.0;
   float hk = max(hv, gl);
   if (hk > 0.001) { col = col * (1.0 + 0.5 * hv + 1.8 * gl) + vec3(0.25, 0.2, 0.18) * hk + vec3(1.0, 0.62, 0.78) * gl * gl * 0.9; alpha = max(alpha, hk * (0.75 + 0.25 * gl)); }
-  if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(vW.y * mix(0.7, 0.2, uInside)); }
+  // the floor's reflection. On the calm start screen a loose piece floating below the floor is not reflected up into
+  // the room: its reflection would land above the floor, where this brightening grows huge (a glaring white tile)
+  if (uMirror > 0.5) {
+    float my = mix(vW.y, min(vW.y, 0.0), K);
+    col *= mix(0.38, 0.8, uInside) * exp(my * mix(0.7, 0.2, uInside));
+    alpha *= mix(1.0, step(vW.y, 0.0), K);
+  }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
   // zoomed in on one piece: the rest fade away (to 0.1). Pieces with a photo start out almost opaque, so they
   // fade further, to about as faint as the empty pieces around them
@@ -890,6 +903,8 @@ function frame(now) {
   else if (wasActive && thr.pairs.length) updateThreadDisp();
   threads.visible = ease < 0.98;
   trailMat.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() / 900 * 16;
+  uniforms.uCalmLand.value = CONFIG.calmLanding === false ? 0 : 1;
+  trailMat.visible = !(intro.on && CONFIG.calmLanding !== false);   // no falling-star sparkle trails on the start screen
   updateTrails(t);
   zoom.tick(now);
   if (view.insideT < 0.5) view.ipitch *= Math.exp(-dt * 3);   // outside, the gaze levels again   // magnetic pull back into the house
