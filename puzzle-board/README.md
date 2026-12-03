@@ -107,7 +107,6 @@ gesture you are making; the QR code sits on the right.
 | `F` | fullscreen |
 | `R` | reset the view |
 | `C` | show or hide the small camera preview |
-| `H` | show or hide the gesture guide |
 | `D` | speed info (fps, pieces, draw calls, hand tracking) |
 | `X` / `Shift+X` | add 60 / 500 test pieces (only on screen, not saved) |
 

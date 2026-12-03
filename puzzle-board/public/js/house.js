@@ -1191,7 +1191,6 @@ addEventListener('keydown', e => {
   else if (k === 'r') { view.yaw = -0.5; view.pitch = 0.12; view.zoom = 1; view.insideT = 0; }
   else if (k === 'd') $('#debug').hidden = !$('#debug').hidden;
   else if (k === 'c') $('#cambubble').hidden = !$('#cambubble').hidden;
-  else if (k === 'h') $('#guide').hidden = !$('#guide').hidden;
   else if (k === 'x') addDemoPieces(e.shiftKey ? 300 : 60);
   else if (k === 'escape') { closeFocus(); closeSpot(); }
 });
@@ -1204,7 +1203,7 @@ let tracks = [], prev = new Map(), active = null, hint = '', stepStart = null, l
 const M = 0.1;
 const toScreen = t => ({ x: clamp(((1 - t.x) - M) / (1 - 2 * M), 0, 1), y: clamp((t.y - M) / (1 - 2 * M), 0, 1) });
 async function initHands() {
-  if (!CONFIG.gestures) { $('#guide').classList.add('nohands'); return; }
+  if (!CONFIG.gestures) return;
   try {
     const { startHands, G, PlayerLock } = await import('./hands.js');
     lock = new PlayerLock({ releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000 });
@@ -1325,7 +1324,6 @@ function doorLabel() {
   const t = ink.on ? 'Make a fist, then open, when you are done' : open ? 'Make a fist, then open, to go back'
     : ins ? 'Make a fist, then open, to step out' : 'Pinch, then open, to step inside';
   door.box.classList.toggle('inside', ins);
-  const g = $('#guide'); if (g.classList.contains('inside') !== view.insideT > 0.5) g.classList.toggle('inside', view.insideT > 0.5);   // inside / outside chip set
   // No round button any more, inside or out: pinching or making a fist on it fired by accident.
   // Two fists apart / together step in and out; the ✕ (hold a hand on it) closes a photo or a
   // QR code and finishes a drawing.
@@ -1397,7 +1395,7 @@ const smoothHands = (list, now) => new Map(list.map(t => {
   const sp = Math.hypot(r.x - q.x, r.y - q.y), k = clamp(0.18 + sp * 6, 0.18, 0.6);
   return [t.id, { x: q.x + (r.x - q.x) * k, y: q.y + (r.y - q.y) * k, t: now }];
 }));
-const clearGuide = () => { if (active !== null) { active = null; for (const el of document.querySelectorAll('#guide [data-g]')) el.classList.remove('on'); } };
+const clearGuide = () => { active = null; };   // `active`: what the hands are doing now (the gesture list that showed it is gone)
 // Nobody registered yet: everyone's hands are shown, but the only thing they can do is register
 // (hold up both open hands). On the start screen open hands still blow the loose pieces around.
 function registering(all, now, G) {
@@ -1594,7 +1592,7 @@ function onHands(tr, now, G) {
   doorGesture(doorC || cursor || (tracks.length === 1 ? next.get(tracks[0].id) : null), doorT ? isFist(doorT) : false, now);
   if (!cursor && pointerSource === 'hand') pointerNdc = null;
   prev = next;
-  if (mode !== active) { active = mode; for (const el of document.querySelectorAll('#guide [data-g]')) el.classList.toggle('on', el.dataset.g === mode); }
+  active = mode;
 }
 // D view: the active zone and every hand the camera sees. Green = main hand, blue = second hand,
 // red = ignored, with why (too small, outside zone, same side, size differs, too far, not the locked hand).
@@ -1758,9 +1756,6 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   preview = true;
   document.body.classList.add('preview');
   $('#qr').src = 'img/qr-preview.svg'; $('#url').textContent = 'preview · the board shows the real code';
-  const chips = { stir: 'Move the mouse to stir the pieces', grab: 'Drag to turn the house', step: 'Double-click or scroll to step inside',
-    look: 'Drag to look around · scroll to look up and down', open: 'Click a piece to open it', back: 'Double-click to step out' };
-  for (const [k, v] of Object.entries(chips)) $(`#guide [data-g="${k}"] span`).textContent = v;
   addDemoPieces(110);
 } else {
   await loadAll();

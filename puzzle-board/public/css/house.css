@@ -35,15 +35,6 @@ body:active { cursor: grabbing; }
   font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); pointer-events: none; }
 .view.inside { color: var(--cream); box-shadow: inset 0 0 0 1px rgba(255, 160, 200, 0.45); }
 
-.guide { position: fixed; z-index: 3; left: var(--edge); bottom: var(--edge); display: grid; gap: 6px; }
-.chip { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; width: max-content;
-  background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  font-size: clamp(10px, 1.15vmin, 12px); font-weight: 500; letter-spacing: 0.02em; color: var(--soft); transition: color 0.3s, box-shadow 0.3s, transform 0.35s; }
-.chip svg { width: 22px; height: 22px; padding: 3px; border-radius: 50%; color: #ffc7d6; background: rgba(255, 255, 255, 0.06); flex: none; }
-.chip.on { color: #fff; transform: translateX(4px); box-shadow: inset 0 0 0 1px rgba(255, 170, 210, 0.6), 0 0 24px rgba(255, 92, 154, 0.35); }
-.chip.on svg { background: var(--irid); color: #1d0a14; }
-.guide.nohands { display: none; }
-.guide:not(.inside) .chip[data-side="in"], .guide.inside .chip[data-side="out"] { display: none; }   /* outside / inside chip sets */
 
 .qr { position: fixed; z-index: 3; right: var(--edge); bottom: var(--edge); display: grid; justify-items: end; gap: 6px; text-align: right;
   transition: transform 0.4s cubic-bezier(.2, 1.4, .4, 1); }
@@ -96,13 +87,13 @@ body:active { cursor: grabbing; }
 .door.over .door-ring, .door-ring:hover, .begin.over .begin-ring, .begin-ring:hover { transform: scale(1.07);
   box-shadow: 0 0 0 9px rgba(255, 150, 200, 0.1), 0 0 0 10px rgba(255, 150, 200, 0.4), 0 0 50px rgba(255, 92, 154, 0.45); }
 .door.armed .door-ring { transform: scale(0.94); box-shadow: 0 0 0 9px rgba(255, 92, 154, 0.18), 0 0 0 11px rgba(255, 92, 154, 0.8), 0 0 70px rgba(255, 92, 154, 0.7); }
-body.intro .door, body.intro .guide, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
+body.intro .door, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
 /* the start screen shows only its question, circle and line (as in the Figma): the corner items wait until the house begins */
 body.intro .brand, body.intro .count, body.intro .qr, body.intro .cam { opacity: 0; visibility: hidden; pointer-events: none; }
 .brand, .count, .cam { transition: opacity 0.8s, visibility 0.8s; }
-.door, .guide, .view { transition: opacity 0.8s; }
-/* a piece is open (the piece screen or a photo): the gesture guide and the corner QR step aside */
-body.piece-open .guide, body.piece-open .qr { opacity: 0; pointer-events: none; }
+.door, .view { transition: opacity 0.8s; }
+/* a piece is open (the piece screen or a photo): the corner QR steps aside */
+body.piece-open .qr { opacity: 0; pointer-events: none; }
 .qr { transition: opacity 0.5s; }
 
 /* the start: loose pieces float across the room; hold up both open hands (or click the circle) and they gather into the house.
