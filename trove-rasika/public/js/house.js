@@ -1167,6 +1167,7 @@ const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), seen: pe
 // Rasika: the words on the start screen, and the label under the counter (from settings.js)
 if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
 if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
+intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);   // the size of the start screen's words and circle
 if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;
 // Rasika: hold up both open hands to begin. While the camera sees two open hands, the ring round the circle
 // fills (beginHandsTime seconds); when it closes, the house starts (the same as a click on the circle).

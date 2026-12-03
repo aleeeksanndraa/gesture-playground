@@ -23,6 +23,9 @@ export const SETTINGS = {
 
   // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
   landingHint: 'hold up both hands to begin',   // the small line under the circle
+  // how big the title, the hands circle and the small line are, compared with the Figma: 1 = the Figma size,
+  // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. They stay in the same places on the screen.
+  landingSize: 0.6,
   beginHandsTime: 1.5,   // seconds both open hands must be held up while the ring fills; then the house starts
   beginHandsLeave: 0.3,  // seconds the hands may drop out of view before the ring starts slipping back
   // true = the floating pieces on the start screen stay calm: no edges flaring up as they tumble, no sparkle

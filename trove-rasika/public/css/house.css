@@ -96,16 +96,16 @@ body.intro .brand, body.intro .count, body.intro .qr, body.intro .cam { opacity:
 /* the start: loose pieces float across the room; hold up both open hands (or click the circle) and they gather into the house.
    Laid out like the Figma frame 333-1513 (1331 × 800), scaled evenly to the window and centred: --lk = one Figma pixel. */
 .begin { position: fixed; inset: 0; z-index: 5; pointer-events: none; transition: opacity 0.9s 0.3s;
-  --lk: min(calc(100vw / 1331), calc(100vh / 800)); }
+  --lk: min(calc(100vw / 1331), calc(100vh / 800)); --ls: 1; }  /* --ls: the size setting (landingSize in settings.js) */
 .begin > * { position: absolute; left: 50%; margin: 0; transform: translate(-50%, -50%); }
 .begin-title { top: calc(50% + (211 - 400) * var(--lk)); white-space: nowrap; text-align: center;
-  font-family: var(--serif); font-style: normal; font-weight: 400; font-size: calc(70 * var(--lk)); letter-spacing: 0.01em; line-height: 1.2; color: #fff;
+  font-family: var(--serif); font-style: normal; font-weight: 400; font-size: calc(70 * var(--ls) * var(--lk)); letter-spacing: 0.01em; line-height: 1.2; color: #fff;
   text-shadow: 0 2px 24px rgba(40, 6, 20, 0.35); }
 .begin-hint { top: calc(50% + (585 - 400) * var(--lk)); white-space: nowrap; text-align: center;
-  font-family: var(--flex); font-weight: 400; font-size: max(12px, calc(24 * var(--lk))); letter-spacing: 0.01em; line-height: 1.2; color: rgba(255, 255, 255, 0.9);
+  font-family: var(--flex); font-weight: 400; font-size: max(11px, calc(24 * var(--ls) * var(--lk))); letter-spacing: 0.01em; line-height: 1.2; color: rgba(255, 255, 255, 0.9);
   text-shadow: 0 1px 14px rgba(40, 6, 20, 0.45); }
 /* the frosted glass circle (Figma: 208 px, a 20 % light grey fill) with a thin bright edge and the two hands inside */
-.begin-ring { top: calc(50% + (428 - 400) * var(--lk)); --s: calc(208 * var(--lk)); pointer-events: auto; animation: breathe 3.2s ease-in-out infinite;
+.begin-ring { top: calc(50% + (428 - 400) * var(--lk)); --s: calc(208 * var(--ls) * var(--lk)); pointer-events: auto; animation: breathe 3.2s ease-in-out infinite;
   background: rgba(217, 217, 217, 0.2); border: max(1px, calc(1.5 * var(--lk))) solid rgba(255, 240, 246, 0.7); }
 .begin-ring img { width: 52%; height: auto; display: block; pointer-events: none; }
 /* the progress ring: fills round the edge while both hands are held up */
