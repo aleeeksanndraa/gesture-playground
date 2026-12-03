@@ -939,6 +939,23 @@ function landingTouch() {
   if (best >= 0 && best !== landing.piece) clinkFor({ voxel: best });
   landing.piece = best;
 }
+// hands: every open hand plays the clink of the piece it reaches, on the start screen and outside the house, like the
+// mouse does (inside, the hand is the pointer, so the hover above plays it). Once per piece as the hand passes, not
+// again while it rests there; sound.js keeps the limits (how many at once, the smallest gap between clinks).
+const handPiece = new Map();
+function handTouch(list) {   // list: [{ id, x, y }] in screen pixels, one per open hand
+  if (!list.length) { handPiece.clear(); return; }
+  projectPieces();
+  const Rr = Math.max(14, innerHeight * 0.022), seen = new Set();   // about the size of a piece on screen
+  for (const h of list) {
+    seen.add(h.id);
+    let best = -1, bd = Rr;
+    for (let i = 0; i < N; i++) { const d = Math.hypot(scr[i * 2] - h.x, scr[i * 2 + 1] - h.y); if (d < bd) { bd = d; best = i; } }
+    if (best >= 0 && best !== handPiece.get(h.id)) clinkFor({ voxel: best });
+    handPiece.set(h.id, best);
+  }
+  for (const id of [...handPiece.keys()]) if (!seen.has(id)) handPiece.delete(id);
+}
 function updateHover() {
   if (!pointerNdc) { setHover(null); return; }
   // a resting pointer keeps its piece, so the highlight doesn't jump while the house moves
@@ -1375,6 +1392,7 @@ function registering(all, now, G) {
       const hc = next.get(h.id), hp = prev.get(h.id);
       if (hp && h.gesture === G.OPEN) { projectPieces(); pushAt(hp.x * innerWidth, hp.y * innerHeight, hc.x * innerWidth, hc.y * innerHeight); }
     }
+    handTouch(all.filter(h => h.gesture === G.OPEN).map(h => ({ id: h.id, x: next.get(h.id).x * innerWidth, y: next.get(h.id).y * innerHeight })));   // their clinks
     intro.ring.style.setProperty('--p', lock.progress);
     intro.el.classList.toggle('over', lock.progress > 0);
   }
@@ -1412,6 +1430,7 @@ function onHands(tr, now, G) {
       const hc = next.get(h.id), hp = prev.get(h.id);
       if (hp && isOpen(h)) { projectPieces(); pushAt(hp.x * innerWidth, hp.y * innerHeight, hc.x * innerWidth, hc.y * innerHeight); }
     }
+    handTouch(tracks.filter(isOpen).map(h => ({ id: h.id, x: next.get(h.id).x * innerWidth, y: next.get(h.id).y * innerHeight })));   // their clinks
     hint = t ? (intro.over ? 'keep it there' : 'hold your open hand on the circle') : '';
     prev = next; pick.key = null;
     clearGuide();
@@ -1469,6 +1488,7 @@ function onHands(tr, now, G) {
   const show = (m, h) => { if (!mode || rank[m] > rank[mode]) { mode = m; hint = h; } };
   if (!inside && !bothFists && !pulling) {
     let turned = false;
+    handTouch(tracks.filter(t => t !== doorT && isOpen(t)).map(t => ({ id: t.id, x: next.get(t.id).x * innerWidth, y: next.get(t.id).y * innerHeight })));   // open hands play the clinks of the pieces they reach
     for (const t of tracks) {
       const c = next.get(t.id), p = prev.get(t.id);
       if (t === doorT) { cursor = doorC; show('step', door.armed ? 'now open your hand' : 'make a fist, then open'); }
