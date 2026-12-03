@@ -10,7 +10,7 @@
 // then fades in. Inside the house it turns a little warmer and quieter. M mutes and unmutes (remembered
 // on this computer). It pauses while the browser tab is hidden. All the settings are in settings.js.
 //
-// The glass chimes: touching a tile (with the hand or the mouse) plays one soft glass chime, together with
+// The glass clicks: touching a tile (with the hand or the mouse) plays one soft glass click, together with
 // its glow, on a note from a calm scale in the same key, so chimes always sound good with the piano.
 
 const NOTES = { C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4, F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11 };
@@ -72,8 +72,8 @@ export function createSound(C) {
     const send = ctx.createGain(); send.gain.value = 0.55; music.connect(send).connect(reverb);
     // the glass chimes: their own volume (a little quieter inside) → (dry + the same airy reverb)
     chimes = ctx.createGain(); chimes.gain.value = chimeVol();
-    const cDry = ctx.createGain(); cDry.gain.value = 0.8; chimes.connect(cDry).connect(master);
-    const cSend = ctx.createGain(); cSend.gain.value = 0.6; chimes.connect(cSend).connect(reverb);
+    const cDry = ctx.createGain(); cDry.gain.value = 1; chimes.connect(cDry).connect(master);
+    const cSend = ctx.createGain(); cSend.gain.value = 0.22;   // only a little reverb: a long tail makes glass sound like a bell chimes.connect(cSend).connect(reverb);
   }
 
   // ---------- one soft felt-piano note ----------
@@ -165,21 +165,32 @@ export function createSound(C) {
   })();
   const ringing = [], recent = [], lastByTile = new Map();
   let lastChime = 0;
+  // a soft glass click: a tiny tap where the glass touches, and a short, light "tink" that is gone in a moment
+  let tap = null;
   function glass(t, midi, level) {
-    const f = 440 * Math.pow(2, (midi - 69) / 12), ring = clamp(C.chimeRing ?? 2, 0.5, 5);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.3; lp.frequency.value = clamp(C.chimeSoftness ?? 3200, 600, 12000);
+    const f = 440 * Math.pow(2, (midi - 69) / 12), ring = clamp(C.chimeRing ?? 0.35, 0.08, 2);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = clamp(C.chimeSoftness ?? 5000, 1500, 12000);
     lp.connect(chimes);
-    // a few pure tones, like glass: the base tone rings longest, the higher ones fade much faster
-    for (const [ratio, amp, life] of [[1, 1, 1], [2.76, 0.32, 0.3], [5.4, 0.1, 0.12]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f * ratio; o.detune.value = ratio === 1 ? 0 : 3;
-      const peak = amp * level * 0.18, tau = ring * life / 4;               // ~4 time constants: fades to near silence
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(peak, t + 0.01);                       // a soft 10 ms touch
-      g.gain.setTargetAtTime(0, t + 0.01, tau);
-      o.connect(g).connect(lp); o.start(t); o.stop(t + ring * life + 0.3);
+    // the tap: a few milliseconds of soft noise, tuned to the glass
+    if (!tap) {
+      const n = Math.round(ctx.sampleRate * 0.02); tap = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = tap.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.0025)) * Math.min(1, i / 24);
     }
-    ringing.push(t + ring * 0.75);
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), tg = ctx.createGain();
+    src.buffer = tap; bp.type = 'bandpass'; bp.frequency.value = Math.min(9000, f * 2.2); bp.Q.value = 1.2; tg.gain.value = level * 0.1;
+    src.connect(bp).connect(tg).connect(lp); src.start(t);
+    // the tink: a few short tones that aren't in tune with each other (that's what makes it glass, not a bell),
+    // the higher ones gone even faster
+    for (const [ratio, amp, life] of [[1, 1, 1], [2.32, 0.45, 0.45], [4.25, 0.2, 0.25], [6.63, 0.08, 0.15]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f * ratio;
+      const peak = amp * level * 0.14, tau = ring * life / 4;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.002);                      // a quick but soft touch
+      g.gain.setTargetAtTime(0, t + 0.002, tau);
+      o.connect(g).connect(lp); o.start(t); o.stop(t + ring * life + 0.2);
+    }
+    ringing.push(t + ring * 0.6);
   }
   // a tile was touched: id (the same tile always gives the same note), height 0 (bottom) … 1 (top), side (its angle around the house)
   function touch(id, height, side) {

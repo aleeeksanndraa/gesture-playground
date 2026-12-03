@@ -89,13 +89,13 @@ export const SETTINGS = {
   soundTempo: 64,        // how slow the piano is, in beats per minute (50 = slower and more spacious, 80 = livelier)
   soundFadeIn: 4,        // seconds the music takes to fade in after your first click or key press
   soundStartMuted: true,  // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
-  // The glass chimes: one soft chime each time your hand (or the mouse) reaches a tile, together with its glow.
+  // The glass clicks: one soft glass "tink" each time your hand (or the mouse) reaches a tile, together with its glow.
   chimeVolume: 0.5,      // how loud the chimes are (0 = off, 1 = full); a little quieter inside the house
-  chimeSoftness: 3200,   // how soft the chime sounds: lower = softer and duller (2000), higher = brighter (5000)
-  chimeRing: 2,          // seconds a chime rings before it has faded away (1.5 = shorter, 2.5 = longer)
+  chimeSoftness: 5000,   // how soft the click sounds: lower = softer and duller (3500), higher = brighter and crisper (7000)
+  chimeRing: 0.35,       // seconds the click rings before it's gone (0.2 = a dry click, 0.6 = a little more ring)
   chimeScale: [0, 2, 4, 7, 9], // the notes chimes can use, in steps above the key's note ([0, 2, 4, 7, 9] = a calm five-note scale)
-  chimeLowest: 'G4',     // the lowest chime note (higher tiles give higher notes)
-  chimeHighest: 'D6',    // the highest chime note (keep it below about 'G6' so it never gets piercing)
+  chimeLowest: 'C6',     // the lowest note (higher tiles give higher notes)
+  chimeHighest: 'C7',    // the highest note (keep it below about 'E7' so it never gets piercing)
   chimeMaxAtOnce: 6,     // the most chimes that can ring at the same time
   chimeGap: 0.12,        // the smallest gap between two chimes, in seconds (quick sweeps also play quieter)
 
