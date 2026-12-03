@@ -176,9 +176,10 @@ export function createSound(C) {
     { name: 'beads', weight: 0.2, ratios: [1, 2.9, 5.2], amps: [1, 0.35, 0.12], lives: [1, 0.4, 0.2], ring: 0.35, tap: 0.14, octave: 12, soft: 1.1, twice: true },
     { name: 'bowl', weight: 0.2, ratios: [1, 2.71, 5.15], amps: [1, 0.3, 0.1], lives: [1, 0.4, 0.2], ring: 1.8, tap: 0.04, octave: -12, soft: 0.7 },
   ];
-  const vary = (a, b) => a + Math.random() * (b - a);
+  let vary = (a, b) => a + Math.random() * (b - a);
   let tap = null;
-  function glass(t, midi, level, voice) {
+  function glass(t, midi, level, voice, rnd = Math.random) {
+    vary = (a, b) => a + rnd() * (b - a);
     // every sound is a little different, like real glass: a slightly different ring, brightness and tone
     const f = 440 * Math.pow(2, (midi - 69) / 12), ring = clamp(C.chimeRing ?? 0.35, 0.08, 2) * voice.ring * vary(0.8, 1.25);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = clamp(C.chimeSoftness ?? 5000, 1500, 12000) * voice.soft * vary(0.85, 1.15);
@@ -204,31 +205,38 @@ export function createSound(C) {
     }
     ringing.push(t + ring * 0.6);
   }
-  // a tile was touched (id, its height 0 … 1, its side): sometimes a soft glass sound, never in a pattern
+  // Every piece has its own soft glass clink: its own note in the scale, its own kind of glass and its own
+  // little ring and brightness, chosen once from the piece's number, so the same piece always sounds the same
+  // and moving across the house plays the pieces one by one, each with its own sound.
+  const seeded = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const pieceSound = new Map();
+  function soundOf(id) {
+    if (pieceSound.has(id)) return pieceSound.get(id);
+    const r = seeded(id * 7919 + 13), n = chimeNotes.length;
+    let w = r() * VOICES.reduce((a, v) => a + v.weight, 0), voice = VOICES[0];
+    for (const v of VOICES) { w -= v.weight; if (w <= 0) { voice = v; break; } }
+    let midi = chimeNotes[Math.floor(r() * n)] + voice.octave;
+    if (midi > chimeNotes[n - 1] + 2 || midi < chimeNotes[0] - 12) midi -= voice.octave;     // never too high or too low
+    const own = { midi, voice, seed: Math.floor(r() * 1e9), level: 0.75 + r() * 0.25 };
+    pieceSound.set(id, own); return own;
+  }
+  // a piece was touched (id, its height 0 … 1, its side): play its own clink
   function touch(id, height, side) {
     if (!ctx || muted || document.hidden || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    if (now - (lastByTile.get(id) ?? -9) < 1) return;                        // the same tile again so soon: stay quiet
+    if (now - (lastByTile.get(id) ?? -9) < 0.5) return;                      // the hand flickering on a piece's edge: once is enough
     lastByTile.set(id, now);
-    if (Math.random() > clamp(C.chimeChance ?? 0.5, 0, 1)) return;           // only some touches make a sound
+    if (Math.random() > clamp(C.chimeChance ?? 1, 0, 1)) return;
     while (ringing.length && ringing[0] < now) ringing.shift();
     if (ringing.length >= Math.max(1, C.chimeMaxAtOnce ?? 6)) return;        // never too many at once
-    const t = Math.max(now + vary(0.005, 0.09), lastChime + clamp(C.chimeGap ?? 0.3, 0, 2));   // a little loose in time, like real glass
-    if (t - now > 0.4) return;                                              // a fast sweep: skip rather than pile up
-    while (recent.length && recent[0] < now - 1.5) recent.shift();
+    const t = Math.max(now + 0.005, lastChime + clamp(C.chimeGap ?? 0.08, 0, 2));
+    if (t - now > 0.3) return;                                              // a very fast sweep: skip rather than pile up
+    while (recent.length && recent[0] < now - 1) recent.shift();
     recent.push(now);
-    const busy = recent.length >= 3 ? 0.6 : recent.length === 2 ? 0.8 : 1;    // quick touches in a row are quieter
-    // the note: anywhere in the scale (not stepping up or down in a pattern), never one of the last two
-    const n = chimeNotes.length, options = [...Array(n).keys()].filter(k => !recentNotes.includes(k));
-    const i = options[Math.floor(Math.random() * options.length)] ?? 0;
-    recentNotes.push(i); if (recentNotes.length > Math.min(2, n - 1)) recentNotes.shift();
-    // the sound: one of the glass voices, chosen at random (by weight)
-    let w = Math.random() * VOICES.reduce((a, v) => a + v.weight, 0), voice = VOICES[0];
-    for (const v of VOICES) { w -= v.weight; if (w <= 0) { voice = v; break; } }
-    const hi = chimeNotes[n - 1], lo = chimeNotes[0];
-    let midi = chimeNotes[i] + voice.octave; if (midi > hi + 2 || midi < lo - 12) midi = chimeNotes[i];   // never too high or too low
+    const busy = recent.length >= 5 ? 0.55 : recent.length >= 3 ? 0.75 : 1;  // a quick sweep plays softer
+    const own = soundOf(id);
     lastChime = t;
-    glass(t, midi, busy * vary(0.6, 1), voice);
+    glass(t, own.midi, busy * own.level, own.voice, seeded(own.seed));     // the piece's own sound, the same every time
   }
 
   // the level the master should be at right now

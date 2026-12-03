@@ -89,17 +89,17 @@ export const SETTINGS = {
   soundTempo: 64,        // how slow the piano is, in beats per minute (50 = slower and more spacious, 80 = livelier)
   soundFadeIn: 4,        // seconds the music takes to fade in after your first click or key press
   soundStartMuted: true,  // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
-  // The glass sounds: when your hand (or the mouse) reaches a tile, sometimes one soft glass sound plays, together
-  // with its glow. Each one is chosen at random: a small glass tink, a wine-glass rim, two glass beads or a glass bowl.
+  // The glass clinks: every piece has its own soft glass clink (its own note and kind of glass: a small glass
+  // tink, a wine-glass rim, two glass beads or a glass bowl), played when your hand (or the mouse) reaches it.
   chimeVolume: 0.25,     // how loud the glass sounds are (0 = off, 1 = full); a little quieter inside
-  chimeChance: 0.5,      // how many touches make a sound (1 = every touch, 0.5 = about half, 0.25 = only now and then)
+  chimeChance: 1,        // how many touches make a sound (1 = every piece you touch, 0.5 = about half)
   chimeSoftness: 5000,   // how soft they sound: lower = softer and duller (3500), higher = brighter and crisper (7000)
   chimeRing: 0.35,       // how long they ring, in seconds (the wine glass and the bowl ring about twice as long)
   chimeScale: [0, 2, 4, 5, 7, 9, 11], // the notes they use, in steps above the key's note: the C major scale (with soundKey 'C')
   chimeLowest: 'G5',     // the lowest note (the bowl sounds an octave lower)
   chimeHighest: 'D7',    // the highest note (keep it below about 'E7' so it never gets piercing)
   chimeMaxAtOnce: 6,     // the most glass sounds ringing at the same time
-  chimeGap: 0.3,         // the smallest gap between two glass sounds, in seconds (bigger = fewer, more spacious)
+  chimeGap: 0.08,        // the smallest gap between two clinks, in seconds (bigger = fewer in a quick sweep)
 
   // ── Moving around: pinch, drag, open ───────────────────────────────────────
   turnSpeed: 1,          // how fast the view turns when you drag a pinch (1 = the same as dragging the mouse)
