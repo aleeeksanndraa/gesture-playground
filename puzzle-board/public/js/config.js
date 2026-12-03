@@ -10,6 +10,7 @@ export const CONFIG = {
   // how big the question, the hands circle and the small line are, compared with the Figma: 1 = the Figma size,
   // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
   landingSize: 0.6,
+  counterLabel: 'Stories shared',   // the small label under the number in the top right corner (written as it shows)
   // true = the floating pieces on the start screen stay calm: nothing lights up or flickers by itself (no edges flaring
   // as they tumble, no sliding glint, no flicker or shimmer, no flash, no falling-star sparkle trails). They keep their
   // resting glass look and slow floating; touching them still makes them glow. false = the old live light, to compare.

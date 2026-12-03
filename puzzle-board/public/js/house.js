@@ -1243,6 +1243,7 @@ const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), since: 0
 // the words and the size of the start screen (from config.js)
 if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
 if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
+if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;   // the label under the number, top right
 intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
 function beginHouse() {
   if (!intro.on) return;
