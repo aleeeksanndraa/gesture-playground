@@ -89,15 +89,17 @@ export const SETTINGS = {
   soundTempo: 64,        // how slow the piano is, in beats per minute (50 = slower and more spacious, 80 = livelier)
   soundFadeIn: 4,        // seconds the music takes to fade in after your first click or key press
   soundStartMuted: true,  // true = start silent until you press M. Once you've pressed M, this computer remembers your choice.
-  // The glass clicks: one soft glass "tink" each time your hand (or the mouse) reaches a tile, together with its glow.
-  chimeVolume: 0.25,     // how loud the clicks are (0 = off, 1 = full; 0.25 = half of the first version); a little quieter inside
-  chimeSoftness: 5000,   // how soft the click sounds: lower = softer and duller (3500), higher = brighter and crisper (7000)
-  chimeRing: 0.35,       // seconds the click rings before it's gone (0.2 = a dry click, 0.6 = a little more ring)
-  chimeScale: [0, 2, 4, 7, 9], // the notes chimes can use, in steps above the key's note ([0, 2, 4, 7, 9] = a calm five-note scale)
-  chimeLowest: 'G5',     // the lowest note; each click picks a new note between these two, never one of the last few
+  // The glass sounds: when your hand (or the mouse) reaches a tile, sometimes one soft glass sound plays, together
+  // with its glow. Each one is chosen at random: a small glass tink, a wine-glass rim, two glass beads or a glass bowl.
+  chimeVolume: 0.25,     // how loud the glass sounds are (0 = off, 1 = full); a little quieter inside
+  chimeChance: 0.5,      // how many touches make a sound (1 = every touch, 0.5 = about half, 0.25 = only now and then)
+  chimeSoftness: 5000,   // how soft they sound: lower = softer and duller (3500), higher = brighter and crisper (7000)
+  chimeRing: 0.35,       // how long they ring, in seconds (the wine glass and the bowl ring about twice as long)
+  chimeScale: [0, 2, 4, 5, 7, 9, 11], // the notes they use, in steps above the key's note: the C major scale (with soundKey 'C')
+  chimeLowest: 'G5',     // the lowest note (the bowl sounds an octave lower)
   chimeHighest: 'D7',    // the highest note (keep it below about 'E7' so it never gets piercing)
-  chimeMaxAtOnce: 6,     // the most chimes that can ring at the same time
-  chimeGap: 0.12,        // the smallest gap between two chimes, in seconds (quick sweeps also play quieter)
+  chimeMaxAtOnce: 6,     // the most glass sounds ringing at the same time
+  chimeGap: 0.3,         // the smallest gap between two glass sounds, in seconds (bigger = fewer, more spacious)
 
   // ── Moving around: pinch, drag, open ───────────────────────────────────────
   turnSpeed: 1,          // how fast the view turns when you drag a pinch (1 = the same as dragging the mouse)

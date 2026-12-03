@@ -10,7 +10,7 @@
 // then fades in. Inside the house it turns a little warmer and quieter. M mutes and unmutes (remembered
 // on this computer). It pauses while the browser tab is hidden. All the settings are in settings.js.
 //
-// The glass clicks: touching a tile (with the hand or the mouse) plays one soft glass click, together with
+// The glass sounds: touching a tile (with the hand or the mouse) sometimes plays one soft glass sound, together with
 // its glow, on a note from a calm scale in the same key, so chimes always sound good with the piano.
 
 const NOTES = { C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4, F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11 };
@@ -165,61 +165,70 @@ export function createSound(C) {
   })();
   const ringing = [], recent = [], recentNotes = [], lastByTile = new Map();
   let lastChime = 0;
-  // a soft glass click: a tiny tap where the glass touches, and a short, light "tink" that is gone in a moment
+  // A few different soft glass sounds, picked at random for each touch:
+  //   tink — a small glass tapped lightly · wine — the rim of a wine glass, almost a pure tone, a little longer
+  //   beads — two glass beads touching, a tiny double click · bowl — a small glass bowl, lower and rounder
+  // ratios: the glass's tones (not in tune with each other, that's what makes it glass and not a bell),
+  // amps: how loud each is, lives: how long each rings (the higher ones fade faster)
+  const VOICES = [
+    { name: 'tink', weight: 0.35, ratios: [1, 2.32, 4.25, 6.63], amps: [1, 0.45, 0.2, 0.08], lives: [1, 0.45, 0.25, 0.15], ring: 1, tap: 0.09, octave: 0, soft: 1 },
+    { name: 'wine', weight: 0.25, ratios: [1, 2.74], amps: [1, 0.14], lives: [1, 0.3], ring: 2.2, tap: 0.025, octave: 0, soft: 0.8 },
+    { name: 'beads', weight: 0.2, ratios: [1, 2.9, 5.2], amps: [1, 0.35, 0.12], lives: [1, 0.4, 0.2], ring: 0.35, tap: 0.14, octave: 12, soft: 1.1, twice: true },
+    { name: 'bowl', weight: 0.2, ratios: [1, 2.71, 5.15], amps: [1, 0.3, 0.1], lives: [1, 0.4, 0.2], ring: 1.8, tap: 0.04, octave: -12, soft: 0.7 },
+  ];
+  const vary = (a, b) => a + Math.random() * (b - a);
   let tap = null;
-  function glass(t, midi, level) {
-    // every click is a little different, like real glass: a slightly different ring, brightness and tone
-    const vary = (a, b) => a + Math.random() * (b - a);
-    const f = 440 * Math.pow(2, (midi - 69) / 12), ring = clamp(C.chimeRing ?? 0.35, 0.08, 2) * vary(0.8, 1.25);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = clamp(C.chimeSoftness ?? 5000, 1500, 12000) * vary(0.85, 1.15);
+  function glass(t, midi, level, voice) {
+    // every sound is a little different, like real glass: a slightly different ring, brightness and tone
+    const f = 440 * Math.pow(2, (midi - 69) / 12), ring = clamp(C.chimeRing ?? 0.35, 0.08, 2) * voice.ring * vary(0.8, 1.25);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = clamp(C.chimeSoftness ?? 5000, 1500, 12000) * voice.soft * vary(0.85, 1.15);
     lp.connect(chimes);
-    // the tap: a few milliseconds of soft noise, tuned to the glass
-    if (!tap) {
+    if (!tap) {                                                               // a few milliseconds of soft noise: the touch
       const n = Math.round(ctx.sampleRate * 0.02); tap = ctx.createBuffer(1, n, ctx.sampleRate);
       const d = tap.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.0025)) * Math.min(1, i / 24);
     }
-    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), tg = ctx.createGain();
-    src.buffer = tap; bp.type = 'bandpass'; bp.frequency.value = Math.min(9000, f * vary(1.8, 2.6)); bp.Q.value = 1.2; tg.gain.value = level * vary(0.06, 0.12);
-    src.connect(bp).connect(tg).connect(lp); src.start(t);
-    // the tink: a few short tones that aren't in tune with each other (that's what makes it glass, not a bell),
-    // the higher ones gone even faster
-    for (const [ratio, amp, life] of [[1, 1, 1], [2.32, 0.45, 0.45], [4.25, 0.2, 0.25], [6.63, 0.08, 0.15]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f * ratio * (ratio === 1 ? 1 : vary(0.985, 1.015));
-      const peak = amp * level * 0.14 * (ratio === 1 ? 1 : vary(0.7, 1.3)), tau = ring * life / 4;
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(peak, t + 0.002);                      // a quick but soft touch
-      g.gain.setTargetAtTime(0, t + 0.002, tau);
-      o.connect(g).connect(lp); o.start(t); o.stop(t + ring * life + 0.2);
+    const hits = voice.twice ? [[0, 1], [vary(0.025, 0.05), vary(0.4, 0.65)]] : [[0, 1]];   // beads touch twice
+    for (const [dt, k] of hits) {
+      const at = t + dt, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), tg = ctx.createGain();
+      src.buffer = tap; bp.type = 'bandpass'; bp.frequency.value = Math.min(9000, f * vary(1.8, 2.6)); bp.Q.value = 1.2; tg.gain.value = level * k * voice.tap * vary(0.7, 1.3);
+      src.connect(bp).connect(tg).connect(lp); src.start(at);
+      voice.ratios.forEach((ratio, j) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f * ratio * (j === 0 ? 1 : vary(0.985, 1.015));
+        const peak = voice.amps[j] * level * k * 0.14 * (j === 0 ? 1 : vary(0.7, 1.3)), tau = ring * voice.lives[j] / 4;
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(peak, at + 0.002);                   // a quick but soft touch
+        g.gain.setTargetAtTime(0, at + 0.002, tau);
+        o.connect(g).connect(lp); o.start(at); o.stop(at + ring * voice.lives[j] + 0.2);
+      });
     }
     ringing.push(t + ring * 0.6);
   }
-  // a tile was touched: id (the same tile always gives the same note), height 0 (bottom) … 1 (top), side (its angle around the house)
+  // a tile was touched (id, its height 0 … 1, its side): sometimes a soft glass sound, never in a pattern
   function touch(id, height, side) {
     if (!ctx || muted || document.hidden || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    if (now - (lastByTile.get(id) ?? -9) < 0.6) return;                      // the hand flickering on a tile's edge: once is enough
+    if (now - (lastByTile.get(id) ?? -9) < 1) return;                        // the same tile again so soon: stay quiet
     lastByTile.set(id, now);
+    if (Math.random() > clamp(C.chimeChance ?? 0.5, 0, 1)) return;           // only some touches make a sound
     while (ringing.length && ringing[0] < now) ringing.shift();
     if (ringing.length >= Math.max(1, C.chimeMaxAtOnce ?? 6)) return;        // never too many at once
-    const t = Math.max(now + 0.005, lastChime + clamp(C.chimeGap ?? 0.12, 0, 1));
-    if (t - now > 0.35) return;                                             // a fast sweep: skip rather than pile up
-    while (recent.length && recent[0] < now - 1.2) recent.shift();
+    const t = Math.max(now + vary(0.005, 0.09), lastChime + clamp(C.chimeGap ?? 0.3, 0, 2));   // a little loose in time, like real glass
+    if (t - now > 0.4) return;                                              // a fast sweep: skip rather than pile up
+    while (recent.length && recent[0] < now - 1.5) recent.shift();
     recent.push(now);
     const busy = recent.length >= 3 ? 0.6 : recent.length === 2 ? 0.8 : 1;    // quick touches in a row are quieter
-    // the note: a new one each time, never one of the last few, mostly a small step from the last one (so it
-    // sounds like a gentle, wandering run), leaning a little higher for higher tiles
-    const n = chimeNotes.length, lean = clamp(height, 0, 1) * (n - 1);
-    const from = recentNotes.length ? recentNotes[recentNotes.length - 1] : Math.round(lean);
-    let options = [];
-    for (let k = 0; k < n; k++) if (!recentNotes.includes(k) && Math.abs(k - from) <= 3) options.push(k);
-    if (!options.length) options = [...Array(n).keys()].filter(k => k !== from);
-    const weigh = k => 1 / (1 + Math.abs(k - lean) * 0.35);
-    let sum = options.reduce((a, k) => a + weigh(k), 0), pickAt = Math.random() * sum, i = options[0];
-    for (const k of options) { pickAt -= weigh(k); if (pickAt <= 0) { i = k; break; } }
-    recentNotes.push(i); if (recentNotes.length > Math.min(3, n - 2)) recentNotes.shift();
+    // the note: anywhere in the scale (not stepping up or down in a pattern), never one of the last two
+    const n = chimeNotes.length, options = [...Array(n).keys()].filter(k => !recentNotes.includes(k));
+    const i = options[Math.floor(Math.random() * options.length)] ?? 0;
+    recentNotes.push(i); if (recentNotes.length > Math.min(2, n - 1)) recentNotes.shift();
+    // the sound: one of the glass voices, chosen at random (by weight)
+    let w = Math.random() * VOICES.reduce((a, v) => a + v.weight, 0), voice = VOICES[0];
+    for (const v of VOICES) { w -= v.weight; if (w <= 0) { voice = v; break; } }
+    const hi = chimeNotes[n - 1], lo = chimeNotes[0];
+    let midi = chimeNotes[i] + voice.octave; if (midi > hi + 2 || midi < lo - 12) midi = chimeNotes[i];   // never too high or too low
     lastChime = t;
-    glass(t, chimeNotes[i], busy * (0.8 + Math.random() * 0.2));
+    glass(t, midi, busy * vary(0.6, 1), voice);
   }
 
   // the level the master should be at right now
@@ -273,7 +282,7 @@ export function createSound(C) {
   // for testing: write the music for the next `seconds` straight away (used to render it offline)
   function writeAhead(seconds) { const end = ctx.currentTime + seconds; while (nextBeat < end) { writeBeat(nextBeat, beatNo); beatNo++; nextBeat += beat(); } }
 
-  return { setInside, setMuted, touch, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _master: () => master, _writeAhead: writeAhead, _glass: (t, m, l) => glass(t, m, l), _notes: () => chimeNotes };
+  return { setInside, setMuted, touch, isMuted: () => muted, started: () => !!ctx, _ctx: () => ctx, _master: () => master, _writeAhead: writeAhead, _glass: (t, m, l, v = 0) => glass(t, m, l, VOICES[v]), _notes: () => chimeNotes };
 }
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, +v || 0)); }
