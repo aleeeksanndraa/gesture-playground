@@ -47,7 +47,7 @@ export async function startHands(video, onHands, { maxHands = 2, filter = null }
   const schedule = () => 'requestVideoFrameCallback' in HTMLVideoElement.prototype
     ? video.requestVideoFrameCallback(step) : requestAnimationFrame(step);
   schedule();
-  stats.tracker = tracker;   // so a page can set tracker.palmCursor
+  stats.tracker = tracker;   // so a page can set tracker.palmCursor / tracker.tipCursor
   return stats;
 }
 
@@ -59,6 +59,7 @@ export async function startHands(video, onHands, { maxHands = 2, filter = null }
 // the picture) and within arm's reach of where the player was. When none of the player's hands
 // have been seen for `releaseMs`, the lock lets go and the next person can register.
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const sz = t => t.palmSize ?? t.scale;   // HandFilter's tilt-proof palm size when there is one
 export class PlayerLock {
   constructor({ holdMs = 1200, releaseMs = 15000 } = {}) {
     Object.assign(this, { holdMs, releaseMs, player: null, regKey: null, regSince: 0, progress: 0 });
@@ -73,12 +74,12 @@ export class PlayerLock {
 
   // Both open hands up, one left and one right, about the same size; the biggest (nearest) pair wins.
   #register(all, now, isOpen) {
-    const open = all.filter(t => isOpen(t) && t.scale);
+    const open = all.filter(t => isOpen(t) && sz(t));
     let best = null;
     for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++) {
       const a = open[i], b = open[j];
       if (a.hand && a.hand === b.hand) continue;
-      const small = Math.min(a.scale, b.scale), big = Math.max(a.scale, b.scale);
+      const small = Math.min(sz(a), sz(b)), big = Math.max(sz(a), sz(b));
       if (small / big < 0.6) continue;
       if (!best || small > best.small) best = { a, b, small };
     }
@@ -87,7 +88,7 @@ export class PlayerLock {
     if (key !== this.regKey) { this.regKey = key; this.regSince = now; }
     this.progress = Math.min(1, (now - this.regSince) / this.holdMs);
     if (this.progress < 1) return [];
-    const slot = t => ({ id: t.id, hand: t.hand, scale: t.scale, x: t.wrist.x, y: t.wrist.y });
+    const slot = t => ({ id: t.id, hand: t.hand, scale: sz(t), x: t.wrist.x, y: t.wrist.y });
     this.player = { slots: [slot(best.a), slot(best.b)], seen: now };
     this.#centre();
     return [best.a, best.b];
@@ -104,7 +105,7 @@ export class PlayerLock {
     // keep the hands we already know, unless the tracker jumped one of them onto someone else's hand
     for (const s of p.slots) {
       const t = s.id != null && all.find(t => t.id === s.id);
-      const r = t && t.scale ? t.scale / s.scale : 0;
+      const r = t && sz(t) ? sz(t) / s.scale : 0;
       if (t && r > 0.55 && r < 1.8) { mine.push(t); taken.add(t.id); this.#keep(s, t); }
       else s.id = null;
     }
@@ -114,9 +115,9 @@ export class PlayerLock {
       const reach = Math.max(0.3, p.scale * 10);
       let best = null, bestD = Infinity;
       for (const t of all) {
-        if (taken.has(t.id) || !t.scale) continue;
+        if (taken.has(t.id) || !sz(t)) continue;
         if (s.hand && t.hand && s.hand !== t.hand) continue;
-        const r = t.scale / s.scale, dd = dist(t.wrist, { x: p.cx, y: p.cy });
+        const r = sz(t) / s.scale, dd = dist(t.wrist, { x: p.cx, y: p.cy });
         if (r < 0.65 || r > 1.6 || dd > reach) continue;
         if (dd < bestD) { best = t; bestD = dd; }
       }
@@ -129,7 +130,7 @@ export class PlayerLock {
 
   #keep(s, t) {
     s.x = t.wrist.x; s.y = t.wrist.y;
-    s.scale = s.scale * 0.95 + t.scale * 0.05;   // follows slowly when the player steps closer or back
+    s.scale = s.scale * 0.95 + sz(t) * 0.05;   // follows slowly when the player steps closer or back
     if (!s.hand && t.hand) s.hand = t.hand;
   }
 }
@@ -146,7 +147,8 @@ export class PlayerLock {
 // `debug` keeps every hand and why it was kept or ignored, for the D view.
 export class HandFilter {
   static defaults = { numHands: 4, minHandSize: 0.05, zone: { left: 0.15, right: 0.85, top: 0.02, bottom: 0.98 },
-    secondSizeRatio: 0.65, secondMaxDistance: 7, lockReleaseMs: 1000, lockMaxJump: 2.5, lockSizeRatio: 0.6 };
+    secondSizeRatio: 0.65, secondMaxDistance: 10, secondLockedMaxDistance: 20, lockReleaseMs: 1000, lockMaxJump: 2.5, lockSizeRatio: 0.6,
+    lockedMinSizeRatio: 0.6, lockedZoneMargin: 0.08 };
   constructor(cfg = {}) {
     this.cfg = { ...HandFilter.defaults, ...cfg, zone: { ...HandFilter.defaults.zone, ...(cfg.zone || {}) } };
     this.numHands = this.cfg.numHands;
@@ -160,14 +162,23 @@ export class HandFilter {
     // distances in picture heights: x is stretched by the aspect ratio so a hand measures the same whichever way it's turned
     const gap = (a, b) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
     const ratio = (a, b) => Math.min(a, b) / Math.max(a, b);
+    // hand size that doesn't shrink when the hand tilts or turns (which it does as you reach to the side):
+    // measured in 3D (MediaPipe's z is depth, on the same scale as x), and the longer of the palm's
+    // length (wrist → middle knuckle) and its width (index → little-finger knuckle, scaled to a length)
+    const d3 = (a, b) => Math.hypot((a.x - b.x) * aspect, a.y - b.y, ((a.z || 0) - (b.z || 0)) * aspect);
+    const palm = lm => Math.max(d3(lm[0], lm[9]), d3(lm[5], lm[17]) * 1.3);
     const hands = tracks.filter(t => !t.lost && t.landmarks).map(t => {
-      const lm = t.landmarks;
-      return { t, x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2, size: gap(lm[0], lm[9]), side: t.hand, status: '' };
+      const lm = t.landmarks, size = palm(lm);
+      t.palmSize = size;   // PlayerLock compares hands with this too
+      return { t, x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2, size, side: t.hand, status: '' };
     });
+    // a hand that is already locked on is kept more easily than a new one is taken: it may get a bit
+    // smaller (lockedMinSizeRatio) and stray a bit outside the zone (lockedZoneMargin) before it is dropped
+    const lockedIds = new Set([L.main?.id, L.second?.id].filter(v => v != null));
     for (const h of hands) {
-      const sx = 1 - h.x;   // as seen on screen (the camera picture is mirrored)
-      if (h.size < c.minHandSize) h.status = 'too small';
-      else if (sx < z.left || sx > z.right || h.y < z.top || h.y > z.bottom) h.status = 'outside zone';
+      const sx = 1 - h.x, kept = lockedIds.has(h.t.id), m = kept ? c.lockedZoneMargin : 0;   // sx: as seen on screen (the camera picture is mirrored)
+      if (h.size < c.minHandSize * (kept ? c.lockedMinSizeRatio : 1)) h.status = 'too small';
+      else if (sx < z.left - m || sx > z.right + m || h.y < z.top - m || h.y > z.bottom + m) h.status = 'outside zone';
     }
     const ok = hands.filter(h => !h.status);
 
@@ -192,8 +203,10 @@ export class HandFilter {
     if (ref) {
       const rest = ok.filter(h => h !== main);
       if (L.second) {
+        // a second hand already locked on may move a full arm span away (pulling two fists apart, say):
+        // secondLockedMaxDistance, not the tighter secondMaxDistance used to pick a new one
         second = follow(L.second, rest);
-        if (second && (ratio(second.size, ref.size) < c.secondSizeRatio || gap(second, ref) > c.secondMaxDistance * ref.size)) second = null;
+        if (second && (ratio(second.size, ref.size) < c.secondSizeRatio || gap(second, ref) > c.secondLockedMaxDistance * ref.size)) second = null;
       } else {
         second = rest.filter(h => !why(h)).sort((a, b) => gap(a, ref) - gap(b, ref))[0] || null;
       }

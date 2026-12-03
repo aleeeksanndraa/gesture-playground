@@ -5,7 +5,7 @@ import * as THREE from './three.module.min.js';
 import { CONFIG } from './config.js';
 import { api } from './api.js';
 import { TOPICS, topicOf } from './topics.js';
-import { createZoom } from './zoom.js';   // the edit-piece menu for an empty place (bento boxes, hold-to-select)
+import { createPieceUI } from './pieceui.js';   // the piece screen for an empty place (title, draw, camera, undo, trash, QR)
 
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -287,38 +287,51 @@ const cardCanvas = document.createElement('canvas'); cardCanvas.width = cardCanv
 const cctx = cardCanvas.getContext('2d');
 const cardTex = new THREE.CanvasTexture(cardCanvas);
 cardTex.colorSpace = THREE.SRGBColorSpace; cardTex.minFilter = THREE.LinearMipmapLinearFilter; cardTex.anisotropy = 4;
+// the piece you are adding to (zoomed in): its photo and drawing, sharp, painted right onto the 3D piece.
+// The piece screen (js/pieceui.js) hands over its canvas, which covers 1.1 × the piece's body (tabs included).
+const focusTex = new THREE.CanvasTexture(document.createElement('canvas'));
+focusTex.colorSpace = THREE.SRGBColorSpace; focusTex.minFilter = THREE.LinearFilter; focusTex.generateMipmaps = false;
+function setFocusTexture(c) {
+  if (!c) { uniforms.uFocusHas.value = 0; return; }
+  if (focusTex.image !== c) { focusTex.image = c; focusTex.dispose(); }
+  focusTex.needsUpdate = true; uniforms.uFocusHas.value = 1;
+}
 
 const uniforms = {
   uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: P * 0.9 },
-  uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 }, uFocusId: { value: -1 }, uFocusFade: { value: 0 },
+  uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 }, uFocusId: { value: -1 }, uFocusFade: { value: 0 }, uFocusTex: { value: focusTex }, uFocusHas: { value: 0 }, uFocusFlip: { value: new THREE.Vector2() },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
 };
 const glassVert = `
 attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade;
-uniform float uMirror, uTime, uSize, uLift, uScatter, uGather;
+uniform float uMirror, uTime, uSize, uLift, uScatter, uGather, uFocusId, uFocusFade;
 varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 vec3 rot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
   // loose pieces breathe and drift a little
   float k = aLoose * aLoose;
+  // the piece the camera has zoomed onto holds perfectly still (no spin, bob, breathing or push), so it
+  // sits flat and exactly where the camera framed it; it eases back into motion as you zoom out
+  float still = 1.0 - (abs(float(gl_InstanceID) - uFocusId) < 0.5 ? uFocusFade : 0.0);
   // the start: every piece floats loose across the room until a hand gathers them into the house
   float gi = clamp(uGather * 1.7 - aSeed * 0.7, 0.0, 1.0); gi = gi * gi * (3.0 - 2.0 * gi);
-  vec3 bob = vec3(sin(uTime * 0.5 + aSeed * 40.0), sin(uTime * 0.7 + aSeed * 23.0), cos(uTime * 0.45 + aSeed * 31.0)) * (0.015 + k * 0.16);
+  vec3 bob = vec3(sin(uTime * 0.5 + aSeed * 40.0), sin(uTime * 0.7 + aSeed * 23.0), cos(uTime * 0.45 + aSeed * 31.0)) * (0.015 + k * 0.16) * still;
   // the house keeps coming apart and gathering again, in slow waves that roll up through it
   float wave = 0.5 + 0.5 * sin(uTime * 0.42 - aOff.y * 0.45 + aSeed * 1.2);
   float wave2 = 0.5 + 0.5 * sin(uTime * 0.17 + aOff.x * 0.25 + aSeed * 0.6);
-  float br = (pow(clamp(wave, 0.0, 1.0), 4.0) * (0.3 + aLoose) + pow(clamp(wave2, 0.0, 1.0), 8.0) * 0.6) * uScatter * 0.35;
+  float br = (pow(clamp(wave, 0.0, 1.0), 4.0) * (0.3 + aLoose) + pow(clamp(wave2, 0.0, 1.0), 8.0) * 0.6) * uScatter * 0.35 * still;
   // pieces your hand (or the mouse) brushed past fly off and drift back (simulated on the CPU)
-  vec3 push = aDisp * uScatter; float pf = length(push);
+  vec3 push = aDisp * uScatter * still; float pf = length(push);
   float sp = (uTime * 0.25 + aSeed * 6.0) * k * step(0.78, aLoose) + br * (aSeed - 0.5) * 3.0 + pf * (aSeed - 0.5) * 2.2;
   sp += sin(uTime * 0.12 + aSeed * 9.0) * 0.18 * uScatter;   // a slow tumble of each piece outside
+  sp *= still;
   vec3 lp = position * mix(1.0, 0.8, uScatter);            // smaller pieces, more air between them
   lp.xz = mat2(cos(sp), -sin(sp), sin(sp), cos(sp)) * lp.xz;
   lp.yz = mat2(cos(br * aSeed), -sin(br * aSeed), sin(br * aSeed), cos(br * aSeed)) * lp.yz;
   vec3 outDir = normalize(aOff - vec3(0.0, 2.2, 0.0) + 1e-3);
   // outside the house loosens: it opens up and every piece wanders slowly on its own path
-  vec3 home = aOff + (aOff - vec3(0.0, 2.2, 0.0)) * 0.24 * uScatter;
-  vec3 wander = vec3(sin(uTime * 0.08 + aSeed * 17.0), sin(uTime * 0.07 + aSeed * 29.0) * 0.6, cos(uTime * 0.075 + aSeed * 11.0)) * 0.14 * uScatter;
+  vec3 home = aOff + (aOff - vec3(0.0, 2.2, 0.0)) * 0.24 * uScatter * still;
+  vec3 wander = vec3(sin(uTime * 0.08 + aSeed * 17.0), sin(uTime * 0.07 + aSeed * 29.0) * 0.6, cos(uTime * 0.075 + aSeed * 11.0)) * 0.14 * uScatter * still;
   // a new piece arrives like a falling star: from far away, tumbling, then it settles into its place
   float age = uTime - aBirth, fl = age < 0.0 ? 0.0 : clamp(age / 2.6, 0.0, 1.0), ff = pow(1.0 - fl, 2.4) * step(0.0, aFly.y - 0.01);
   float fs = ff * (9.0 + aSeed * 6.0);
@@ -346,7 +359,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uBlur, uPhoto, uFade, uSolid, uFlick; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
+uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uBlur, uPhoto, uFade, uSolid, uFlick; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
 varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
@@ -368,7 +381,19 @@ void main(){
   float has = step(0.0, vCell);
   vec3 col = iri * mix(0.75, 0.22, uInside);     // an empty spot: iridescent glass outside, a faint ghost inside
   float alpha = mix(0.11, 0.03, uInside);
-  if (has > 0.5) {
+  // the piece you are adding to: the photo / drawing from the piece screen, on the glass itself. Only on
+  // the face towards you (the far face would show it mirrored through the glass), turned so it reads the
+  // way it was drawn (uFocusFlip: the piece's own axes against the camera's, worked out in choosePiece)
+  float focusPaint = abs(vId - uFocusId) < 0.5 && uFocusHas > 0.5 && gl_FrontFacing ? 1.0 : 0.0, focusA = 0.0;
+  float emptyFocus = 1.0 - step(0.0, vCell);   // the zoomed piece is an empty place (not one with a photo already)
+  if (focusPaint > 0.5) {
+    vec2 fuv = mix(vUv, 1.0 - vUv, uFocusFlip);
+    vec4 ft = texture2D(uFocusTex, clamp((fuv + 0.05) / 1.1, 0.0, 1.0));   // that canvas spans 1.1 × the body
+    col = mix(col, ft.rgb * mix(1.05, 0.95, uInside), ft.a);
+    alpha = mix(alpha, 0.97, ft.a);
+    has = ft.a; focusA = ft.a;   // lit like a piece with a photo where something is painted
+  }
+  if (has > 0.5 && focusPaint < 0.5) {
     vec2 cell = vec2(mod(vCell, uPer), uPer - 1.0 - floor(vCell / uPer));
     vec2 fuv = gl_FrontFacing ? vUv : vec2(1.0 - vUv.x, vUv.y);   // read the right way round from inside too
     vec3 photo = texture2D(uAtlas, (cell + clamp(fuv, 0.04, 0.96)) / uPer, uBlur).rgb;
@@ -410,7 +435,15 @@ void main(){
   if (hk > 0.001) { col = col * (1.0 + 0.5 * hv + 1.8 * gl) + vec3(0.25, 0.2, 0.18) * hk + vec3(1.0, 0.62, 0.78) * gl * gl * 0.9; alpha = max(alpha, hk * (0.75 + 0.25 * gl)); }
   if (uMirror > 0.5) { col *= mix(0.38, 0.8, uInside) * exp(vW.y * mix(0.7, 0.2, uInside)); }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
-  if (abs(vId - uFocusId) > 0.5) alpha *= 1.0 - 0.9 * uFocusFade;   // zoomed in on one piece: the rest fade away
+  // zoomed in on one piece: the rest fade away (to 0.1). Pieces with a photo start out almost opaque, so they
+  // fade further, to about as faint as the empty pieces around them
+  if (abs(vId - uFocusId) > 0.5) alpha *= (1.0 - 0.9 * uFocusFade) * mix(1.0, 0.08, uFocusFade * has);
+  // ... and that piece stays as it is: an empty place looks exactly like the other empty pieces inside the
+  // house (faint glass with glowing rims); a piece with a photo turns solid, so its photo reads clearly
+  else {
+    alpha = max(alpha, 0.85 * uFocusFade * (1.0 - emptyFocus));
+    col *= 1.0 + 1.0 * uFocusFade * emptyFocus * (1.0 - focusA);   // the active (empty) piece: about 10% brighter than the rest
+  }
   gl_FragColor = vec4(col * alpha, alpha);    // premultiplied, with a little extra glow
 }`;
 const glassMat = new THREE.ShaderMaterial({ vertexShader: glassVert, fragmentShader: glassFrag, uniforms,
@@ -686,9 +719,10 @@ async function onNewPiece(info) {
 // ---------- view: outside orbit ⇄ inside through the door ----------
 // pull / pullT: how far the two-fist move has got (0..1). Outside it brings the camera up to the
 // house, inside it backs the camera off towards the door, before you actually step in or out.
-const view = { fz: 0, fzT: 0, out: 0, outT: 0, fzAt: new THREE.Vector3(), ipitch: 0, yaw: -0.5, pitch: 0.12, inside: 0, insideT: 0, zoom: 1, vyaw: 0, turnHue: 0, pull: 0, pullT: 0 };
+const view = { fz: 0, fzT: 0, out: 0, outT: 0, fzAt: new THREE.Vector3(), fzN: new THREE.Vector3(0, 0, 1), fzRect: null, ipitch: 0, yaw: -0.5, pitch: 0.12, inside: 0, insideT: 0, zoom: 1, vyaw: 0, turnHue: 0, pull: 0, pullT: 0 };
 const clock0 = performance.now(), clock = () => (performance.now() - clock0) / 1000;
 const center = new THREE.Vector3(0, HOUSE_H * 0.5, 0);
+const _fzUp = new THREE.Vector3(), _fzRight = new THREE.Vector3(), _fzDest = new THREE.Vector3(), _fzLook = new THREE.Vector3();
 function frameCamera(dt) {
   view.inside += (view.insideT - view.inside) * (1 - Math.exp(-dt * 1.8));
   view.pull += (view.pullT - view.pull) * (1 - Math.exp(-dt * 7));
@@ -712,8 +746,16 @@ function frameCamera(dt) {
   const card = !$('#focus').hidden ? $('#focus') : null;   // the photo fades as you pull away
   if (card) { const o = view.out > 0.005 ? String(clamp(1 - view.out * 1.6, 0, 1)) : ''; if (card.style.opacity !== o) card.style.opacity = o; }
   if (fe > 1e-3) {
-    const dest = camera.position.clone().sub(view.fzAt).normalize().multiplyScalar(P * 1.45).add(view.fzAt);
-    camera.position.lerp(dest, fe); look.lerp(view.fzAt, fe);
+    // the camera faces the piece head-on (along its normal) and sits at the distance and offset that put
+    // the piece's body on view.fzRect (centre cx, cy and size S in px); without one, mid-screen
+    const R = view.fzRect || { cx: innerWidth / 2, cy: innerHeight / 2, S: innerHeight * 0.55 };
+    const tanH = Math.tan(THREE.MathUtils.degToRad(lerp(40, 62, ease) + 14 * pl * ease) / 2);
+    const d = P * 0.9 * innerHeight / (2 * tanH * R.S), wpp = 2 * d * tanH / innerHeight;   // distance; world units per pixel there
+    const n = view.fzN, up = _fzUp.set(0, 1, 0).addScaledVector(n, -n.y);
+    if (up.lengthSq() < 0.01) up.set(0, 0, -1); up.normalize();
+    const right = _fzRight.copy(n).negate().cross(up);   // the camera looks along -n
+    const dest = _fzDest.copy(view.fzAt).addScaledVector(n, d).addScaledVector(right, -(R.cx - innerWidth / 2) * wpp).addScaledVector(up, (R.cy - innerHeight / 2) * wpp);
+    camera.position.lerp(dest, fe); look.lerp(_fzLook.copy(dest).sub(n), fe);
   }
   uniforms.uFocusFade.value = fe; uniforms.uFocusId.value = view.fzV ?? -1;   // the other pieces fade away as you zoom in
   camera.lookAt(look);
@@ -981,21 +1023,28 @@ const spot = { v: null, timer: 0, closing: 0 };
   const d = stampOutline(80).map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`).join('');
   $('#spotPath').setAttribute('d', d + 'Z');
 }
-// Inside: choosing a piece (a fist held on it, or a click). A piece with a photo: the camera first zooms
-// up to it (the rest of the house fades), then the photo opens. An empty place: the edit-piece menu
-// opens (js/zoom.js), which brings the piece forward itself.
+// Inside: choosing a piece (a fist held on it, or a click). The camera zooms up to it, head-on, while the
+// rest of the house fades to 0.1: a piece with a photo then shows the photo (mid-screen), an empty place
+// opens the piece screen around it. Closing either one zooms back out (closeFocus / closeSpot).
 function choosePiece(v) {
   const slot = [...pieces.keys()].find(s => voxelOf(s) === v);
-  if (slot == null) { if (view.insideT > 0.5) openSpot(v); return; }
   const sl = slots[v]; view.fzAt.copy(sl.pos); view.fzAt.y += uniforms.uLift.value; view.fzT = 1; view.fzV = v;
+  view.fzN.set(0, 0, 1).applyQuaternion(sl.rot);   // the piece's face, turned towards the room
+  if (view.fzN.dot(_fzDest.set(0, 1.5, 0).sub(view.fzAt)) < 0) view.fzN.negate();
+  view.fzRect = slot == null ? zoom.frame() : null;   // an empty place: frame the piece where the piece screen wants it
+  { // which way the piece's own x and y run on screen once the camera faces it (for the painted photo / drawing)
+    const n = view.fzN, up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), right = n.clone().negate().cross(up);
+    const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(sl.rot), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(sl.rot);
+    uniforms.uFocusFlip.value.set(ax.dot(right) < 0 ? 1 : 0, ay.dot(up) < 0 ? 1 : 0);
+  }
   setTimeout(() => {
     if (view.insideT < 0.5) { view.fzT = 0; return; }
-    openFocus(pieces.get(slot));
+    if (slot != null) openFocus(pieces.get(slot)); else openSpot(v);
   }, 800);
 }
-// Choosing an empty place opens the edit-piece menu (js/zoom.js): draw on the piece, take a photo with
-// the webcam, or scan the QR code for this place. spot.v is the place while it is open (it keeps that place lit).
-const zoom = createZoom({
+// Zooming into an empty place opens the piece screen (js/pieceui.js) around the real 3D piece: draw on it,
+// take a photo with the webcam, or scan the QR code for this place. spot.v is the place while it is open.
+const zoom = createPieceUI({
   CONFIG, api, video: $('#cam'),
   outline: body => stampOutline(body).map(p => [p.x, p.y]),
   phoneUrl: () => phoneUrl,
@@ -1005,14 +1054,16 @@ const zoom = createZoom({
     try { await api.upload(c.toDataURL('image/jpeg', 0.86), { slot: redrawSlot != null ? redrawSlot : v, redraw: redrawSlot != null }); setCaption('Your piece is in the house', 4000); }
     catch { setCaption('Could not send the piece', 4000); }
   },
-  onClose: () => { spot.v = null; outline.visible = false; setHover(hover); },
+  onClose: () => { spot.v = null; outline.visible = false; view.fzT = 0; setHover(hover); },   // back out from the piece
+  onTexture: setFocusTexture,   // the photo / drawing, painted onto the 3D piece
 });
+// An empty place, zoomed in: the piece screen opens around the real piece. Its Close button, two fists
+// together or Esc finish (a drawing or webcam photo is sent into the house first).
 function openSpot(v) {
-  const sl = slots[v], at = sl.pos.clone(); at.y += uniforms.uLift.value; at.project(camera);
   spot.v = v; uniforms.uHover.value = v; outline.visible = false; setCaption('');
-  zoom.open(v, { x: (at.x * 0.5 + 0.5) * innerWidth, y: (0.5 - at.y * 0.5) * innerHeight });   // it comes towards you from its place in the wall
+  zoom.open(v);
 }
-function closeSpot() { if (zoom.isOpen()) zoom.close(); else { spot.v = null; setHover(hover); } }
+function closeSpot() { if (zoom.isOpen()) zoom.close(); else { spot.v = null; view.fzT = 0; setHover(hover); } }
 $('#spot').addEventListener('click', closeSpot);
 function closeFocus() {
   view.fzT = 0;   // back out from the piece
@@ -1041,8 +1092,9 @@ canvas.addEventListener('pointermove', e => {
   view.vyaw = -dx / innerWidth * 4 * 30;
 });
 canvas.addEventListener('pointerup', () => {
-  if (drag && drag.moved < 6 && hover) {
-    if (view.insideT > 0.5 && hover.voxel != null && $('#focus').hidden && spot.v == null) choosePiece(hover.voxel);
+  if (drag && drag.moved < 6 && spot.v != null && !zoom.isOpen()) closeSpot();   // zoomed in on an empty place: a click steps back out
+  else if (drag && drag.moved < 6 && hover) {
+    if (view.insideT > 0.5 && hover.voxel != null && $('#focus').hidden) choosePiece(hover.voxel);
     else if (hover.slot != null) openFocus(pieces.get(hover.slot));
   }
   drag = null; dragging = false;
@@ -1078,7 +1130,7 @@ addEventListener('keydown', e => {
   else if (k === 'c') $('#cambubble').hidden = !$('#cambubble').hidden;
   else if (k === 'h') $('#guide').hidden = !$('#guide').hidden;
   else if (k === 'x') addDemoPieces(e.shiftKey ? 300 : 60);
-  else if (k === 'escape') closeFocus();
+  else if (k === 'escape') { closeFocus(); closeSpot(); }
 });
 
 // ---------- hands ----------
@@ -1209,7 +1261,7 @@ function doorLabel() {
   // QR code and finishes a drawing.
   if (!door.box.hidden) door.box.hidden = true;
   if (door.box.dataset.t !== t) { door.box.dataset.t = t; $('#doorText').textContent = t; door.el.setAttribute('aria-label', t); }
-  const v = $('#view'), vt = !ins ? 'Outside view' : open ? '' : preview || !CONFIG.gestures ? 'Click a piece to choose it' : 'Move your hand to look around · hold a fist on a piece to open it';
+  const v = $('#view'), vt = !ins ? 'Outside view' : open ? '' : preview || !CONFIG.gestures ? 'Click a piece to choose it' : 'Left hand to look around · hold a fist on a piece to open it';
   if (v.textContent !== vt) { v.textContent = vt; v.hidden = !vt; }
 }
 // Inside: hold an open hand on a piece; a ring fills around it, then the piece is chosen.
@@ -1248,7 +1300,7 @@ function placePick() {
   // the chosen piece stays lit while the camera is up close, and dims with it on the way back
   if (!show && view.fzV != null && view.fz > 0.01) {
     if (U.uGlowId.value !== view.fzV) { U.uFadeId.value = U.uGlowId.value; U.uFadeGlow.value = U.uHoverGlow.value; U.uGlowId.value = view.fzV; }
-    U.uHoverGlow.value = Math.max(U.uHoverGlow.value, 0.4 * view.fz * view.fz * (3 - 2 * view.fz));   // soft, so the piece still reads behind the QR
+    U.uHoverGlow.value = Math.max(U.uHoverGlow.value, (spot.v != null ? 0.05 : 0.4) * view.fz * view.fz * (3 - 2 * view.fz));   // soft; barely any on an empty place, so the glass shows
   }
   outline.material.opacity = view.inside > 0.5 ? 0.25 + 0.7 * (show ? U.uHoverGlow.value : 0) : 0.95;
   if (!show) { if (!el.hidden) el.hidden = true; return; }
@@ -1265,6 +1317,9 @@ function placePick() {
   const t = pick.fired ? 'Piece selected' : has ? 'Open this piece?' : 'Add a piece here?';
   if ($('#pickText').textContent !== t) $('#pickText').textContent = t;
 }
+// which of the user's hands this is ('left' / 'right' / null). MediaPipe names hands as if the picture were
+// mirrored; the camera picture here isn't (CONFIG.cameraMirrored), so its 'Right' is the user's left hand.
+const handSide = label => !label ? null : CONFIG.cameraMirrored ? label.toLowerCase() : label === 'Right' ? 'left' : 'right';
 // smooth the hands: slow movements are steadied a lot, fast ones still follow quickly (no jitter, no lag)
 const smoothHands = (list, now) => new Map(list.map(t => {
   const r = toScreen(t), q = prev.get(t.id);
@@ -1295,7 +1350,9 @@ function registering(all, now, G) {
 function onHands(tr, now, G) {
   onHands.G = G;
   // the cursor sits on the palm centre (steady whatever the fingers do); only while drawing is it the fingertip
-  if (handStats?.tracker) handStats.tracker.palmCursor = !ink.on && !zoom.isOpen();
+  // the cursor: the palm centre in the house (steady whatever the fingers do); on the piece screen or while
+  // drawing it is always the index fingertip, so it doesn't jump between palm and finger as the hand flickers
+  if (handStats?.tracker) { const tip = ink.on || zoom.isOpen(); handStats.tracker.palmCursor = !tip; handStats.tracker.tipCursor = tip; }
   const all = tr.filter(t => !t.lost), wasLocked = lock.locked;
   const mine = lock.update(all, now, t => t.gesture === G.OPEN);
   if (wasLocked && !lock.locked && !intro.on) scatterHouse();   // the player left: back to the start for the next person
@@ -1308,6 +1365,7 @@ function onHands(tr, now, G) {
   const isFist = t => t.gesture === G.FIST || t.gesture === G.THUMBS;
   const isOpen = t => t.gesture === G.OPEN;
   const closedFist = isFist;
+  const userSide = t => handSide(t.hand);
   const inside = view.insideT > 0.5;
   let mode = null, cursor = null; hint = '';
   if (intro.on) {   // the start: hold an open hand on the circle
@@ -1432,7 +1490,8 @@ function onHands(tr, now, G) {
       for (const id of handOpen.keys()) if (!tracks.some(t => t.id === id)) handOpen.delete(id);
       const holder = clickHold && tracks.find(t => t.id === clickHold.id);
       if (clickHold && (!holder || !isFist(holder))) { clickHold = null; pick.hold = 0; }   // opened the hand (or lost it): cancelled
-      const aim = clickHold ? holder : aimFor(isOpen);   // the holding hand is the pointer while it holds
+      // the pointer: the holding hand while it holds; else preferably the right hand (the left one pans)
+      const aim = clickHold ? holder : aimFor(t => userSide(t) === 'right');
       aimId = aim.id;
       const c = next.get(aim.id);
       if (opened) {
@@ -1440,8 +1499,10 @@ function onHands(tr, now, G) {
         pickTick(null, now); chose = true; clickHold = null;
         mode = 'back'; hint = 'bring your fists together to go back';
       } else {
-        // open hand: pan towards where the hand is (left of the middle keeps panning left, and so on)
-        if (isOpen(aim)) { edgeSteer.x = lookRate(c.x - 0.5); edgeSteer.y = lookRate(c.y - 0.5); view.vyaw = 0; }
+        // only the LEFT hand moves the camera: open, it pans towards where it is (left of the middle keeps
+        // panning left, and so on). The right hand never moves it.
+        const looker = tracks.find(t => userSide(t) === 'left' && isOpen(t) && t !== holder);
+        if (looker) { const lc = next.get(looker.id); edgeSteer.x = lookRate(lc.x - 0.5); edgeSteer.y = lookRate(lc.y - 0.5); view.vyaw = 0; }
         cursor = c; pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true;   // aim: the piece under your hand
         const fist = isFist(aim);
         if (clickHold) {
@@ -1450,7 +1511,8 @@ function onHands(tr, now, G) {
         }
         pickTick(clickHold || pick.fired ? { voxel: pick.v, key: pick.key } : fist ? null : hover, now); chose = true;
         mode = fist || pick.key != null ? 'open' : 'look';
-        hint = pick.fired ? '' : clickHold ? 'keep your fist closed' : fist ? 'open your hand to look around' : edgeSteer.x || edgeSteer.y ? 'turning · bring your hand to the middle to stop' : pick.key != null ? 'hold your fist closed to open it' : 'move your hand away from the middle to look around';
+        hint = pick.fired ? '' : clickHold ? 'keep your fist closed' : edgeSteer.x || edgeSteer.y ? 'turning · bring your left hand to the middle to stop'
+          : pick.key != null ? 'hold your fist closed to open it' : looker ? 'move your left hand away from the middle to look around' : 'raise your left hand to look around';
       }
     }
   }
@@ -1479,7 +1541,7 @@ function drawFilterDebug(W, H, dpr) {
     const p = at(h.x, h.y), r = Math.max(10 * dpr, h.size / (1 - 2 * M) * H * 0.9), c = col[h.status] || '#ff5d6c';
     hctx.beginPath(); hctx.arc(p.x, p.y, r, 0, 7); hctx.lineWidth = 2 * dpr; hctx.strokeStyle = c; hctx.stroke();
     hctx.fillStyle = c; hctx.textAlign = 'center';
-    hctx.fillText(`${h.status}${h.side ? ' · ' + h.side.toLowerCase() : ''} · ${h.size.toFixed(3)}`, p.x, p.y + r + 4 * dpr);
+    hctx.fillText(`${h.status}${h.side ? ' · ' + handSide(h.side) + ' hand' : ''} · ${h.size.toFixed(3)}`, p.x, p.y + r + 4 * dpr);
   }
   hctx.restore();
 }
