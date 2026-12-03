@@ -6,6 +6,7 @@
 import { CONFIG } from './config.js';
 import { api } from './api.js';
 import { guessTopic, warmUp } from './classify.js';
+import { createPiece3D } from './piece3d.js';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -26,29 +27,9 @@ function stage(s) {
   $('#line').textContent = s === 'pick' ? words.line : s === 'chosen' ? words.chosen : words.sent;
 }
 
-// ---------- the glass piece: the same square stamp shape as in the house (js/house.js: STAMP, stampOutline) ----------
-const STAMP = { tab: { hw: 0.046, h: 0.039 }, notch: { hw: 0.046, h: 0.039 }, at: [0.128, 0.377, 0.622, 0.870], top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN' };
-function stampPoints(body) {                                         // the outline (y up) for a body of this width, centred on 0
-  const h = body / 2, pts = [], seg = 10;
-  const edge = (ax, ay, bx, by, kinds, rev) => {
-    const dx = (bx - ax) / body, dy = (by - ay) / body, nx = dy, ny = -dx;
-    const feats = STAMP.at.map((c, i) => ({ c: rev ? 1 - c : c, k: kinds[i] })).sort((p, q) => p.c - q.c);
-    pts.push([ax, ay]);
-    for (const { c, k } of feats) {
-      const f = k === 'T' ? STAMP.tab : STAMP.notch, sgn = k === 'T' ? 1 : -1;
-      for (let j = 0; j <= seg; j++) {
-        const th = (j / seg) * Math.PI, along = (c - f.hw * Math.cos(th)) * body, out = sgn * f.h * Math.sin(th) * body;
-        pts.push([ax + dx * along + nx * out, ay + dy * along + ny * out]);
-      }
-    }
-  };
-  edge(-h, -h, h, -h, STAMP.bottom, false); edge(h, -h, h, h, STAMP.right, true); edge(h, h, -h, h, STAMP.top, true); edge(-h, h, -h, -h, STAMP.left, false);
-  return pts;
-}
-const TILT = -4.84 * Math.PI / 180;                                  // tilted as in the Figma
+// ---------- the glass piece: the house's own piece, drawn live (js/piece3d.js, using js/glass.js) ----------
+const TILT = 4.84 * Math.PI / 180;                                   // tilted as in the Figma (anticlockwise)
 const BODY = 0.747;                                                  // the square body, as a part of the canvas (tabs and glow around it)
-function stampPath(S) { const p = new Path2D(), b = S * BODY; stampPoints(b).forEach(([x, y], i) => i ? p.lineTo(x, -y) : p.moveTo(x, -y)); p.closePath(); return p; }
-
 // the photo, cropped square (what the house shows)
 const clampPan = (v, m) => Math.max(-m, Math.min(m, v));
 function square(size) {
@@ -60,29 +41,10 @@ function square(size) {
   x.drawImage(img, -mx + clampPan(state.panX * size, mx), -my + clampPan(state.panY * size, my), w, h);
   return c;
 }
-// The glass of the "add a piece" screen (js/zoom.js): dark see-through glass with a faint iridescent film, a soft inner
-// glow along the edge and a thin iridescent rim, plus a pink glow around it. A chosen photo fills the piece.
-function drawPiece(canvas) {
-  const ctx = canvas.getContext('2d'), S = canvas.width, b = S * BODY, path = stampPath(S), px = S / canvas.getBoundingClientRect().width || 2.5;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, S, S);
-  ctx.translate(S / 2, S / 2); ctx.rotate(TILT);
-  const rim = ctx.createLinearGradient(-b / 2, -b / 2, b / 2, b / 2);
-  rim.addColorStop(0, '#ff9a62'); rim.addColorStop(0.4, '#ff5c9a'); rim.addColorStop(0.8, '#a77bff'); rim.addColorStop(1, '#6f9bff');
-  ctx.save(); ctx.shadowColor = 'rgba(255, 130, 190, 0.55)'; ctx.shadowBlur = 26 * px;
-  ctx.fillStyle = state.img ? '#1e0d14' : 'rgba(30, 13, 20, 0.7)'; ctx.fill(path); ctx.restore();
-  ctx.save(); ctx.clip(path);
-  if (state.img) { const big = Math.round(b * 1.1); ctx.drawImage(square(big), -big / 2, -big / 2, big, big); }
-  const film = ctx.createLinearGradient(-b / 2, -b / 2, b / 2, b / 2);
-  film.addColorStop(0, 'rgba(255, 217, 234, 0.1)'); film.addColorStop(0.5, 'rgba(255, 140, 188, 0.1)'); film.addColorStop(1, 'rgba(154, 107, 255, 0.1)');
-  ctx.fillStyle = film; ctx.fillRect(-S / 2, -S / 2, S, S);
-  ctx.filter = `blur(${(3 * px).toFixed(1)}px)`; ctx.globalAlpha = 0.25; ctx.lineWidth = 10 * px; ctx.strokeStyle = rim; ctx.stroke(path);   // the soft inner glow
-  ctx.restore();
-  ctx.lineWidth = 1.8 * px; ctx.strokeStyle = rim; ctx.stroke(path);                                                                    // the thin rim
-}
 const piece = $('#piece');
-const redraw = () => requestAnimationFrame(() => drawPiece(piece));
-addEventListener('resize', redraw);
-document.fonts?.ready.then(redraw);
+const glass = createPiece3D(piece, { body: BODY, tilt: TILT });
+// the photo in the glass is exactly the square that will be sent to the house
+const redraw = () => glass.setPhoto(state.img ? square(512) : null);
 
 // drag the photo inside the piece to choose what shows
 let drag = null;
