@@ -6,12 +6,12 @@
 // except for items marked `repeat` (Undo). A mouse click chooses at once. Reusable for every future
 // choice (starting the house, stepping in and out, choosing a piece).
 //
-// The menu follows the Figma design "Edit-piece menu-v2" (a 1280 × 800 frame, scaled evenly to the screen):
-//   the big glass stamp piece in the middle · left: "Take a picture" (the live camera and the shutter;
-//   after a photo the shutter becomes Retake) and "Upload a photo" (the QR code for this place) ·
-//   right: Close, "Draw" (the one gradient brush) and Undo · over the bottom edge of the piece: Done and Trash.
+// The menu follows the Figma design "Stories_Project", frame 309-1424 (1331 × 800, scaled evenly to the screen):
+//   the title and subtitle at the top centre · the big glass stamp piece in the middle ·
+//   left: the QR code for this place (scan it to send a photo from a phone) and below it Draw (the one gradient brush) ·
+//   right: Done at the top, Undo and Trash lower down. There is no close button: Esc closes (nothing is sent).
 // Drawing: choose Draw first, then drag the mouse on the piece (or pinch on the piece and move the pinched hand).
-// Choosing Draw again switches drawing off. The brush settings are in settings.js.
+// Choosing Draw again switches drawing off. The brush settings and the words are in settings.js.
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -48,7 +48,7 @@ export class HoldToSelect {
         else { it.p = Math.min(1, Math.max(0, (now - it.enter - S.grace * 1000) / (S.hold * 1000))); if (it.p >= 1) this.fire(it, now, false); }
       } else if (it.p > 0) it.p = Math.max(0, it.p - dt / 0.18);                                          // unwind quickly
       const p = it.show != null ? it.show : it.p;
-      const R = g.r + S.ringGap, C = 2 * Math.PI * R;
+      const R = g.r + S.ringGap * (S.ringK ?? 1), C = 2 * Math.PI * R;   // ringK: the gap shrinks with a smaller screen, so rings never touch
       it.ring.setAttribute('cx', g.x); it.ring.setAttribute('cy', g.y); it.ring.setAttribute('r', R);
       it.ring.setAttribute('transform', `rotate(-90 ${g.x} ${g.y})`);
       it.ring.setAttribute('stroke-dasharray', `${(p * C).toFixed(1)} ${C.toFixed(1)}`); it.ring.setAttribute('opacity', p > 0 ? 1 : 0);
@@ -129,40 +129,37 @@ function cover(ctx, src, w, h, mirror) {
   ctx.drawImage(src, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); ctx.restore(); return true;
 }
 
-// The icons, drawn exactly as in the Figma design (a 38 × 38 icon box; Done's is 44 × 44)
-const icon = (box, d, sw) => `<svg viewBox="0 0 ${box} ${box}"><path d="${d}" fill="none" stroke="url(#zmIconRim)" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// The icons, exactly as in the Figma design (white lines; the Done and Trash icon boxes are 30 × 30, Undo's 25 × 25,
+// the Draw squiggle sits in the whole 60 × 60 button)
+const icon = (box, d, sw, op = 1) => `<svg viewBox="0 0 ${box} ${box}"><path d="${d}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICONS = {
-  trash: icon(38, 'M8.7 11.05h20.58M15.03 11.05V8.2h7.92v2.85M11.87 11.05l1.42 19h11.4l1.43-19M16.62 16.6v8.7M21.37 16.6v8.7', 2),
-  done: icon(44, 'M9.1 22.87l8.25 8.25L34.77 13.7', 3.64),
-  close: icon(38, 'M10.3 10.3l17.42 17.42M27.72 10.3L10.3 27.72', 3.17),
-  undo: icon(38, 'M14.2 10.3L7.1 17.43l7.1 7.12M7.9 17.43h15.04a7.92 7.92 0 0 1 0 15.83H18.98', 3),
-  retake: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="url(#zmIconRim)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  brush: '<svg viewBox="-6 -6 71 38"><g filter="url(#zmBrushShadow)"><path d="M0 26.07C.94 14.91 6.36-5.64 20.52 1.46 38.22 10.32 44.12 36.46 59 1.46" fill="none" stroke="url(#zmBrushGrad)" stroke-opacity=".8" stroke-width="10" stroke-linecap="round"/></g></svg>',
+  done: icon(30, 'M6.25 15.625L11.875 21.25L23.75 9.375', 2.48),
+  undo: icon(25, 'M9.375 6.77083L4.6875 11.4583L9.375 16.1458M5.20833 11.4583H15.1042C16.4855 11.4583 17.8103 12.0071 18.787 12.9838C19.7638 13.9606 20.3125 15.2853 20.3125 16.6667C20.3125 18.048 19.7638 19.3728 18.787 20.3495C17.8103 21.3263 16.4855 21.875 15.1042 21.875H12.5', 2.36),
+  trash: icon(30, 'M6.875 8.75H23.125M11.875 8.75V6.5H18.125V8.75M9.375 8.75L10.5 23.75H19.5L20.625 8.75M13.125 13.125V20M16.875 13.125V20', 1.57),
+  brush: '<svg viewBox="0 0 60 60"><path filter="url(#zmBrushShadow)" d="M19.8271 39.1247C18.7398 34.506 18.2242 25.5179 24.8602 26.5157C33.1552 27.763 38.9649 37.5187 40.364 21.4617" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.5" stroke-linecap="round"/></svg>',
 };
 const DEFS = `<svg width="0" height="0" style="position:absolute"><defs>
   <linearGradient id="zmIconRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc2a0"/><stop offset=".4" stop-color="#ff8fbf"/><stop offset=".8" stop-color="#c7a8ff"/><stop offset="1" stop-color="#a8c0ff"/></linearGradient>
   <linearGradient id="zmBrushGrad" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".8" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
-  <filter id="zmBrushShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="2" flood-color="#000" flood-opacity=".3"/></filter>
+  <filter id="zmBrushShadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="2" flood-color="#000" flood-opacity=".25"/></filter>
   <linearGradient id="zmRingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a62"/><stop offset=".4" stop-color="#ff5c9a"/><stop offset=".75" stop-color="#a77bff"/><stop offset="1" stop-color="#6f9bff"/></linearGradient>
   <filter id="zmRingGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs></svg>`;
 
-// Where everything sits in the Figma frame (1280 × 800), in Figma pixels: x, y (top left), size
+// Where everything sits in the Figma frame (1331 × 800), in Figma pixels: x, y (top left), size
 const FIG = {
-  W: 1280, H: 800,
-  piece: { x: 349.8, y: 78.8, w: 589.4, h: 589.4 },                       // the stamp outline, tabs included
-  cam: { x: 108, y: 92, w: 199, h: 332, label: 26.5 },                    // "Take a picture" box (label: middle of the text, from the box top)
-  lens: { x: 144, y: 145, s: 128 }, shutter: { x: 163, y: 301, s: 90 },
-  qr: { x: 108, y: 456.3, w: 199.1, h: 212.7, label: 27.5 },              // "Upload a photo" box
-  qrCode: { x: 143, y: 510, w: 129, h: 130 },
-  draw: { x: 973, y: 252, w: 199, h: 221, label: 37 },                    // "Draw" box
-  brush: { x: 1017, y: 319, s: 112 },
-  close: { x: 1010, y: 97, s: 118.5 }, undo: { x: 1014, y: 516, s: 117 },
-  done: { x: 492, y: 596, s: 117.4 }, trash: { x: 683, y: 594, s: 117.4 },
+  W: 1331, H: 800,
+  piece: { x: 413, y: 195, w: 533 },                    // the stamp outline, tabs included (where the piece sits in the Figma picture)
+  title: { y: 48, size: 60 },                           // "What feels like home to you?" (Instrument Serif, centred)
+  sub: { cx: 683, y: 126, w: 386, size: 16 },           // the subtitle (Google Sans Flex, centred under the title)
+  qr: { x: 250, y: 225, s: 99, pad: 8, r: 10 },         // the glass QR box
+  brush: { x: 270, y: 369, s: 60 },                     // Draw, under the QR box
+  done: { x: 998, y: 225, s: 60 }, undo: { x: 998, y: 516, s: 60 }, trash: { x: 998, y: 613.5, s: 60 },
 };
 
-// deps: { CONFIG, outline(body) → [[x,y]…] (y up), api, phoneUrl(), video, slotOf(v) → the slot already in place v or null,
+// deps: { CONFIG, outline(body) → [[x,y]…] (y up), api, phoneUrl(), slotOf(v) → the slot already in place v or null,
 //         onSent(v, canvas, redrawSlot), onClose() }
+const q0 = (el, s) => el.querySelector(s);
 export function createZoom(deps) {
   const C = deps.CONFIG;
   const set = { hold: C.holdTime, grace: C.holdGrace, leave: C.holdLeave, hitPadding: C.holdHitPadding, ringGap: C.holdRingGap, repeat: C.undoRepeat };
@@ -170,29 +167,25 @@ export function createZoom(deps) {
   const root = document.createElement('div'); root.id = 'zoom'; root.hidden = true;
   root.innerHTML = `${DEFS}
     <svg class="zm-piece" aria-hidden="true"></svg>
-    <canvas class="zm-on" data-c="photo"></canvas><canvas class="zm-on" data-c="live"></canvas><canvas class="zm-on zm-ink" data-c="ink"></canvas>
-    <div class="zm-count"></div>
-    <div class="zm-glass zm-box" data-b="cam"><span class="zm-label">Take a picture</span></div>
-    <div class="zm-glass zm-box" data-b="qr"><span class="zm-label">Upload a photo</span></div>
-    <div class="zm-glass zm-box" data-b="draw"><span class="zm-label">Draw</span></div>
-    <div class="zm-glass zm-lens"><canvas width="320" height="320"></canvas></div>
-    <button class="zm-glass zm-item zm-thin zm-shutter" data-k="shutter" aria-label="Take a picture"><span class="zm-orb"></span></button>
-    <button class="zm-glass zm-item zm-thin off" data-k="retake" aria-label="Retake">${ICONS.retake}</button>
-    <div class="zm-qr"><img alt="QR code for this place"></div>
+    <canvas class="zm-on" data-c="photo"></canvas><canvas class="zm-on zm-ink" data-c="ink"></canvas>
+    <h1 class="zm-title"></h1>
+    <p class="zm-sub"></p>
+    <div class="zm-glass zm-qr"><img alt="QR code for this place"></div>
     <button class="zm-glass zm-item zm-brush" data-k="brush" aria-label="Draw" aria-pressed="false">${ICONS.brush}</button>
-    <button class="zm-glass zm-item zm-strong" data-k="undo" aria-label="Undo">${ICONS.undo}</button>
-    <button class="zm-glass zm-item zm-strong" data-k="trash" aria-label="Empty the piece">${ICONS.trash}</button>
-    <button class="zm-glass zm-item zm-strong zm-done" data-k="done" aria-label="Done">${ICONS.done}</button>
-    <button class="zm-glass zm-item" data-k="close" aria-label="Close">${ICONS.close}</button>
-    <svg class="zm-rings"></svg>
-    <div class="zm-flash"></div>`;
+    <button class="zm-glass zm-item zm-done" data-k="done" aria-label="Done">${ICONS.done}</button>
+    <button class="zm-glass zm-item" data-k="undo" aria-label="Undo">${ICONS.undo}</button>
+    <button class="zm-glass zm-item zm-trash" data-k="trash" aria-label="Empty the piece">${ICONS.trash}</button>
+    <svg class="zm-rings"></svg>`;
+  q0(root, '.zm-title').textContent = C.editTitle || 'What feels like home to you?';
+  q0(root, '.zm-sub').textContent = C.editSubtitle || 'Scan the QR to add memories from your phone\nor draw anything you feel like.';
+  root.classList.toggle('zm-qr-dark', C.editQrLight === false);
   document.body.appendChild(root);
   const q = s => root.querySelector(s);
   const cv = name => q(`canvas[data-c="${name}"]`);
   const item = k => q(`[data-k="${k}"]`);
   const hold = new HoldToSelect(q('.zm-rings'), set);
 
-  const st = { v: null, drawOn: false, strokes: [], photo: null, phoneSlot: null, counting: false, pen: null, mouse: null, mouseAt: 0, hand: null, handPen: null, lastActive: 0, L: null };
+  const st = { v: null, drawOn: false, strokes: [], photo: null, phoneSlot: null, pen: null, mouse: null, mouseAt: 0, hand: null, handPen: null, lastActive: 0, L: null };
   const mk = () => document.createElement('canvas');
   const done = mk(), liveLayers = [mk(), mk(), mk()], workLayers = [mk(), mk(), mk()];   // finished lines; the line being drawn; spare layers
 
@@ -204,15 +197,15 @@ export function createZoom(deps) {
   function layout() {
     const W = innerWidth, H = innerHeight, k = Math.min(W / FIG.W, H / FIG.H), ox = (W - FIG.W * k) / 2, oy = (H - FIG.H * k) / 2;
     const X = v => ox + v * k, Y = v => oy + v * k;
-    root.style.setProperty('--k', k);
-    const box = (b, f) => { const el = q(`[data-b="${b}"]`); Object.assign(el.style, { left: X(f.x) + 'px', top: Y(f.y) + 'px', width: f.w * k + 'px', height: f.h * k + 'px' }); el.style.setProperty('--ly', f.label * k + 'px'); };
+    root.style.setProperty('--k', k); set.ringK = Math.min(1, k);
     const round = (el, f) => Object.assign(el.style, { left: X(f.x + f.s / 2) + 'px', top: Y(f.y + f.s / 2) + 'px', width: f.s * k + 'px', height: f.s * k + 'px' });
-    box('cam', FIG.cam); box('qr', FIG.qr); box('draw', FIG.draw);
-    round(q('.zm-lens'), FIG.lens); round(item('shutter'), FIG.shutter); round(item('retake'), FIG.shutter);   // Retake takes the shutter's place after a photo
-    round(item('brush'), FIG.brush); round(item('close'), FIG.close); round(item('undo'), FIG.undo); round(item('done'), FIG.done); round(item('trash'), FIG.trash);
-    Object.assign(q('.zm-qr').style, { left: X(FIG.qrCode.x) + 'px', top: Y(FIG.qrCode.y) + 'px', width: FIG.qrCode.w * k + 'px', height: FIG.qrCode.h * k + 'px' });
+    round(item('brush'), FIG.brush); round(item('undo'), FIG.undo); round(item('done'), FIG.done); round(item('trash'), FIG.trash);
+    const f = FIG.qr;
+    Object.assign(q('.zm-qr').style, { left: X(f.x) + 'px', top: Y(f.y) + 'px', width: f.s * k + 'px', height: f.s * k + 'px', padding: f.pad * k + 'px', borderRadius: f.r * k + 'px' });
+    Object.assign(q('.zm-title').style, { top: Y(FIG.title.y) + 'px', fontSize: FIG.title.size * k + 'px' });
+    Object.assign(q('.zm-sub').style, { top: Y(FIG.sub.y) + 'px', left: X(FIG.sub.cx) + 'px', width: FIG.sub.w * k + 'px', fontSize: FIG.sub.size * k + 'px' });
     // the big glass piece: the stamp outline fitted to its Figma box
-    const fp = FIG.piece, S = fp.w * k / (ext.x1 - ext.x0);                       // S = the size of the square body, without the tabs
+    const fp = FIG.piece, S = fp.w * k / Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0);                       // S = the size of the square body, without the tabs
     const cx = X(fp.x) - ext.x0 * S, cy = Y(fp.y) - ext.y0 * S;                   // the body's centre on screen
     st.L = { S, cx, cy };
     const path = (body, ox2, oy2) => deps.outline(body).map((p, i) => (i ? 'L' : 'M') + (ox2 + p[0]).toFixed(1) + ' ' + (oy2 - p[1]).toFixed(1)).join('') + 'Z';
@@ -227,7 +220,7 @@ export function createZoom(deps) {
       <path d="${main}" fill="none" stroke="url(#zmRim)" stroke-width="${(3 * k).toFixed(2)}"/>`;
     q('.zm-rings').setAttribute('viewBox', `0 0 ${W} ${H}`);
     const s2 = S * Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0) * 1.04, px = Math.round(s2 * Math.min(2, devicePixelRatio));
-    for (const name of ['photo', 'live', 'ink']) {
+    for (const name of ['photo', 'ink']) {
       const c = cv(name);
       Object.assign(c.style, { left: (cx - s2 / 2) + 'px', top: (cy - s2 / 2) + 'px', width: s2 + 'px', height: s2 + 'px', clipPath: `path('${path(S * 0.985, s2 / 2, s2 / 2)}')` });
       c.width = c.height = px;
@@ -235,7 +228,6 @@ export function createZoom(deps) {
     for (const c of [done, ...liveLayers, ...workLayers]) c.width = c.height = px;
     st.s2 = s2;
     if (st.pen) { st.pen.live = new GradientLine(px, px, brush, liveLayers, px / s2); for (const p of st.pen.pts) st.pen.live.add(p); }
-    Object.assign(q('.zm-count').style, { left: (cx - S / 2) + 'px', top: (cy - S / 2) + 'px', width: S + 'px', height: S + 'px', fontSize: (S * 0.55) + 'px' });
     paintPhoto(); redrawAll();
   }
 
@@ -259,7 +251,7 @@ export function createZoom(deps) {
   const ink = cv('ink');
   const toPiece = (sx, sy) => { const r = ink.getBoundingClientRect(); return [(sx - r.left) / r.width, (sy - r.top) / r.height]; };
   const onPiece = (sx, sy) => { const { S, cx, cy } = st.L; return Math.abs(sx - cx) <= S / 2 && Math.abs(sy - cy) <= S / 2; };
-  // is (sx, sy) on one of the round buttons (Done and Trash sit over the piece's bottom edge)?
+  // is (sx, sy) on one of the round buttons?
   const onItem = (sx, sy) => hold.items.some(it => hold.enabled(it) && (g => Math.hypot(sx - g.x, sy - g.y) <= g.r)(hold.geom(it)));
   function penDown(sx, sy) {
     const p = toPiece(sx, sy);
@@ -280,7 +272,7 @@ export function createZoom(deps) {
     const x = done.getContext('2d'), pen = st.pen; st.pen = null;
     pen.live.drawOnto(x); delete pen.live; redraw();   // the finished line joins the others
   }
-  ink.addEventListener('pointerdown', e => { if (st.counting || !st.drawOn) return; try { ink.setPointerCapture(e.pointerId); } catch {} st.mousePen = true; penDown(e.clientX, e.clientY); st.lastActive = performance.now(); });
+  ink.addEventListener('pointerdown', e => { if (!st.drawOn) return; try { ink.setPointerCapture(e.pointerId); } catch {} st.mousePen = true; penDown(e.clientX, e.clientY); st.lastActive = performance.now(); });
   ink.addEventListener('pointermove', e => { if (st.mousePen) penMove(e.clientX, e.clientY); });
   const mouseUp = () => { if (st.mousePen) { st.mousePen = false; penUp(); } };
   ink.addEventListener('pointerup', mouseUp); ink.addEventListener('pointercancel', mouseUp);
@@ -292,31 +284,9 @@ export function createZoom(deps) {
   const nudge = el => { el.classList.remove('zm-nudge'); void el.offsetWidth; el.classList.add('zm-nudge'); };
   hold.add(item('brush'), () => { st.drawOn = !st.drawOn; if (!st.drawOn) { st.mousePen = false; penUp(); st.handPen = false; } mark(); });
   hold.add(item('undo'), el => { if (st.pen) penUp(); if (st.strokes.length) { st.strokes.pop(); redrawAll(); } else nudge(el); }, { repeat: true });
-  const cameraReady = () => { const v = deps.video; return !!(v && v.srcObject && v.readyState >= 2 && v.videoWidth); };
-  const showRetake = () => { item('retake').classList.toggle('off', !st.photo); item('shutter').classList.toggle('off', !!st.photo); };
-  function countdown() {
-    if (st.counting || !cameraReady()) return;
-    st.counting = true; cv('live').style.display = 'block'; cv('photo').style.display = 'none';
-    const cnt = q('.zm-count'), btn = st.photo ? item('retake') : item('shutter'), sh = hold.items.find(i => i.el === btn); let n = 3;
-    const step = () => {
-      if (st.v == null) { st.counting = false; sh.show = null; return; }                        // closed meanwhile
-      if (!n) {
-        cnt.textContent = ''; sh.show = null; cv('live').style.display = 'none';
-        const f = q('.zm-flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
-        const shot = document.createElement('canvas'); shot.width = shot.height = 512;
-        if (cameraReady()) { cover(shot.getContext('2d'), deps.video, 512, 512, true); st.photo = shot; st.phoneSlot = null; }   // mirrored, like the live view
-        st.counting = false; showRetake(); paintPhoto(); return;
-      }
-      cnt.textContent = n; cnt.classList.remove('zm-tick'); void cnt.offsetWidth; cnt.classList.add('zm-tick'); sh.show = (4 - n) / 3; n--; setTimeout(step, 1000);
-    };
-    step();
-  }
-  hold.add(item('shutter'), countdown);
-  hold.add(item('retake'), countdown);
-  function emptyPiece() { st.pen = null; st.mousePen = false; st.handPen = false; st.strokes = []; st.photo = null; st.phoneSlot = null; showRetake(); paintPhoto(); redrawAll(); }
+  function emptyPiece() { st.pen = null; st.mousePen = false; st.handPen = false; st.strokes = []; st.photo = null; st.phoneSlot = null; paintPhoto(); redrawAll(); }
   hold.add(item('trash'), el => { if (!st.strokes.length && !st.photo) return nudge(el); emptyPiece(); });
   hold.add(item('done'), el => { if (!st.strokes.length && !st.photo) { nudge(el); return; } send(); });
-  hold.add(item('close'), () => close());
 
   // ---------- Done: the piece (photo, drawing or both) goes into its place in the house ----------
   async function send() {
@@ -336,29 +306,24 @@ export function createZoom(deps) {
 
   // ---------- open / close ----------
   function open(v, from) {
-    st.v = v; st.strokes = []; st.photo = null; st.phoneSlot = null; st.counting = false; st.pen = null; st.mousePen = false; st.handPen = null; st.sending = false;
+    st.v = v; st.strokes = []; st.photo = null; st.phoneSlot = null; st.pen = null; st.mousePen = false; st.handPen = null; st.sending = false;
     st.drawOn = false; st.lastActive = performance.now();
     const url = deps.phoneUrl(); q('.zm-qr img').src = url ? deps.api.qr(url + (url.includes('?') ? '&' : '?') + 'slot=' + v) : '';
     q('.zm-qr').classList.toggle('unavailable', !url);
-    showRetake(); hold.reset(); mark();
-    root.hidden = false; layout();
+    hold.reset(); mark();
+    root.hidden = false; document.body.classList.add('editing'); layout();
     root.style.setProperty('--fx', `${from ? from.x - st.L.cx : 0}px`); root.style.setProperty('--fy', `${from ? from.y - st.L.cy : 0}px`);
     root.classList.remove('zm-come'); void root.offsetWidth; root.classList.add('zm-come');
   }
-  function close() { if (st.v == null) return; st.v = null; st.counting = false; st.pen = null; st.mousePen = false; st.handPen = null; root.hidden = true; q('.zm-count').textContent = ''; deps.onClose(); }
+  function close() { if (st.v == null) return; st.v = null; st.pen = null; st.mousePen = false; st.handPen = null; root.hidden = true; document.body.classList.remove('editing'); deps.onClose(); }
   // a photo sent from a phone for this place: it lands on the piece (and you can still draw on it)
-  function receivePhoto(slot, img) { if (st.v == null || st.sending) return; st.photo = img; st.phoneSlot = slot; showRetake(); paintPhoto(); }
+  function receivePhoto(slot, img) { if (st.v == null || st.sending) return; st.photo = img; st.phoneSlot = slot; paintPhoto(); }
 
-  // ---------- every frame: the live camera, the hand, the rings ----------
+  // ---------- every frame: the hand and the rings ----------
   let lastT = performance.now();
   function tick(now) {
     if (st.v == null) return;
     const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-    const ok = cameraReady();
-    q('.zm-lens').classList.toggle('unavailable', !ok); item('shutter').classList.toggle('unavailable', !ok); item('retake').classList.toggle('unavailable', !ok);
-    const lc = q('.zm-lens canvas'), lx = lc.getContext('2d');
-    if (ok) cover(lx, deps.video, lc.width, lc.height, true); else { lx.fillStyle = '#14080e'; lx.fillRect(0, 0, lc.width, lc.height); }
-    if (st.counting && ok) { const c = cv('live'); cover(c.getContext('2d'), deps.video, c.width, c.height, true); }
     // The hand draws (only once Draw is chosen): pinch the thumb and index finger together ON the piece to start,
     // move the pinched hand to draw, open the fingers to stop. While pinching, the pen moves with the whole hand
     // (fixed to the palm, which holds much stiller than the fingertips), steadied, and pulled along on a short
@@ -369,7 +334,7 @@ export function createZoom(deps) {
     if (st.handPen) {
       const held = h && st.holding;
       const brief = h ? now - st.lastPinch <= (C.drawReleaseDelay ?? 0.25) * 1000 : now - st.handGoneAt <= (C.drawHandLost ?? 0.4) * 1000;
-      if (!st.drawOn || st.counting || !(held || brief)) { st.handPen = false; penUp(); }
+      if (!st.drawOn || !(held || brief)) { st.handPen = false; penUp(); }
       else if (held) {
         const R = string(), dx = tip.x - st.penAt.x, dy = tip.y - st.penAt.y, d = Math.hypot(dx, dy);
         if (d > R) { st.penAt.x += dx * (1 - R / d); st.penAt.y += dy * (1 - R / d); }
@@ -377,7 +342,7 @@ export function createZoom(deps) {
         st.penInk.x += (st.penAt.x - st.penInk.x) * k; st.penInk.y += (st.penAt.y - st.penInk.y) * k;
         penMove(st.penInk.x, st.penInk.y);
       }
-    } else if (h && h.pinch && tip && st.drawOn && !st.counting && st.pinchLatch && h.pinchFor >= (C.drawPinchDelay ?? 0.1)) {
+    } else if (h && h.pinch && tip && st.drawOn && st.pinchLatch && h.pinchFor >= (C.drawPinchDelay ?? 0.1)) {
       st.pinchLatch = false;                                                  // the pinch has been held long enough to count
       const r = st.raw || tip;                                                // where the fingers really are now (not the steadied, trailing dot)
       if (onPiece(r.x, r.y) && !onItem(r.x, r.y)) { snapTo(r); st.handPen = true; st.penAt = { ...r }; st.penInk = { ...r }; penDown(r.x, r.y); }
@@ -388,7 +353,7 @@ export function createZoom(deps) {
     const ptr = st.pen ? null : (st.mouse && now - st.mouseAt < 1500 ? st.mouse : handPtr || st.mouse);
     if (h) st.lastActive = now;
     hold.update(ptr, now, dt);
-    if (C.zoomIdleClose > 0 && now - st.lastActive > C.zoomIdleClose * 1000 && !st.counting) close();   // nobody there for a long time: close (nothing is sent)
+    if (C.zoomIdleClose > 0 && now - st.lastActive > C.zoomIdleClose * 1000) close();   // nobody there for a long time: close (nothing is sent)
   }
   // How smooth the hand's line is: drawSmoothing from 0 (follows every wobble) to 10 (very smooth).
   const smooth = () => Math.min(10, Math.max(0, C.drawSmoothing ?? 10)) / 10;

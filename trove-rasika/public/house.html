@@ -7,6 +7,9 @@
   <meta name="description" content="Made of everyone's memories, kept lit by the next person.">
   <link rel="preload" href="type/google-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="type/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Google Sans Flex (for "Stories added" and the edit-piece subtitle), from Google Fonts; if it can't load, Google Sans is used -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500&display=swap">
   <link rel="manifest" href="house.webmanifest">
   <link rel="icon" href="img/icon-192.png">
   <meta name="theme-color" content="#160a10">
@@ -20,7 +23,7 @@
     <img class="wordmark" src="img/trove-wordmark.webp" alt="Trove" width="720" height="211">
   </header>
 
-  <div class="count"><b id="count">0</b><span>memories kept</span></div>
+  <div class="count"><b id="count">0</b><span id="countLabel">Stories added</span></div>
 
   <aside class="qr" id="qrbox">
     <img id="qr" alt="QR code to add your piece" src="/api/qr.svg">
@@ -30,7 +33,18 @@
 
   <div class="begin" id="begin">
     <button class="begin-ring" id="beginRing" type="button" aria-label="Begin"></button>
-    <p class="tagline">Made of everyone’s memories, kept lit by the next person.</p>
+    <p class="tagline" id="tagline">What feels like home to you?</p>
+    <!-- two open palms, in the doodle style of the Figma gesture icons (hold your palms up to begin) -->
+    <div class="palms" id="palms" aria-hidden="true">
+      <span class="palm palm-l"><svg viewBox="-4 -4 80 104"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 94.5C19.6 88 19.3 83 17.2 79.4C12.8 73.6 9.6 66.4 6.4 59.2L2.9 51.3C1.6 47.4 3.2 44.3 6.2 43.6C9.3 42.9 11.7 44.9 13.6 48.6L19.6 58.6L18.9 21.6C18.6 15.6 21.3 12.2 25.2 12.1C29.2 12 31.6 15.3 31.7 21L32.2 44.6L32.6 12.8C32.7 6.6 35.6 3.2 39.6 3.2C43.7 3.2 46.3 6.5 46.2 12.6L46 44.9L46.9 17.9C47.1 12.3 50 9.4 53.6 9.6C57.4 9.8 59.4 12.9 59.2 18.4L58.6 48.6L60 30.6C60.4 25.6 63 23.2 66.2 23.4C69.7 23.6 71.4 26.4 71 31.4L69.4 57.6C68.8 68.4 64.6 74.6 60.2 79.8C59.2 84.6 59.4 89.4 59.8 94.6C45.6 96.2 33.4 93.2 19 94.5Z"/>
+        <path d="M27 62.5C31.5 66.5 38 67.6 44.2 65.6"/>
+        <path d="M1.2 26.4C2.5 28 3.8 29.3 5 30.3M71.5 6.1C73 4.7 74.3 3 75.3 1"/></g></svg></span>
+      <span class="palm"><svg viewBox="-4 -4 80 104"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 94.5C19.6 88 19.3 83 17.2 79.4C12.8 73.6 9.6 66.4 6.4 59.2L2.9 51.3C1.6 47.4 3.2 44.3 6.2 43.6C9.3 42.9 11.7 44.9 13.6 48.6L19.6 58.6L18.9 21.6C18.6 15.6 21.3 12.2 25.2 12.1C29.2 12 31.6 15.3 31.7 21L32.2 44.6L32.6 12.8C32.7 6.6 35.6 3.2 39.6 3.2C43.7 3.2 46.3 6.5 46.2 12.6L46 44.9L46.9 17.9C47.1 12.3 50 9.4 53.6 9.6C57.4 9.8 59.4 12.9 59.2 18.4L58.6 48.6L60 30.6C60.4 25.6 63 23.2 66.2 23.4C69.7 23.6 71.4 26.4 71 31.4L69.4 57.6C68.8 68.4 64.6 74.6 60.2 79.8C59.2 84.6 59.4 89.4 59.8 94.6C45.6 96.2 33.4 93.2 19 94.5Z"/>
+        <path d="M27 62.5C31.5 66.5 38 67.6 44.2 65.6"/>
+        <path d="M1.2 26.4C2.5 28 3.8 29.3 5 30.3M71.5 6.1C73 4.7 74.3 3 75.3 1"/></g></svg></span>
+    </div>
   </div>
 
   <button class="xclose" id="xclose" type="button" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>

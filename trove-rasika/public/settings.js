@@ -9,6 +9,15 @@ export const SETTINGS = {
   // ── Words ──────────────────────────────────────────────────────────────────
   // The question at the top of the phone page.
   question: 'What makes you feel at home?',
+  // The big line on the start screen (under the round button you hold your palm on).
+  landingTitle: 'What feels like home to you?',
+  // The small label under the number in the top right corner.
+  counterLabel: 'Stories added',
+
+  // ── The two open palms on the start screen ─────────────────────────────────
+  landingPalms: true,          // true = show them, false = hide them
+  landingPalmSize: 56,         // how tall each hand is, in pixels
+  landingPalmColour: '#F1823F', // the line colour (the orange of the doodle icons in Figma)
 
   // ── Colours (buttons, labels and panels on the house page) ─────────────────
   colours: {
@@ -63,10 +72,15 @@ export const SETTINGS = {
   undoRepeat: 0.6,       // holding on Undo keeps undoing, once every this many seconds
 
   // ── The edit-piece menu (click an empty place inside the house) ─
-  // Its layout, sizes and look come from the Figma design "Edit-piece menu-v2" (1280 × 800),
+  // Its layout, sizes and look come from the Figma design "Stories_Project", frame 309-1424 (1331 × 800),
   // scaled evenly to fit the screen. To change the layout, change it in Figma and ask for an update.
+  // There is no close button: press Esc to close it without sending anything.
+  editTitle: 'What feels like home to you?',   // the title at the top
+  editSubtitle: 'Scan the QR to add memories from your phone\nor draw anything you feel like.',   // the lines under it (\n starts a new line)
+  editQrLight: true,     // true = a light QR code on the glass (as in Figma). If a phone can't read it, set false
+                         // for the usual dark code on a white square.
   zoomIdleClose: 180,    // seconds with nobody there before the menu closes by itself (nothing is sent); 0 = never
-  // The gradient brush: choose "Draw" in the menu first, then drag on the piece.
+  // The gradient brush: choose Draw (the squiggle button under the QR box) first, then drag on the piece.
   brushColours: ['#ff9a62', '#ff5c9a', '#a77bff', '#6f9bff'],   // the colours the line flows through, in order (from the Figma brush)
   brushColourLength: 0.6, // how long a line is before it has flowed through all the colours (1 = the width of the piece)
   brushWidth: 20,        // how thick the line is, in screen pixels (the soft glow spreads a little wider)

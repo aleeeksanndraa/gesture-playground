@@ -1054,7 +1054,7 @@ const spot = { v: null, timer: 0 };
 // scan the QR code for this place. spot.v is the place while it is open (it keeps that piece lit).
 const sound = createSound(CONFIG);   // Rasika: starts on the first click or key press; M mutes
 const zoom = createZoom({
-  CONFIG, api, video: $('#cam'),
+  CONFIG, api,
   outline: body => stampOutline(body).map(p => [p.x, p.y]),
   phoneUrl: () => phoneUrl,
   slotOf: v => { for (const s of pieces.keys()) if (voxelOf(s) === v) return s; return null; },
@@ -1159,6 +1159,12 @@ const edgeSteer = { x: 0, y: 0 }, steerS = { x: 0, y: 0 };
 // The start screen: the pieces float loose until someone clicks the circle (or presses I / space).
 const IDLE = 90000;
 const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), seen: performance.now() };
+// Rasika: the words and the two palms on the start screen, and the label under the counter (from settings.js)
+if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
+if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;
+$('#palms').hidden = CONFIG.landingPalms === false;
+if (CONFIG.landingPalmSize) $('#palms').style.setProperty('--palm', CONFIG.landingPalmSize + 'px');
+if (CONFIG.landingPalmColour) $('#palms').style.setProperty('--palm-colour', CONFIG.landingPalmColour);
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.yaw = 0.35; view.pitch = 0.12;

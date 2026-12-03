@@ -12,6 +12,7 @@
   --irid: linear-gradient(110deg, #ff9a62, #ff5c9a 40%, #a77bff 75%, #6f9bff);
   --font: 'Google Sans', -apple-system, system-ui, sans-serif;
   --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --flex: 'Google Sans Flex', 'Google Sans', -apple-system, system-ui, 'Helvetica Neue', Arial, sans-serif;
   --edge: 2.6vmin;
 }
 * { box-sizing: border-box; }
@@ -27,7 +28,11 @@ body:active { cursor: grabbing; }
 
 .count { position: fixed; z-index: 3; right: var(--edge); top: var(--edge); text-align: right; display: grid; gap: 2px; pointer-events: none; }
 .count b { font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3.4vmin, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
-.count span { font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
+.count span { font-family: var(--flex); font-size: clamp(11px, 1.3vmin, 14px); font-weight: 400; letter-spacing: 0.01em; color: var(--soft); }
+/* while the edit-piece screen is open, the house's own corner items step away (they come back when it closes) */
+body.editing .count, body.editing .qr { opacity: 0; visibility: hidden; }
+.count { transition: opacity 0.4s, visibility 0.4s; }
+.qr { transition: transform 0.4s cubic-bezier(.2, 1.4, .4, 1), opacity 0.4s, visibility 0.4s; }
 
 .pill { border-radius: 999px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
@@ -90,6 +95,9 @@ body.intro .door, body.intro .caption { opacity: 0; pointer-events: none; }
 .begin-ring { --s: clamp(110px, 16vmin, 170px); pointer-events: auto; position: relative; animation: breathe 3.2s ease-in-out infinite; }
 .begin-ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255, 150, 200, 0.7); opacity: 0; pointer-events: none; }
 .begin .tagline { max-width: 22em; text-align: center; text-wrap: balance; font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: 0; font-size: clamp(18px, 2.6vmin, 30px); line-height: 1.2; color: var(--cream); text-shadow: 0 1px 18px rgba(0, 0, 0, 0.45); }
+.palms { display: flex; gap: calc(var(--palm, 56px) * 0.22); color: var(--palm-colour, #F1823F); margin-top: 4px; opacity: 0.9; filter: drop-shadow(0 0 10px rgba(241, 130, 63, 0.35)); }
+.palm svg { display: block; height: var(--palm, 56px); width: auto; overflow: visible; }
+.palm-l svg { transform: scaleX(-1); }   /* the left hand is the right one mirrored: thumbs towards each other */
 .begin.go .begin-ring::after { animation: ripple 1.3s cubic-bezier(.2, .7, .3, 1) both; }
 .begin.go .begin-ring { animation: none; transform: scale(1.04); }
 .begin.go { opacity: 0; }
@@ -118,14 +126,14 @@ body.intro .door, body.intro .caption { opacity: 0; pointer-events: none; }
 .xclose.over, .xclose:hover { transform: scale(1.12); background: var(--irid); color: #1d0a14; }
 [hidden] { display: none !important; }
 
-/* ───────── Rasika: the edit-piece menu (js/zoom.js), following the Figma design "Edit-piece menu-v2" ─────────
+/* ───────── Rasika: the edit-piece menu (js/zoom.js), following the Figma design "Stories_Project" (frame 309-1424) ─────────
    Sizes are Figma pixels times --k (the menu is scaled evenly to fit the screen). */
 #zoom { position: fixed; inset: 0; z-index: 4; --k: 1;
   background: radial-gradient(ellipse at 50% 50%, rgba(60, 20, 40, 0.4), rgba(8, 3, 6, 0.8)), #3a1a28; animation: fade 0.4s ease; }
 #zoom[hidden] { display: none; }
 #zoom.zm-come .zm-piece, #zoom.zm-come .zm-on { animation: zmCome 0.9s cubic-bezier(.25, .9, .3, 1.05) both; }
 @keyframes zmCome { from { transform: translate(var(--fx), var(--fy)) scale(0.15); opacity: 0.4; } }
-#zoom.zm-come .zm-box, #zoom.zm-come .zm-item, #zoom.zm-come .zm-lens, #zoom.zm-come .zm-qr { animation: zmIn 0.6s 0.35s ease both; }
+#zoom.zm-come .zm-item, #zoom.zm-come .zm-qr, #zoom.zm-come .zm-title, #zoom.zm-come .zm-sub { animation: zmIn 0.6s 0.35s ease both; }
 @keyframes zmIn { from { opacity: 0; } }
 #zoom.zm-away .zm-piece, #zoom.zm-away .zm-on { animation: zmAway 0.9s ease-in forwards; }
 @keyframes zmAway { to { transform: translateY(-60px) scale(0.5); opacity: 0; } }
@@ -133,49 +141,32 @@ body.intro .door, body.intro .caption { opacity: 0; pointer-events: none; }
 .zm-piece { transform-origin: 50% 50%; } .zm-rings { z-index: 20; }
 .zm-on { position: fixed; z-index: 5; pointer-events: none; } .zm-ink { pointer-events: auto; }
 #zoom.zm-drawing .zm-ink { cursor: crosshair; }
-.zm-on[data-c="live"] { display: none; }
-/* the glass (Figma): a soft light-to-dark fill, a background blur, a 1 px light top edge, a faint pink inner glow,
-   a drop shadow, and a thin iridescent rim (--bw thick, --bo strong) */
-.zm-glass { position: fixed; border: 0; padding: 0; color: var(--cream); --bw: 3; --bo: 0.4; --end: 0.3;
-  background: linear-gradient(150deg, rgba(255, 236, 246, 0.1), rgba(255, 190, 220, 0) 40%, rgba(40, 16, 28, var(--end)));
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.4), inset 0 0 26px rgba(255, 140, 190, 0.1), 0 14px 40px rgba(6, 2, 4, 0.4);
+/* the title and the subtitle (Figma: Instrument Serif 60, Google Sans Flex 16 with 0.32 px letter spacing, white) */
+.zm-title { position: fixed; left: 0; right: 0; margin: 0; text-align: center; white-space: nowrap; pointer-events: none;
+  font-family: var(--serif); font-weight: 400; font-style: normal; line-height: 1.3; color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+.zm-sub { position: fixed; margin: 0; transform: translateX(-50%); text-align: center; white-space: pre-line; pointer-events: none;
+  font-family: var(--flex); font-weight: 400; line-height: 1.25; letter-spacing: 0.02em; color: #fff; }
+/* the glass (Figma: a 20 % light grey fill), with the house's background blur, a 1 px light top edge and a faint iridescent rim */
+.zm-glass { position: fixed; border: 0; padding: 0; color: #fff; --bw: 1; --bo: 0.25;
+  background: rgba(217, 217, 217, 0.2); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.35), 0 10px 30px rgba(6, 2, 4, 0.3);
   transition: box-shadow 0.4s, opacity 0.4s, filter 0.4s; }
 .zm-glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: calc(var(--bw) * var(--k) * 1px); pointer-events: none;
   background: linear-gradient(115deg, #ff9a62, #ff5c9a 40%, #a77bff 80%, #6f9bff); opacity: var(--bo);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-/* the bento boxes and their labels */
-.zm-box { z-index: 6; border-radius: calc(24px * var(--k)); }
-.zm-box[data-b="cam"] { border-radius: calc(34px * var(--k)); --bo: 0.3; --end: 0.2; }
-.zm-label { position: absolute; left: 0; right: 0; top: var(--ly); transform: translateY(-50%); text-align: center; white-space: nowrap;
-  font: 400 calc(16px * var(--k))/1 var(--font); letter-spacing: 0.05em; color: #fbe9ee; pointer-events: none; }
-/* the round items */
+/* the round buttons (60 px in the Figma; icons 30 px, Undo's 25 px, the Draw squiggle fills the button) */
 .zm-item { z-index: 10; border-radius: 50%; display: grid; place-items: center; cursor: pointer; transform: translate(-50%, -50%); }
-.zm-item svg { width: 32.5%; height: 32.5%; overflow: visible; }
-.zm-item.zm-strong { --bo: 0.8; }
-.zm-item.zm-done { background: linear-gradient(150deg, rgba(255, 170, 210, 0.3), rgba(167, 123, 255, 0.2) 60%, rgba(40, 16, 28, 0.3)); }
-.zm-item.zm-done svg { width: 37.5%; height: 37.5%; }
-.zm-item.zm-thin { --bw: 1; }
-.zm-item[data-k="retake"] svg { width: 42%; height: 42%; }
-.zm-brush svg { width: 63%; height: 34%; }
-/* Draw, when chosen: a bright pale rim and a pink glow (the Figma "chosen" look) */
+.zm-item svg { width: 50%; height: 50%; overflow: visible; }
+.zm-item[data-k="undo"] svg { width: 41.7%; height: 41.7%; }
+.zm-brush svg { width: 100%; height: 100%; }
+/* Draw, when chosen: a bright pale rim and a pink glow */
 .zm-brush.chosen { box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.6), inset 0 0 30px rgba(255, 150, 200, 0.2),
-  0 0 0 calc(4px * var(--k)) rgba(255, 170, 215, 0.2), 0 0 calc(34px * var(--k)) rgba(255, 92, 154, 0.5), 0 14px 40px rgba(6, 2, 4, 0.4); }
+  0 0 0 calc(4px * var(--k)) rgba(255, 170, 215, 0.2), 0 0 calc(34px * var(--k)) rgba(255, 92, 154, 0.5), 0 10px 30px rgba(6, 2, 4, 0.3); }
 .zm-brush.chosen::before { background: rgba(255, 228, 242, 0.8); opacity: 1; padding: calc(2px * var(--k)); }
-.zm-item.unavailable, .zm-lens.unavailable, .zm-qr.unavailable { opacity: 0.35; filter: grayscale(1); pointer-events: none; }
-#zoom .zm-item.off { opacity: 0; pointer-events: none; }
-.zm-orb { width: 57.8%; height: 57.8%; border-radius: 50%; background: radial-gradient(circle, rgba(198, 71, 71, 0.9), #ff6fae);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 calc(14px * var(--k)) #ff6fae, 0 0 calc(34px * var(--k)) rgba(255, 111, 174, 0.6); }
+.zm-item.unavailable, .zm-qr.unavailable { opacity: 0.35; filter: grayscale(1); pointer-events: none; }
 .zm-nudge { animation: zmNudge 0.35s; } @keyframes zmNudge { 30% { margin-left: -4px; } 70% { margin-left: 4px; } }
-/* the camera circle and the QR code (not choices: no ring) */
-.zm-lens { z-index: 8; border-radius: 50%; --bw: 1; padding: calc(7px * var(--k)); box-sizing: border-box; transform: translate(-50%, -50%); }
-.zm-lens canvas { width: 100%; height: 100%; border-radius: 50%; display: block; opacity: 0.9; }
-.zm-qr { position: fixed; z-index: 8; box-sizing: border-box; padding: calc(6px * var(--k)); border-radius: calc(10px * var(--k));
-  background: linear-gradient(180deg, #c7a8ff, #ff8fbf); box-shadow: 0 0 calc(30px * var(--k)) rgba(255, 92, 154, 0.2); }
-.zm-qr img { display: block; width: 100%; height: 100%; mix-blend-mode: multiply; image-rendering: pixelated; }
-/* the countdown and the flash */
-.zm-count { position: fixed; z-index: 8; pointer-events: none; display: grid; place-items: center; font-family: var(--serif); font-style: italic; color: #fff4f8;
-  text-shadow: 0 0 30px rgba(255, 120, 180, 0.9), 0 0 80px rgba(167, 123, 255, 0.6); }
-.zm-count.zm-tick { animation: zmTick 1s ease-out; } @keyframes zmTick { 0% { transform: scale(1.25); opacity: 0; } 18% { opacity: 1; } 100% { transform: scale(0.92); opacity: 0.85; } }
-.zm-flash { position: fixed; inset: 0; z-index: 30; background: #fff3f8; opacity: 0; pointer-events: none; }
-.zm-flash.go { animation: zmFlash 0.6s ease-out; } @keyframes zmFlash { 0% { opacity: 0.7; } 100% { opacity: 0; } }
+/* the QR box (not a choice: no ring). As in the Figma, the code is light on the glass (its dark squares turned white);
+   with editQrLight: false in settings.js it is the usual dark code on a white square instead */
+.zm-qr { z-index: 8; box-sizing: border-box; overflow: hidden; }
+.zm-qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; filter: invert(1); mix-blend-mode: screen; border-radius: 2px; }
+#zoom.zm-qr-dark .zm-qr img { filter: none; mix-blend-mode: normal; background: #fff; }
