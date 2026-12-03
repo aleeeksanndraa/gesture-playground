@@ -18,25 +18,36 @@ const fingerUp = (lm, tip, pip, k = 1.12) => d(lm[tip], lm[0]) > d(lm[pip], lm[0
 
 export function classify(lm, wasPinching = false) {
   const scale = d(lm[0], lm[9]) || 1e-6;
-  // Pinch: thumb tip on the index tip, index at least half out (a fist also brings them close).
-  const pinchRatio = d(lm[4], lm[8]) / scale;
-  if (d(lm[8], lm[5]) / scale > 0.36 && pinchRatio < (wasPinching ? 0.45 : 0.28)) return { g: G.PINCH, scale };
   const index = fingerUp(lm, 8, 6);
   const middle = fingerUp(lm, 12, 10);
   const ring = fingerUp(lm, 16, 14);
   const pinky = fingerUp(lm, 20, 18);
   const n = [index, middle, ring, pinky].filter(Boolean).length;
+  const fistOrThumbs = () => {
+    const thumbOut = d(lm[4], lm[5]) > d(lm[3], lm[5]) * 1.15 && d(lm[4], lm[9]) / scale > 0.75;
+    const thumbUp = thumbOut && lm[4].y < lm[3].y && lm[4].y < lm[5].y - scale * 0.3;
+    return { g: thumbUp ? G.THUMBS : G.FIST, scale };
+  };
+  // A fist is checked BEFORE a pinch: in a tight fist the thumb wraps over the curled index finger, so its
+  // tip lands next to the index tip and used to read as a pinch.
+  //  · fingers out of sight: MediaPipe still gives all 21 points, and for fingers hidden behind a fist it
+  //    puts the fingertips on the palm. All four fingertips on the palm = a fist, whatever else they say.
+  //  · all four fingers curled and the index tip tucked back (no further from the wrist than its knuckle):
+  //    a fist, wherever the thumb is. A real pinch keeps the index tip out beyond its knuckle.
+  const palm = { x: (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5, y: (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5 };
+  const onPalm = [8, 12, 16, 20].every(t => d(lm[t], palm) < scale * 0.75);
+  const indexTucked = d(lm[8], lm[0]) < d(lm[5], lm[0]) * 1.08;
+  if (onPalm || (n === 0 && indexTucked)) return fistOrThumbs();
+  // Pinch: thumb tip on the index tip, index at least half out.
+  const pinchRatio = d(lm[4], lm[8]) / scale;
+  if (d(lm[8], lm[5]) / scale > 0.36 && pinchRatio < (wasPinching ? 0.45 : 0.28)) return { g: G.PINCH, scale };
 
   if (n >= 4 || (n === 3 && !index)) return { g: G.OPEN, scale };
   // Pointing: index out and clearly longer than the middle finger. The thumb can do anything,
   // and a half-curled middle finger still counts, because that's how people really point.
   const indexReach = d(lm[8], lm[5]) / scale, middleReach = d(lm[12], lm[9]) / scale;
   if (index && !ring && !pinky && (!middle || indexReach > middleReach * 1.5)) return { g: G.POINT, scale };
-  if (n === 0) {
-    const thumbOut = d(lm[4], lm[5]) > d(lm[3], lm[5]) * 1.15 && d(lm[4], lm[9]) / scale > 0.75;
-    const thumbUp = thumbOut && lm[4].y < lm[3].y && lm[4].y < lm[5].y - scale * 0.3;
-    return { g: thumbUp ? G.THUMBS : G.FIST, scale };
-  }
+  if (n === 0) return fistOrThumbs();   // all four fingers curled (a claw, a loose fist)
   return { g: G.NONE, scale };
 }
 

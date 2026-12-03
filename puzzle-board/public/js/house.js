@@ -710,7 +710,9 @@ async function onNewPiece(info) {
   try {
     const img = await loadImage(info.url);
     if (info.redraw && pieces.has(info.slot)) { if (pieces.get(info.slot).img !== img) updatePiece(info.slot, img); return; }
-    addPiece(info, img, clock() + 0.3);
+    // a piece made on the piece screen is already in its place (onSent): no shooting star, just keep the server's details
+    if (pieces.has(info.slot) && pieces.get(info.slot).local) { const p = pieces.get(info.slot); Object.assign(p, info, { img: p.img, cell: p.cell, local: false }); return; }
+    addPiece(info, img, clock() + 0.3);   // from a phone: it flies in like a shooting star
     if (spot.v != null && voxelOf(info.slot) === spot.v) zoom.receivePhoto(info.slot, img);   // the phone's photo lands on the open edit-piece menu
     setCaption('A new memory is flying in', 4000);
   } catch {}
@@ -1051,6 +1053,10 @@ const zoom = createPieceUI({
   slotOf: v => { for (const s of pieces.keys()) if (voxelOf(s) === v) return s; return null; },
   onSent: async (v, c, redrawSlot) => {
     if (redrawSlot != null) updatePiece(redrawSlot, c);   // already in the house: show the new picture right away
+    else if (!pieces.has(v)) {   // made here: it goes straight into its place (no flight) with a soft glow as it settles, while the camera zooms back out
+      addPiece({ slot: v, t: Date.now(), local: true }, c, 0);
+      H.birth[voxelOf(v)] = clock() - 2.6; H.g.attributes.aBirth.needsUpdate = true;
+    }
     try { await api.upload(c.toDataURL('image/jpeg', 0.86), { slot: redrawSlot != null ? redrawSlot : v, redraw: redrawSlot != null }); setCaption('Your piece is in the house', 4000); }
     catch { setCaption('Could not send the piece', 4000); }
   },
@@ -1248,6 +1254,8 @@ function doorGesture(c, closed, now) {
   door.el.style.setProperty('--p', door.armed ? 1 : over ? 0.18 : 0);
 }
 function doorLabel() {
+  const pieceOpen = zoom.isOpen() || !$('#focus').hidden;
+  if (document.body.classList.contains('piece-open') !== pieceOpen) document.body.classList.toggle('piece-open', pieceOpen);
   const open = spot.v != null || !$('#focus').hidden;
   const xOpen = !$('#focus').hidden;   // the edit-piece menu has its own close button, so the X stays away
   if (xc.el.hidden === xOpen) xc.el.hidden = !xOpen;
@@ -1545,6 +1553,8 @@ function drawFilterDebug(W, H, dpr) {
   }
   hctx.restore();
 }
+const CURSOR_R = { open: 26, mid: 18, small: 11 };   // the hand cursor's radius in px: open hand / relaxed or pinch / fist or pointing
+const handR = new Map();   // each hand's cursor radius right now (it eases towards the gesture's size)
 function drawHands(now) {
   const W = handCanvas.width, H = handCanvas.height, dpr = devicePixelRatio;
   hctx.clearRect(0, 0, W, H);
@@ -1554,28 +1564,45 @@ function drawHands(now) {
   const pts = tracks.map(t => {
     const p = prev.get(t.id) || toScreen(t); return { t, x: p.x * W, y: p.y * H };
   });
+  // the hand cursor: a glowing white circle, like a lit-up glass piece; big for an open hand, small for a fist or pointing,
+  // in between otherwise. Its size eases to the new one when the gesture changes.
+  const dt = Math.min(0.1, (now - (drawHands.last || now)) / 1000); drawHands.last = now;
+  for (const id of handR.keys()) if (!pts.some(p => p.t.id === id)) handR.delete(id);
   for (const { t, x, y } of pts) {
-    const fist = t.gesture === G.FIST || t.gesture === G.THUMBS, point = t.gesture === G.POINT;
-    const n = fist ? 8 : point ? 6 : 14, r = (fist ? 14 : point ? 10 : 30) * dpr;
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + spin * (fist ? 2.4 : 0.7);
-      hctx.beginPath(); hctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, (fist ? 3.2 : 2.6) * dpr, 0, 7);
-      hctx.fillStyle = `hsla(${(spin * 40 + i * 25) % 360}, 90%, 80%, 0.95)`; hctx.fill();
-    }
+    const small = t.gesture === G.FIST || t.gesture === G.THUMBS || t.gesture === G.POINT;
+    const goal = (t.gesture === G.OPEN ? CURSOR_R.open : small ? CURSOR_R.small : CURSOR_R.mid) * dpr;
+    const r = handR.has(t.id) ? handR.get(t.id) + (goal - handR.get(t.id)) * (1 - Math.exp(-dt * 12)) : goal;
+    handR.set(t.id, r);
+    hctx.save();
+    // glowing like a lit-up glass piece: a wide warm halo (added onto what's behind, like light),
+    // then a near-white core whose edge softens into the glow
+    hctx.globalCompositeOperation = 'lighter';
+    const halo = hctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.6);
+    halo.addColorStop(0, 'rgba(255, 236, 244, 0.55)'); halo.addColorStop(0.4, 'rgba(255, 190, 222, 0.22)'); halo.addColorStop(1, 'rgba(255, 150, 200, 0)');
+    hctx.beginPath(); hctx.arc(x, y, r * 2.6, 0, Math.PI * 2); hctx.fillStyle = halo; hctx.fill();
+    hctx.globalCompositeOperation = 'source-over';
+    hctx.shadowColor = 'rgba(255, 240, 248, 0.95)'; hctx.shadowBlur = r * 0.8;
+    const core = hctx.createRadialGradient(x, y, 0, x, y, r);
+    core.addColorStop(0, 'rgba(255, 255, 255, 1)'); core.addColorStop(0.7, 'rgba(255, 252, 254, 0.97)'); core.addColorStop(1, 'rgba(255, 228, 240, 0.75)');
+    hctx.beginPath(); hctx.arc(x, y, r, 0, Math.PI * 2); hctx.fillStyle = core; hctx.fill();
+    hctx.restore();
   }
   if (active === 'step' && pts.length >= 2) {
     const [a, b] = pts, n = Math.max(6, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (14 * dpr)));
     hctx.fillStyle = 'rgba(255,220,235,0.6)';
     for (let i = 1; i < n; i++) { hctx.beginPath(); hctx.arc(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, 2 * dpr, 0, 7); hctx.fill(); }
   }
-  if (hint) {
-    const top = pts.reduce((m, q) => (q.y > m.y ? q : m), pts[0]), fs = 12 * dpr;
-    hctx.font = `500 ${fs}px 'Google Sans', system-ui, sans-serif`;
-    const w = hctx.measureText(hint).width + fs * 1.4, h = fs * 2;
-    const bx = clamp(top.x - w / 2, 8 * dpr, W - w - 8 * dpr), by = Math.min(H - h - 8 * dpr, top.y + 48 * dpr);
+  // under each hand: the gesture the camera sees it making
+  const NAMES = { [G.OPEN]: 'Open hand', [G.FIST]: 'Fist', [G.THUMBS]: 'Fist', [G.POINT]: 'Pointing', [G.PINCH]: 'Pinch', [G.NONE]: 'Relaxed hand' };
+  const fs = 12 * dpr, h = fs * 2;
+  hctx.font = `500 ${fs}px 'Google Sans', system-ui, sans-serif`; hctx.textBaseline = 'middle'; hctx.textAlign = 'center';
+  for (const { t, x, y } of pts) {
+    const label = NAMES[t.gesture] || 'Hand';
+    const w = hctx.measureText(label).width + fs * 1.4;
+    const bx = clamp(x - w / 2, 8 * dpr, W - w - 8 * dpr), by = Math.min(H - h - 8 * dpr, y + 48 * dpr);
     hctx.fillStyle = 'rgba(30,14,22,0.72)'; hctx.beginPath(); hctx.roundRect(bx, by, w, h, h / 2); hctx.fill();
     hctx.strokeStyle = 'rgba(255,190,220,0.3)'; hctx.lineWidth = dpr; hctx.stroke();
-    hctx.fillStyle = '#fbe9f0'; hctx.textBaseline = 'middle'; hctx.textAlign = 'center'; hctx.fillText(hint, bx + w / 2, by + h / 2);
+    hctx.fillStyle = '#fbe9f0'; hctx.fillText(label, bx + w / 2, by + h / 2);
   }
 }
 

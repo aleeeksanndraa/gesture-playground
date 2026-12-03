@@ -97,6 +97,9 @@ body:active { cursor: grabbing; }
 .door.armed .door-ring { transform: scale(0.94); box-shadow: 0 0 0 9px rgba(255, 92, 154, 0.18), 0 0 0 11px rgba(255, 92, 154, 0.8), 0 0 70px rgba(255, 92, 154, 0.7); }
 body.intro .door, body.intro .guide, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
 .door, .guide, .view { transition: opacity 0.8s; }
+/* a piece is open (the piece screen or a photo): the gesture guide and the corner QR step aside */
+body.piece-open .guide, body.piece-open .qr { opacity: 0; pointer-events: none; }
+.qr { transition: opacity 0.5s; }
 
 /* the start: loose pieces float across the room; hold an open hand on the circle and they gather into the house */
 .begin { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; align-content: center; gap: 18px; pointer-events: none; transition: opacity 0.9s 0.3s; }

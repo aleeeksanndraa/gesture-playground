@@ -4,8 +4,8 @@
 // where frame() says. Around it:
 //   · above: the question "What feels like home to you?" and "Scan the QR to add memories from your phone
 //     or draw anything you feel like."
-//   · on the left: the QR code for this place, and Draw under it (then point one finger on the piece, or drag
-//     the mouse)
+//   · on the left: the QR code for this place
+//   · drawing is always on: point one finger on the piece, or drag the mouse
 //   · on the right: Done at the top (sends the piece into the house and closes), Undo and Trash at the bottom
 // Leaving any other way (two fists together, Esc) closes without sending.
 // Buttons: hold an open palm on one until its ring closes (HoldToSelect, from zoom.js), or click it.
@@ -63,7 +63,6 @@ export function createPieceUI(deps) {
     <button class="pu-btn" data-k="done" aria-label="Done: put the piece in the house">${ICONS.done}</button>
     <button class="pu-btn" data-k="undo" aria-label="Undo">${ICONS.undo}</button>
     <button class="pu-btn" data-k="trash" aria-label="Empty the piece">${ICONS.trash}</button>
-    <button class="pu-btn" data-k="draw" aria-label="Draw">${ICONS.draw}</button>
     <div class="pu-qr"><div class="pu-qrbox"><img alt="QR code for this place"></div></div>
     <svg class="pu-rings">${DEFS}</svg>
     <div class="pu-flash"></div>`;
@@ -88,20 +87,20 @@ export function createPieceUI(deps) {
   // the left, Done (top), Undo and Trash (bottom) on the right. Sizes follow the piece (S) and screen height ----------
   function layout() {
     const W = innerWidth, H = innerHeight;
-    const S = Math.round(Math.min(H * 0.63, W * 0.38)), cx = W / 2, cy = H * 0.546, top = cy - S / 2, left = cx - S / 2, right = cx + S / 2;
+    // the piece sits a little lower and smaller than the title block, so they never overlap
+    const S = Math.round(Math.min(H * 0.6, W * 0.36)), cx = W / 2, cy = H * 0.59, top = cy - S / 2, left = cx - S / 2, right = cx + S / 2;
     const d = Math.max(64, Math.round(H * 0.075));   // button size
     st.L = { S, cx, cy };
     root.style.setProperty('--btn', d + 'px');
     const at = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; };
-    const title = q('.pu-title'); title.style.fontSize = Math.round(H * 0.075) + 'px'; at(title, cx, top - H * 0.125);
-    const sub = q('.pu-sub'); sub.style.fontSize = Math.max(13, Math.round(H * 0.02)) + 'px'; at(sub, cx, top - H * 0.058);
-    // left: the QR card, Draw under it (their right edges line up, a gap away from the piece)
-    const qs = Math.round(S * 0.19), qrRight = left - S * 0.07, qr = q('.pu-qr');
-    qr.style.setProperty('--qs', qs + 'px'); at(qr, qrRight - qs, top + S * 0.09);
-    at(btn('draw'), qrRight - d / 2, top + S * 0.39);
-    // right: Done at the top, Undo and Trash at the bottom
-    const rx = right + S * 0.18;
-    at(btn('done'), rx, top + S * 0.15); at(btn('undo'), rx, top + S * 0.725); at(btn('trash'), rx, top + S * 0.917);
+    const title = q('.pu-title'); title.style.fontSize = Math.round(H * 0.075) + 'px'; at(title, cx, H * 0.108);
+    const sub = q('.pu-sub'); sub.style.fontSize = Math.max(13, Math.round(H * 0.02)) + 'px'; at(sub, cx, H * 0.19);
+    // left: the QR card, level with the top of the piece
+    const qs = Math.round(S * 0.19), qr = q('.pu-qr');
+    qr.style.setProperty('--qs', qs + 'px'); at(qr, left - S * 0.155 - qs, top + S * 0.01);
+    // right: Done level with the top, Undo and Trash towards the bottom
+    const rx = right + S * 0.2;
+    at(btn('done'), rx, top + S * 0.07); at(btn('undo'), rx, top + S * 0.65); at(btn('trash'), rx, top + S * 0.84);
     q('.pu-rings').setAttribute('viewBox', `0 0 ${W} ${H}`);
     // the drawing / photo surfaces lie on the piece, cut to its stamp outline
     const path = (body, ox, oy) => deps.outline(body).map((p, i) => (i ? 'L' : 'M') + (ox + p[0]).toFixed(1) + ' ' + (oy - p[1]).toFixed(1)).join('') + 'Z';
@@ -132,8 +131,7 @@ export function createPieceUI(deps) {
   // ---------- the buttons ----------
   const nudge = el => { el.classList.remove('pu-nudge'); void el.offsetWidth; el.classList.add('pu-nudge'); };
   const empty = () => !st.strokes.length && !st.photo;
-  function setDrawing(on) { st.drawing = on; btn('draw').classList.toggle('on', on); ink.classList.toggle('drawing', on); }
-  hold.add(btn('draw'), () => setDrawing(!st.drawing));
+  function setDrawing(on) { st.drawing = on; ink.classList.toggle('drawing', on); }   // drawing is always on while open
   const cameraReady = () => { const v = deps.video; return !!(v && v.srcObject && v.readyState >= 2 && v.videoWidth); };
   function countdown() {
     if (st.counting || !cameraReady()) return;
@@ -171,7 +169,7 @@ export function createPieceUI(deps) {
   // ---------- open / close ----------
   function open(v) {
     Object.assign(st, { v, strokes: [], photo: null, phoneSlot: null, counting: false, pen: null, handPen: false, mousePen: false });
-    setDrawing(false);
+    setDrawing(true);
     const url = deps.phoneUrl(); q('.pu-qr img').src = url ? deps.api.qr(url + (url.includes('?') ? '&' : '?') + 'slot=' + v) : '';
     q('.pu-qr').classList.toggle('unavailable', !url);
     hold.reset(); root.hidden = false; layout(); deps.onTexture?.(null);
