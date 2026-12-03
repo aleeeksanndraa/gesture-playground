@@ -27,7 +27,7 @@ function stage(s) {
 }
 
 // ---------- the glass piece: the same square stamp shape as in the house (js/house.js: STAMP, stampOutline) ----------
-const STAMP = { tab: { hw: 0.046, h: 0.039 }, notch: { hw: 0.034, h: 0.039 }, at: [0.128, 0.377, 0.622, 0.870], top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN' };
+const STAMP = { tab: { hw: 0.046, h: 0.039 }, notch: { hw: 0.046, h: 0.039 }, at: [0.128, 0.377, 0.622, 0.870], top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN' };
 function stampPoints(body) {                                         // the outline (y up) for a body of this width, centred on 0
   const h = body / 2, pts = [], seg = 10;
   const edge = (ax, ay, bx, by, kinds, rev) => {

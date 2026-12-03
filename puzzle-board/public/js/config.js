@@ -16,6 +16,12 @@ export const CONFIG = {
   // resting glass look and slow floating; touching them still makes them glow. false = the old live light, to compare.
   calmLanding: true,
 
+  // ── Inside the house ──
+  // How much space is left between the pieces once you are inside, as a share of one piece.
+  // 0 = they touch edge to edge and every tab sits in its neighbour's notch. 0.055 = the old gap.
+  // Outside the house the pieces keep their usual gap and their slow movement.
+  insidePieceGap: 0,
+
   // ── The phone page (after scanning the QR code; Figma frames "Stories_Project" 333-1545 and 340-1586) ──
   phoneHeading: 'Add a piece of your home',                 // the serif heading under the wordmark (on every moment)
   phoneLine: 'Choose an image that reminds you of home.',  // the small line under the heading

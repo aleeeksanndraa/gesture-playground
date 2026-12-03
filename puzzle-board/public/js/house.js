@@ -159,10 +159,10 @@ const sound = createSound(CONFIG);   // starts on the first click or key press; 
 // The square glass STAMP shape instead of the jigsaw.
 // A square body with sharp corners; half-ellipse tabs stick out and half-ellipse notches cut in, four
 // per edge. Measured on a reference stamp image as fractions of the body width (traced from it too: same
-// to within 0.002). Each tab faces a notch on the neighbouring piece, so they never touch.
+// to within 0.002). Each tab faces a notch on the neighbouring piece; inside the house they sit right in it.
 const STAMP = {
   tab: { hw: 0.046, h: 0.039 },          // tab: half-width, height
-  notch: { hw: 0.034, h: 0.039 },        // notch: half-width, depth
+  notch: { hw: 0.046, h: 0.039 },        // notch: half-width, depth (as wide as the tab, so a tab fits right in)
   at: [0.128, 0.377, 0.622, 0.870],      // centres along each edge, from the start of that edge
   // reading order on the reference: top and right edges start with a notch, bottom and left with a tab
   top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN',
@@ -264,16 +264,22 @@ function puzzleGeometry(size, depth) {
   g.userData.bevelKept = k;                  // 1 = full bevel; less only at the tab and notch mouths
   return g;
 }
-const pieceGeo = puzzleGeometry(P * 0.9, 0.035);
+// The piece is built at full size: front face + bevel = P, one grid step, so neighbours touch edge to edge.
+// Outside it is shown at its old size (FIT_OUT, the usual gap); inside at FIT_IN (config.js: insidePieceGap).
+const FACE = P / 1.05, FIT_OUT = 0.9 * 1.05, FIT_IN = 1 - clamp(CONFIG.insidePieceGap ?? 0, 0, 0.5);
+const pieceGeo = puzzleGeometry(FACE, 0.035);
 function makeInstanced(base, n) {
   const g = new THREE.InstancedBufferGeometry().copy(base);
   const at = (name, size) => { const a = new Float32Array(n * size); g.setAttribute(name, new THREE.InstancedBufferAttribute(a, size)); return a; };
-  return { g, off: at('aOff', 3), quat: at('aQuat', 4), cell: at('aCell', 1).fill(-1), birth: at('aBirth', 1).fill(-100), seed: at('aSeed', 1), loose: at('aLoose', 1), fade: at('aFade', 1).fill(1), disp: at('aDisp', 3), fly: at('aFly', 3) };
+  return { g, off: at('aOff', 3), quat: at('aQuat', 4), cell: at('aCell', 1).fill(-1), birth: at('aBirth', 1).fill(-100), seed: at('aSeed', 1), loose: at('aLoose', 1), fade: at('aFade', 1).fill(1), disp: at('aDisp', 3), fly: at('aFly', 3), home: at('aHome', 3), hq: at('aHq', 4) };
 }
 const H = makeInstanced(pieceGeo, N);
 H.g.instanceCount = N;
 slots.forEach((s, i) => {
   s.pos.toArray(H.off, i * 3); H.quat.set([s.rot.x, s.rot.y, s.rot.z, s.rot.w], i * 4);
+  // where the piece sits once you are inside: exactly on the grid, flat in the wall (no tilt, not pulled out)
+  const q = s.q.clone(); if (q.dot(s.rot) < 0) q.set(-q.x, -q.y, -q.z, -q.w);   // same hemisphere, so it turns the short way
+  s.home.toArray(H.home, i * 3); H.hq.set([q.x, q.y, q.z, q.w], i * 4);
   H.seed[i] = s.seed; H.loose[i] = s.loose;
 });
 
@@ -300,41 +306,45 @@ function setFocusTexture(c) {
 }
 
 const uniforms = {
-  uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: P * 0.9 },
+  uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: FACE },
   uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 }, uFocusId: { value: -1 }, uFocusFade: { value: 0 }, uFocusTex: { value: focusTex }, uFocusHas: { value: 0 }, uFocusFlip: { value: new THREE.Vector2() },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
   uCalmLand: { value: CONFIG.calmLanding === false ? 0 : 1 },   // the calm start screen (config.js: calmLanding)
+  uSettle: { value: 0 }, uFitOut: { value: FIT_OUT }, uFitIn: { value: FIT_IN },   // 0 outside .. 1 inside: pieces settle into place and hold still
 };
 const glassVert = `
-attribute vec3 aOff, aDisp, aFly; attribute vec4 aQuat; attribute float aCell, aBirth, aSeed, aLoose, aFade;
-uniform float uMirror, uTime, uSize, uLift, uScatter, uGather, uFocusId, uFocusFade;
+attribute vec3 aOff, aDisp, aFly, aHome; attribute vec4 aQuat, aHq; attribute float aCell, aBirth, aSeed, aLoose, aFade;
+uniform float uMirror, uTime, uSize, uLift, uScatter, uGather, uFocusId, uFocusFade, uSettle, uFitOut, uFitIn;
 varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 vec3 rot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
-  // loose pieces breathe and drift a little
+  // inside (uSettle 1) every piece slides back into its own place in the wall, flat, and holds perfectly still
+  float free = 1.0 - uSettle;
+  vec3 off = mix(aOff, aHome, uSettle); vec4 qq = normalize(mix(aQuat, aHq, uSettle));
+  // loose pieces breathe and drift a little (outside only)
   float k = aLoose * aLoose;
   // the piece the camera has zoomed onto holds perfectly still (no spin, bob, breathing or push), so it
   // sits flat and exactly where the camera framed it; it eases back into motion as you zoom out
   float still = 1.0 - (abs(float(gl_InstanceID) - uFocusId) < 0.5 ? uFocusFade : 0.0);
   // the start: every piece floats loose across the room until a hand gathers them into the house
   float gi = clamp(uGather * 1.7 - aSeed * 0.7, 0.0, 1.0); gi = gi * gi * (3.0 - 2.0 * gi);
-  vec3 bob = vec3(sin(uTime * 0.5 + aSeed * 40.0), sin(uTime * 0.7 + aSeed * 23.0), cos(uTime * 0.45 + aSeed * 31.0)) * (0.015 + k * 0.16) * still;
+  vec3 bob = vec3(sin(uTime * 0.5 + aSeed * 40.0), sin(uTime * 0.7 + aSeed * 23.0), cos(uTime * 0.45 + aSeed * 31.0)) * (0.015 + k * 0.16) * still * free;
   // the house keeps coming apart and gathering again, in slow waves that roll up through it
-  float wave = 0.5 + 0.5 * sin(uTime * 0.42 - aOff.y * 0.45 + aSeed * 1.2);
-  float wave2 = 0.5 + 0.5 * sin(uTime * 0.17 + aOff.x * 0.25 + aSeed * 0.6);
-  float br = (pow(clamp(wave, 0.0, 1.0), 4.0) * (0.3 + aLoose) + pow(clamp(wave2, 0.0, 1.0), 8.0) * 0.6) * uScatter * 0.35 * still;
+  float wave = 0.5 + 0.5 * sin(uTime * 0.42 - off.y * 0.45 + aSeed * 1.2);
+  float wave2 = 0.5 + 0.5 * sin(uTime * 0.17 + off.x * 0.25 + aSeed * 0.6);
+  float br = (pow(clamp(wave, 0.0, 1.0), 4.0) * (0.3 + aLoose) + pow(clamp(wave2, 0.0, 1.0), 8.0) * 0.6) * uScatter * 0.35 * still * free;
   // pieces your hand (or the mouse) brushed past fly off and drift back (simulated on the CPU)
-  vec3 push = aDisp * uScatter * still; float pf = length(push);
+  vec3 push = aDisp * uScatter * still * free; float pf = length(push);
   float sp = (uTime * 0.25 + aSeed * 6.0) * k * step(0.78, aLoose) + br * (aSeed - 0.5) * 3.0 + pf * (aSeed - 0.5) * 2.2;
   sp += sin(uTime * 0.12 + aSeed * 9.0) * 0.18 * uScatter;   // a slow tumble of each piece outside
-  sp *= still;
-  vec3 lp = position * mix(1.0, 0.8, uScatter);            // smaller pieces, more air between them
+  sp *= still * free;
+  vec3 lp = position * mix(uFitOut, uFitIn, uSettle) * mix(1.0, 0.8, uScatter);   // outside: smaller pieces, more air; inside: edge to edge
   lp.xz = mat2(cos(sp), -sin(sp), sin(sp), cos(sp)) * lp.xz;
   lp.yz = mat2(cos(br * aSeed), -sin(br * aSeed), sin(br * aSeed), cos(br * aSeed)) * lp.yz;
-  vec3 outDir = normalize(aOff - vec3(0.0, 2.2, 0.0) + 1e-3);
+  vec3 outDir = normalize(off - vec3(0.0, 2.2, 0.0) + 1e-3);
   // outside the house loosens: it opens up and every piece wanders slowly on its own path
-  vec3 home = aOff + (aOff - vec3(0.0, 2.2, 0.0)) * 0.24 * uScatter * still;
-  vec3 wander = vec3(sin(uTime * 0.08 + aSeed * 17.0), sin(uTime * 0.07 + aSeed * 29.0) * 0.6, cos(uTime * 0.075 + aSeed * 11.0)) * 0.14 * uScatter * still;
+  vec3 home = off + (off - vec3(0.0, 2.2, 0.0)) * 0.24 * uScatter * still;
+  vec3 wander = vec3(sin(uTime * 0.08 + aSeed * 17.0), sin(uTime * 0.07 + aSeed * 29.0) * 0.6, cos(uTime * 0.075 + aSeed * 11.0)) * 0.14 * uScatter * still * free;
   // a new piece arrives like a falling star: from far away, tumbling, then it settles into its place
   float age = uTime - aBirth, fl = age < 0.0 ? 0.0 : clamp(age / 2.6, 0.0, 1.0), ff = pow(1.0 - fl, 2.4) * step(0.0, aFly.y - 0.01);
   float fs = ff * (9.0 + aSeed * 6.0);
@@ -344,17 +354,17 @@ void main(){
   lp.xy = mat2(cos(gs), -sin(gs), sin(gs), cos(gs)) * lp.xy;
   lp.yz = mat2(cos(gs * 0.6), -sin(gs * 0.6), sin(gs * 0.6), cos(gs * 0.6)) * lp.yz;
   vFly = ff; vPf = pf; vGi = gi;
-  vec3 p = rot(aQuat, lp) + home + wander + bob + (outDir * 1.0 + vec3(0.0, 0.45 + aSeed * 0.8, 0.0)) * br + push + aFly * ff;
+  vec3 p = rot(qq, lp) + home + wander + bob + (outDir * 1.0 + vec3(0.0, 0.45 + aSeed * 0.8, 0.0)) * br + push + aFly * ff;
   if (gi < 1.0) {
     vec3 sd = normalize(vec3(sin(aSeed * 91.7 + 1.3), sin(aSeed * 47.3 + 4.1) * 0.6, cos(aSeed * 63.1 + 2.7)) + 1e-3);
     vec3 far = vec3(0.0, 2.4, 0.0) + sd * (6.0 + fract(aSeed * 13.7) * 10.0)
              + vec3(sin(uTime * 0.11 + aSeed * 21.0), sin(uTime * 0.09 + aSeed * 33.0), cos(uTime * 0.1 + aSeed * 15.0)) * 0.9;
-    p = mix(rot(aQuat, lp) + far + push, p, gi);
+    p = mix(rot(qq, lp) + far + push, p, gi);
   }
   p.y += uLift;
   if (uMirror > 0.5) p.y = -p.y;
   vec4 w = modelMatrix * vec4(p, 1.0);
-  vec3 n = rot(aQuat, normal);
+  vec3 n = rot(qq, normal);
   if (uMirror > 0.5) n.y = -n.y;
   vW = w.xyz; vN = normalize(mat3(modelMatrix) * n);
   vEdge = 1.0 - abs(normal.z);
@@ -530,10 +540,10 @@ const trailMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false
 const trail = new THREE.Points(trailGeo, trailMat); trail.frustumCulled = false; trail.renderOrder = 7; world.add(trail);
 function flyPos(v, age, out) {
   const fl = clamp(age / 2.6, 0, 1), ff = (1 - fl) ** 2.4, e = 0.24 * uniforms.uScatter.value;
-  const o = H.off, i = v * 3;
-  return out.set(o[i] + o[i] * e + H.fly[i] * ff + H.disp[i] * uniforms.uScatter.value,
-    o[i + 1] + (o[i + 1] - 2.2) * e + H.fly[i + 1] * ff + uniforms.uLift.value + H.disp[i + 1] * uniforms.uScatter.value,
-    o[i + 2] + o[i + 2] * e + H.fly[i + 2] * ff + H.disp[i + 2] * uniforms.uScatter.value);
+  const i = v * 3, k = uniforms.uSettle.value, o = [0, 1, 2].map(j => lerp(H.off[i + j], H.home[i + j], k));
+  return out.set(o[0] + o[0] * e + H.fly[i] * ff + H.disp[i] * uniforms.uScatter.value,
+    o[1] + (o[1] - 2.2) * e + H.fly[i + 1] * ff + uniforms.uLift.value + H.disp[i + 1] * uniforms.uScatter.value,
+    o[2] + o[2] * e + H.fly[i + 2] * ff + H.disp[i + 2] * uniforms.uScatter.value);
 }
 function updateTrails(t) {
   for (let k = flyers.length - 1; k >= 0; k--) if (t - flyers[k].born > 3.2) flyers.splice(k, 1);
@@ -767,7 +777,7 @@ function frameCamera(dt) {
     // the piece's body on view.fzRect (centre cx, cy and size S in px); without one, mid-screen
     const R = view.fzRect || { cx: innerWidth / 2, cy: innerHeight / 2, S: innerHeight * 0.55 };
     const tanH = Math.tan(THREE.MathUtils.degToRad(lerp(40, 62, ease) + 14 * pl * ease) / 2);
-    const d = P * 0.9 * innerHeight / (2 * tanH * R.S), wpp = 2 * d * tanH / innerHeight;   // distance; world units per pixel there
+    const d = FACE * lerp(FIT_OUT, FIT_IN, uniforms.uSettle.value) * innerHeight / (2 * tanH * R.S), wpp = 2 * d * tanH / innerHeight;   // distance; world units per pixel there
     const n = view.fzN, up = _fzUp.set(0, 1, 0).addScaledVector(n, -n.y);
     if (up.lengthSq() < 0.01) up.set(0, 0, -1); up.normalize();
     const right = _fzRight.copy(n).negate().cross(up);   // the camera looks along -n
@@ -892,6 +902,7 @@ function frame(now) {
   // inside, the walls hold still and their photos come into focus
   cards.visible = false;
   uniforms.uScatter.value = 1 - ease;
+  uniforms.uSettle.value = ease;   // inside: every piece settles into its place and holds still
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
   hearthGlow.material.opacity = ease * flick * (0.9 + 0.1 * Math.sin(t * 4.3));
@@ -917,14 +928,21 @@ function frame(now) {
 }
 
 // ---------- picking ----------
+// where slot i sits right now: its loose outside spot, sliding to its exact place in the wall as you step in
+function slotPose(i, pos, quat) {
+  const s = slots[i], k = uniforms.uSettle.value;
+  if (pos) pos.copy(s.pos).lerp(s.home, k);
+  if (quat) quat.copy(s.rot).slerp(s.q, k);
+}
 let pointerNdc = null, pointerSource = 'mouse', dwell = { key: null, t: 0 };
-const pickBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(P * 0.9, P * 0.9, 0.08), new THREE.MeshBasicMaterial(), N);
-let pickLift = null;
+const pickBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(P * 0.95, P * 0.95, 0.08), new THREE.MeshBasicMaterial(), N);
+let pickLift = null, pickSettle = null;
 function placePickBoxes() {
   const m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), lift = uniforms.uLift.value;
   const e = 0.24 * uniforms.uScatter.value, c = new THREE.Vector3(0, 2.2, 0);   // follow the house as it opens up outside
-  slots.forEach((s, i) => pickBoxes.setMatrixAt(i, m.compose(s.pos.clone().sub(c).multiplyScalar(1 + e).add(c).setY((s.pos.y - 2.2) * (1 + e) + 2.2 + lift), s.rot, one)));
-  pickBoxes.instanceMatrix.needsUpdate = true; pickBoxes.computeBoundingSphere(); pickLift = lift;
+  const sp = new THREE.Vector3(), sq = new THREE.Quaternion();
+  slots.forEach((s, i) => { slotPose(i, sp, sq); pickBoxes.setMatrixAt(i, m.compose(sp.clone().sub(c).multiplyScalar(1 + e).add(c).setY((sp.y - 2.2) * (1 + e) + 2.2 + lift), sq, one)); });
+  pickBoxes.instanceMatrix.needsUpdate = true; pickBoxes.computeBoundingSphere(); pickLift = lift; pickSettle = uniforms.uSettle.value;
 }
 const pickCards = new THREE.InstancedMesh(new THREE.BoxGeometry(CARD, CARD, 0.05), new THREE.MeshBasicMaterial(), MAXF);
 const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pieceGeo.userData.outline.map(p => new THREE.Vector3(p.x * 1.12, p.y * 1.12, 0.04))),
@@ -988,7 +1006,7 @@ function updateHover() {
     const hc = ray.intersectObject(pickCards)[0];
     if (hc) { const slot = [...pieces.values()].find(p => p.card === hc.instanceId)?.slot; if (slot != null) { setHover({ slot, card: hc.instanceId }); return; } }
   }
-  if (pickLift === null || Math.abs(pickLift - uniforms.uLift.value) > 0.03) placePickBoxes();
+  if (pickLift === null || Math.abs(pickLift - uniforms.uLift.value) > 0.03 || Math.abs(pickSettle - uniforms.uSettle.value) > 0.01) placePickBoxes();
   const hits = ray.intersectObject(pickBoxes);
   // from inside, skip the cube you are standing next to; take the first one in front
   const h = hits[0];
@@ -1003,7 +1021,7 @@ function setHover(h) {
   cardMat.uniforms.uHover.value = hover && hover.card != null ? hover.card : -1;
   if (!hover && spot.v == null) { outline.visible = false; $('#qrbox').classList.remove('call'); setCaption(''); return; }
   if (spot.v != null) { setCaption(''); return; }
-  if (hover.voxel != null && view.inside > 0.5) { outline.visible = true; const sl = slots[hover.voxel]; outline.position.copy(sl.pos).y += uniforms.uLift.value; outline.quaternion.copy(sl.rot); } else outline.visible = false;
+  if (hover.voxel != null && view.inside > 0.5) { outline.visible = true; slotPose(hover.voxel, outline.position, outline.quaternion); outline.position.y += uniforms.uLift.value; } else outline.visible = false;
   const p = hover.slot != null ? pieces.get(hover.slot) : null;
   if (p) setCaption(`Piece ${p.slot + 1} · ${p.demo ? 'test photo' : timeAgo(p.t)}`);
   else setCaption(view.inside > 0.5 ? 'An empty place · hold your open hand or click to fill it' : 'An empty spot · scan the code to light it up');
@@ -1087,13 +1105,13 @@ const spot = { v: null, timer: 0, closing: 0 };
 // opens the piece screen around it. Closing either one zooms back out (closeFocus / closeSpot).
 function choosePiece(v) {
   const slot = [...pieces.keys()].find(s => voxelOf(s) === v);
-  const sl = slots[v]; view.fzAt.copy(sl.pos); view.fzAt.y += uniforms.uLift.value; view.fzT = 1; view.fzV = v;
-  view.fzN.set(0, 0, 1).applyQuaternion(sl.rot);   // the piece's face, turned towards the room
+  const slq = new THREE.Quaternion(); slotPose(v, view.fzAt, slq); view.fzAt.y += uniforms.uLift.value; view.fzT = 1; view.fzV = v;
+  view.fzN.set(0, 0, 1).applyQuaternion(slq);   // the piece's face, turned towards the room
   if (view.fzN.dot(_fzDest.set(0, 1.5, 0).sub(view.fzAt)) < 0) view.fzN.negate();
   view.fzRect = slot == null ? zoom.frame() : null;   // an empty place: frame the piece where the piece screen wants it
   { // which way the piece's own x and y run on screen once the camera faces it (for the painted photo / drawing)
     const n = view.fzN, up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), right = n.clone().negate().cross(up);
-    const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(sl.rot), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(sl.rot);
+    const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(slq), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(slq);
     uniforms.uFocusFlip.value.set(ax.dot(right) < 0 ? 1 : 0, ay.dot(up) < 0 ? 1 : 0);
   }
   setTimeout(() => {
@@ -1226,7 +1244,7 @@ const handOpen = new Map();   // per hand: was it open last frame? (a click is o
 const _rayN = new THREE.Vector2();
 function voxelAt(c) {   // the piece under a hand (screen 0..1)
   ray.setFromCamera(_rayN.set(c.x * 2 - 1, -(c.y * 2 - 1)), camera);
-  if (pickLift === null || Math.abs(pickLift - uniforms.uLift.value) > 0.03) placePickBoxes();
+  if (pickLift === null || Math.abs(pickLift - uniforms.uLift.value) > 0.03 || Math.abs(pickSettle - uniforms.uSettle.value) > 0.01) placePickBoxes();
   const h = ray.intersectObject(pickBoxes)[0];
   return h ? h.instanceId : null;
 }
@@ -1372,8 +1390,8 @@ function placePick() {
   }
   outline.material.opacity = view.inside > 0.5 ? 0.25 + 0.7 * (show ? U.uHoverGlow.value : 0) : 0.95;
   if (!show) { if (!el.hidden) el.hidden = true; return; }
-  const sl = slots[pick.v], lift = uniforms.uLift.value;
-  _pp.copy(sl.pos); _pp.y += lift; _pq.set(P * 0.5, 0, 0).applyQuaternion(sl.rot).add(_pp);
+  const lift = uniforms.uLift.value, slq = new THREE.Quaternion();
+  slotPose(pick.v, _pp, slq); _pp.y += lift; _pq.set(P * 0.5, 0, 0).applyQuaternion(slq).add(_pp);
   _pp.project(camera); _pq.project(camera);
   if (_pp.z > 1) { el.hidden = true; return; }
   const x = (_pp.x + 1) / 2 * innerWidth, y = (1 - _pp.y) / 2 * innerHeight;
