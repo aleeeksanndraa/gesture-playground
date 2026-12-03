@@ -9,15 +9,19 @@ export const SETTINGS = {
   // ── Words ──────────────────────────────────────────────────────────────────
   // The question at the top of the phone page.
   question: 'What makes you feel at home?',
-  // The big line on the start screen (under the round button you hold your palm on).
+  // The title on the start screen.
   landingTitle: 'What feels like home to you?',
   // The small label under the number in the top right corner.
   counterLabel: 'Stories added',
 
-  // ── The two open palms on the start screen ─────────────────────────────────
-  landingPalms: true,          // true = show them, false = hide them
-  landingPalmSize: 56,         // how tall each hand is, in pixels
-  landingPalmColour: '#F1823F', // the line colour (the orange of the doodle icons in Figma)
+  // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
+  landingHint: 'hold up both hands to begin',   // the small line under the circle
+  beginHandsTime: 1.5,   // seconds both open hands must be held up while the ring fills; then the house starts
+  beginHandsLeave: 0.3,  // seconds the hands may drop out of view before the ring starts slipping back
+  // true = the floating pieces on the start screen stay calm: no edges flaring up as they tumble, no sparkle
+  // trails. They keep their resting glass look and slow floating; touching them still makes them glow.
+  // false = the old live light on the start screen comes back, to compare.
+  calmLanding: true,
 
   // ── Colours (buttons, labels and panels on the house page) ─────────────────
   colours: {

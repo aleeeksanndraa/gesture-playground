@@ -5,7 +5,7 @@ import { SETTINGS } from '../settings.js';
 // repository's shared /vendor and /models folders.
 const ROOT = '/';
 const { FilesetResolver, HandLandmarker } = await import(ROOT + 'vendor/tasks-vision/vision_bundle.mjs');
-const { HandTracker, G } = await import('./gestures.js');
+const { HandTracker, G, classify } = await import('./gestures.js');
 const { OneHand, realHand } = await import('./onehand.js');
 
 export { G };
@@ -42,6 +42,8 @@ export async function startHands(video, onHands) {
       const tracks = one.pick(tracker.update(one.keep(dets), now), now);
       stats.seeing = dets.map(d => (realHand(d.label, one.swap) || '?') + ' hand').join(' + ') || 'no hand';
       stats.wrongHand = one.wrong(dets, now);
+      // Rasika: how many open hands the camera sees (both hands, left or right), for "hold up both hands to begin"
+      stats.openHands = dets.filter(d => classify(d.landmarks).g === G.OPEN).length; stats.openAt = now;
       onHands(tracks, now, stats);
     }
     schedule();

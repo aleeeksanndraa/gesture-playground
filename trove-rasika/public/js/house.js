@@ -307,7 +307,7 @@ const uniforms = {
   uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: PIECE },
   uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
-  uCalm: { value: CONFIG.calmGlass ? 1 : 0 }, uHoverGlow: { value: CONFIG.touchGlow },   // Rasika: calm glass, hover light
+  uCalm: { value: CONFIG.calmGlass ? 1 : 0 }, uCalmLand: { value: CONFIG.calmLanding === false ? 0 : 1 }, uHoverGlow: { value: CONFIG.touchGlow },   // Rasika: calm glass, hover light
   uCalmIn: { value: CONFIG.calmInside ? 1 : 0 }, uInBright: { value: CONFIG.insideBrightness },   // Rasika: steady, dimmer light inside
 };
 const glassVert = `
@@ -366,7 +366,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick, uCalm, uHoverGlow, uCalmIn, uInBright; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
+uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uBlur, uPhoto, uFade, uSolid, uFlick, uCalm, uHoverGlow, uCalmIn, uInBright, uCalmLand; uniform vec3 uLight, uHearth; uniform sampler2D uAtlas;
 varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi, vGlow, vUnder;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
@@ -382,7 +382,9 @@ void main(){
   // so the light fades smoothly from the live outside look to a fixed inside look. Inside, nothing below
   // depends on the time, on how far you turned (uTurn) or on the angle you look at a piece from (ndv):
   // each "live" value is mixed with a "fixed" one (the same formula with time, turn and angle held still).
-  float K = uInside * uCalmIn;
+  // Rasika: the start screen is just as still (calmLanding): a loose, floating piece (vGi < 1) keeps its resting glass
+  // look, so the edges no longer flare up as it tumbles; it comes alive again as it gathers into the house.
+  float K = max(uInside * uCalmIn, uCalmLand * (1.0 - vGi));
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
   float ndvL = abs(dot(N, V)), ndv = mix(ndvL, 0.8, K), fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
   vec3 q = vW * 0.3;
@@ -826,6 +828,9 @@ function frame(now) {
   // the start: the pieces gather into the house, or drift apart again when nobody has been here for a while
   intro.g = clamp(intro.g + (intro.on ? -dt / 2.4 : dt / 3.4), 0, 1);
   uniforms.uGather.value = intro.g;
+  bothHandsTick(now, dt);
+  uniforms.uCalmLand.value = CONFIG.calmLanding === false ? 0 : 1;
+  trailMat.visible = !(intro.on && CONFIG.calmLanding !== false);   // no falling-star sparkle trails on the start screen
   thrMat.uniforms.uShow.value = clamp((intro.g - 0.85) / 0.15, 0, 1);
   if (!intro.on && view.insideT < 0.5 && spot.v == null && $('#focus').hidden && now - intro.seen > IDLE) scatterHouse();
   // turning the house moves the light: the hue follows how far it has turned
@@ -1159,12 +1164,25 @@ const edgeSteer = { x: 0, y: 0 }, steerS = { x: 0, y: 0 };
 // The start screen: the pieces float loose until someone clicks the circle (or presses I / space).
 const IDLE = 90000;
 const intro = { on: true, g: 0, el: $('#begin'), ring: $('#beginRing'), seen: performance.now() };
-// Rasika: the words and the two palms on the start screen, and the label under the counter (from settings.js)
+// Rasika: the words on the start screen, and the label under the counter (from settings.js)
 if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
+if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
 if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;
-$('#palms').hidden = CONFIG.landingPalms === false;
-if (CONFIG.landingPalmSize) $('#palms').style.setProperty('--palm', CONFIG.landingPalmSize + 'px');
-if (CONFIG.landingPalmColour) $('#palms').style.setProperty('--palm-colour', CONFIG.landingPalmColour);
+// Rasika: hold up both open hands to begin. While the camera sees two open hands, the ring round the circle
+// fills (beginHandsTime seconds); when it closes, the house starts (the same as a click on the circle).
+// Hands dropping for a moment only lets the ring slip back a little.
+const bothHands = { p: 0, last: 0 };
+function bothHandsTick(now, dt) {
+  if (!intro.on) { bothHands.p = 0; return; }
+  const seen = handStats && now - (handStats.openAt || 0) < 250 && handStats.openHands >= 2;
+  if (seen) bothHands.last = now;
+  const holding = now - bothHands.last < (CONFIG.beginHandsLeave ?? 0.3) * 1000;
+  const was = bothHands.p;
+  bothHands.p = holding ? Math.min(1, bothHands.p + dt / Math.max(0.2, CONFIG.beginHandsTime ?? 1.5)) : Math.max(0, bothHands.p - dt / 0.4);
+  if (bothHands.p !== was) intro.ring.style.setProperty('--p', bothHands.p.toFixed(3));
+  intro.el.classList.toggle('over', holding);
+  if (bothHands.p >= 1) { bothHands.p = 0; beginHouse(); }
+}
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.yaw = 0.35; view.pitch = 0.12;
