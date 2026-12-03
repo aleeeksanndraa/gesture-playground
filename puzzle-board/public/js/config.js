@@ -23,17 +23,26 @@ export const CONFIG = {
 
   // Which hands in the camera count (people in the background are ignored). Press D to see the
   // active zone and every hand: green = main hand, blue = second hand, red = ignored (with why).
-  // Sizes are the wrist-to-middle-finger-base distance as a part of the camera picture's height
-  // (about 0.1 for a hand 1 m from the camera, 0.05 at 2 m, 0.035 at 3 m).
+  // Sizes are the hand's palm size (wrist to middle-finger base, measured in 3D so it stays the same
+  // when the hand tilts or turns) as a part of the camera picture's height: about 0.1 for a hand
+  // 1 m from the camera, 0.05 at 2 m, 0.035 at 3 m.
+  // Inside the house only the LEFT hand moves the camera (the right hand points and opens pieces).
+  // MediaPipe names hands as if the camera picture were mirrored; ours isn't, so its "Right" is your left
+  // hand. If left and right come out swapped on your camera (check with D), set this to true.
+  cameraMirrored: false,
+
   handFilter: {
     numHands: 4,             // how many hands MediaPipe looks for (more than one person has, so passers-by can't crowd out the player)
     minHandSize: 0.05,       // smaller hands are too far away: ignored
     zone: { left: 0.15, right: 0.85, top: 0.02, bottom: 0.98 },   // the active zone, as you see the camera on screen (0..1); hands outside it are ignored
     secondSizeRatio: 0.65,   // the second hand must be at least this size compared with the main hand (and at most 1 / this)
-    secondMaxDistance: 7,    // ... and at most this many hand sizes away from it. It must also be the other hand (left vs right).
+    secondMaxDistance: 10,   // ... and at most this many hand sizes away from it (a hand size is about 9 cm). It must also be the other hand (left vs right).
+    secondLockedMaxDistance: 20,   // once the second hand is locked on it may move this far from the main one (about an arm span), e.g. pulling two fists apart
     lockReleaseMs: 1000,     // the chosen hands are followed from frame to frame; out of sight this long and the lock lets go
     lockMaxJump: 2.5,        // a hand that comes back may have moved this many hand sizes and still be the same hand
     lockSizeRatio: 0.6,      // ... and be at least this size compared with before (and at most 1 / this)
+    lockedMinSizeRatio: 0.6, // a hand already locked on is only dropped below this part of minHandSize (it may look smaller as you reach out)
+    lockedZoneMargin: 0.08,  // ... and may go this far outside the active zone
   },
 
   // Texture size of one piece on the board (px). Lower = more pieces fit in GPU memory.
