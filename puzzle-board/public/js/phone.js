@@ -1,6 +1,7 @@
 // Trove · the phone page (after scanning the QR code). Choose a photo, see it in the glass piece, send it: it flies into
 // the house. With ?slot=N (the QR inside the house's edit-piece screen) the photo goes into that empty place.
-// Layout: the Figma frame "Stories_Project" 333-1545. Only the photo upload: drawing happens on the big screen.
+// Layout: the Figma frames "Stories_Project" 333-1545 (choosing) and 340-1586 (send to house). Only the photo upload:
+// drawing happens on the big screen.
 // What the photo shows (people, food, places …) is guessed quietly on the phone, for the coloured threads in the house.
 import { CONFIG } from './config.js';
 import { api } from './api.js';
@@ -12,13 +13,14 @@ let wantSlot = params.has('slot') && /^\d+$/.test(params.get('slot')) ? +params.
 const state = { img: null, topic: null, panX: 0, panY: 0, guessing: null };
 const words = {
   line: CONFIG.phoneLine || 'Choose an image that reminds you of home.',
-  chosen: CONFIG.phoneChosenLine || 'Drag the photo to choose what shows.',
+  chosen: CONFIG.phoneChosenLine || CONFIG.phoneLine || 'Choose an image that reminds you of home.',
   sent: CONFIG.phoneSentLine || 'Your piece is flying to the house. Look up at the screen.',
 };
 
 let toastTimer = 0;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, ms); }
-// the three moments of the one screen: 'pick' (nothing chosen yet), 'chosen' (photo in the piece), 'sent'
+// the moments of the one screen: 'pick' (nothing chosen yet: one pill), 'chosen' (the photo in the piece: send it, or
+// choose another), 'sent'. The wordmark, the heading, the piece and the first pill never move.
 function stage(s) {
   $('#chooseBtn').hidden = s !== 'pick'; $('#send').hidden = s !== 'chosen'; $('#changeBtn').hidden = s !== 'chosen'; $('#again').hidden = s !== 'sent';
   $('#line').textContent = s === 'pick' ? words.line : s === 'chosen' ? words.chosen : words.sent;
@@ -131,7 +133,7 @@ $('#send').addEventListener('click', async () => {
     piece.classList.remove('fly'); void piece.offsetWidth; piece.classList.add('fly');
   } catch (e) {
     toast(e.message === 'Failed to fetch' ? 'No connection to the house. Try again.' : e.message);
-  } finally { btn.disabled = false; btn.textContent = CONFIG.phoneSendButton || 'send to the house'; document.body.classList.remove('sending'); }
+  } finally { btn.disabled = false; btn.textContent = CONFIG.phoneSendButton || 'Send it to the house'; document.body.classList.remove('sending'); }
 });
 $('#again').addEventListener('click', () => {
   state.img = null; state.topic = null; state.guessing = null; piece.classList.remove('fly');
@@ -140,7 +142,10 @@ $('#again').addEventListener('click', () => {
 });
 
 // ---------- start ----------
+$('#heading').textContent = CONFIG.phoneHeading || 'Add a piece of your home';
 $('#chooseBtn span').textContent = CONFIG.phoneChooseButton || 'choose your photo';
-$('#send').textContent = CONFIG.phoneSendButton || 'send to the house';
+$('#send').textContent = CONFIG.phoneSendButton || 'Send it to the house';
+$('#changeBtn span').textContent = CONFIG.phoneAnotherButton || 'Choose another photo';
+$('#again').textContent = CONFIG.phoneAgainButton || 'add another photo';
 stage('pick'); redraw();
 warmUp();   // load the photo guesser while they choose

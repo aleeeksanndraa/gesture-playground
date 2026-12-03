@@ -11,21 +11,22 @@
   <!-- Google Sans Flex (the Figma's sans-serif), from Google Fonts; if it can't load, Google Sans is used -->
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400&display=swap">
+  <link rel="preload" href="type/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/phone.css">
 </head>
 <body>
-  <!-- The phone screen after scanning the QR code (Figma "Stories_Project", frame 333-1545, an iPhone 402 × 874):
-       the wordmark, one line, the tilted glass piece, one glass pill. Only the photo upload: drawing happens on the big screen. -->
+  <!-- The phone screen after scanning the QR code (Figma "Stories_Project": 333-1545 choosing, 340-1586 send to house;
+       an iPhone 402 × 874). The same top block on every moment (wordmark, heading, line), the tilted glass piece, and
+       one or two glass pills. Only the photo upload: drawing happens on the big screen. Words: js/config.js. -->
   <main class="screen" id="screen">
     <img class="wordmark" src="img/trove-wordmark-phone.png" alt="Trove" width="600" height="185">
+    <h1 class="heading" id="heading">Add a piece of your home</h1>
     <p class="line" id="line">Choose an image that reminds you of home.</p>
     <div class="piece-wrap"><canvas class="piece" id="piece" width="900" height="900"></canvas></div>
-    <div class="actions">
-      <label class="pill" id="chooseBtn"><input type="file" accept="image/*" id="photoIn" hidden><span>choose your photo</span></label>
-      <button class="pill" id="send" type="button" hidden>send to the house</button>
-      <button class="pill" id="again" type="button" hidden>add another photo</button>
-      <label class="link" id="changeBtn" hidden><input type="file" accept="image/*" id="photoIn2" hidden><span>choose another photo</span></label>
-    </div>
+    <label class="pill p1" id="chooseBtn"><input type="file" accept="image/*" id="photoIn" hidden><span>choose your photo</span></label>
+    <button class="pill p1" id="send" type="button" hidden>Send it to the house</button>
+    <button class="pill p1" id="again" type="button" hidden>add another photo</button>
+    <label class="pill p2" id="changeBtn" hidden><input type="file" accept="image/*" id="photoIn2" hidden><span>Choose another photo</span></label>
   </main>
 
   <div class="toast" id="toast" hidden></div>

@@ -1,10 +1,14 @@
-/* Trove · the phone page, after scanning the QR code. Follows the Figma frame "Stories_Project" 333-1545 (iPhone, 402 × 874).
-   --k = one Figma pixel: the frame is scaled evenly to the phone (by its width, or its height on a short phone). */
+/* Trove · the phone page, after scanning the QR code. Follows the Figma frames "Stories_Project" 333-1545 (choosing) and
+   340-1586 (send to house), an iPhone of 402 × 874. Everything sits where the Figma puts it, measured from the top:
+   --ky = one Figma pixel down the screen (so it fills any phone's height), --kx = one across (so it fills any width),
+   --k = one Figma pixel for sizes (the smaller of the two, so nothing gets too big on a short or a wide phone). */
 @font-face { font-family: 'Google Sans'; src: url('../type/google-sans.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Instrument Serif'; src: url('../type/instrument-serif.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 :root {
   --cream: #fbe9ee;
   --font: 'Google Sans Flex', 'Google Sans', -apple-system, system-ui, 'Helvetica Neue', Arial, sans-serif;
-  --k: min(calc(100vw / 402), calc(100dvh / 874));
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --kx: calc(100vw / 402); --ky: calc(100dvh / 874); --k: min(var(--kx), var(--ky));
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -23,32 +27,33 @@ body { font-family: var(--font); color: #fff; -webkit-font-smoothing: antialiase
   background-attachment: fixed; }
 button, label { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 
-.screen { height: 100dvh; display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: calc(env(safe-area-inset-top) + 52 * var(--k)) 0 calc(env(safe-area-inset-bottom) + 141 * var(--k)); }
-.wordmark { display: block; width: calc(165 * var(--k)); height: auto; filter: drop-shadow(0 2px 14px rgba(255, 92, 154, 0.3)); }
-.line { margin: calc(102 * var(--k)) 0 0; width: max(210px, calc(224 * var(--k)));
+.screen { position: relative; height: 100dvh; overflow: hidden; text-align: center; }
+.screen > * { position: absolute; left: 50%; margin: 0; transform: translateX(-50%); }
+/* the same top block on every moment, so nothing moves between the screens */
+.wordmark { top: calc(52 * var(--ky)); width: calc(165 * var(--k)); height: auto; display: block; filter: drop-shadow(0 2px 14px rgba(255, 92, 154, 0.3)); }
+.heading { top: calc(133 * var(--ky)); white-space: nowrap; font-family: var(--serif); font-weight: 400; font-size: calc(35 * var(--k)); line-height: 1.2; letter-spacing: 0; color: #fff; }
+.line { top: calc(206 * var(--ky)); width: max(210px, calc(224 * var(--k)));
   font-weight: 300; font-size: max(13px, calc(14 * var(--k))); letter-spacing: 0.02em; line-height: 1.3; color: #fff; }
-/* the glass piece, tilted as in the Figma; it takes the room left between the line and the button */
-.piece-wrap { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
-.piece { width: min(88vw, 100cqh, 480px); aspect-ratio: 1; touch-action: none; }
+/* the glass piece, slightly tilted, centred where the Figma has it (277 to 600 down the frame) */
+.piece-wrap { top: calc(438.5 * var(--ky)); transform: translate(-50%, -50%); width: calc(356 * var(--k)); aspect-ratio: 1; }
+.piece { display: block; width: 100%; height: 100%; touch-action: none; }
 .piece.fly { animation: fly 1.6s cubic-bezier(.5, 0, .2, 1) both; }
 @keyframes fly { 0% { transform: scale(1); opacity: 1; } 60% { transform: translate(18vw, -42vh) scale(0.25) rotate(160deg); opacity: 0.9; }
   61% { transform: translate(-30vw, -60vh) scale(0.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .sending .piece { animation: pulse 0.9s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(0.96); opacity: 0.85; } }
 
-/* the one wide glass pill (Figma: 335 × 59, a 20 % light grey fill, fully round), in the frosted glass of the round buttons */
-.actions { position: relative; width: calc(100% - 2 * 33.5 * var(--k)); max-width: 480px; }
-.pill { display: grid; place-items: center; width: 100%; height: max(50px, calc(59 * var(--k))); border-radius: 999px;
+/* the wide glass pills (Figma: 335 × 59, a 20 % light grey fill, fully round), in the frosted glass of the round buttons:
+   the first at 674 down the frame, the second at 752 */
+.pill { top: calc(674 * var(--ky)); width: min(calc(100% - 67 * var(--kx)), 480px); height: max(46px, calc(59 * var(--k)));
+  display: grid; place-items: center; border-radius: 999px;
   font-weight: 400; font-size: max(17px, calc(20 * var(--k))); color: #fff;
   background: rgba(217, 217, 217, 0.2); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: inset 0 1px 0 rgba(255, 244, 250, 0.35), inset 0 0 0 1px rgba(255, 228, 240, 0.28), 0 10px 30px rgba(20, 4, 10, 0.25);
   transition: transform 0.2s, opacity 0.2s; }
-.pill:active { transform: scale(0.97); }
+.pill.p2 { top: calc(752 * var(--ky)); }
+.pill:active { transform: translateX(-50%) scale(0.97); }
 .pill[disabled] { opacity: 0.6; }
-/* "choose another photo": a quiet text link under the pill (it doesn't move the pill) */
-.link { position: absolute; left: 0; right: 0; top: calc(100% + 14 * var(--k)); padding: 6px; font-weight: 300; font-size: max(13px, calc(14 * var(--k)));
-  letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.75); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.35); }
 
 .toast { position: fixed; z-index: 5; left: 50%; top: calc(env(safe-area-inset-top) + 16px); transform: translateX(-50%); padding: 10px 16px; border-radius: 999px;
   font-size: 13px; white-space: nowrap; color: #fff; background: rgba(217, 217, 217, 0.2); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);

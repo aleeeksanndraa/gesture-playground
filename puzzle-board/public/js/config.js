@@ -15,12 +15,15 @@ export const CONFIG = {
   // resting glass look and slow floating; touching them still makes them glow. false = the old live light, to compare.
   calmLanding: true,
 
-  // ── The phone page (after scanning the QR code; Figma frame "Stories_Project" 333-1545) ──
-  phoneLine: 'Choose an image that reminds you of home.',  // the line above the glass piece
+  // ── The phone page (after scanning the QR code; Figma frames "Stories_Project" 333-1545 and 340-1586) ──
+  phoneHeading: 'Add a piece of your home',                 // the serif heading under the wordmark (on every moment)
+  phoneLine: 'Choose an image that reminds you of home.',  // the small line under the heading
   phoneChooseButton: 'choose your photo',                   // the glass pill that opens the photos
-  phoneChosenLine: 'Drag the photo to choose what shows.',  // the line once a photo is in the piece
-  phoneSendButton: 'send to the house',                     // the pill once a photo is in the piece
-  phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the line after sending
+  phoneChosenLine: 'Choose an image that reminds you of home.',   // the small line once a photo is in the piece
+  phoneSendButton: 'Send it to the house',                  // the first pill once a photo is in the piece
+  phoneAnotherButton: 'Choose another photo',               // the second pill once a photo is in the piece
+  phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the small line after sending
+  phoneAgainButton: 'add another photo',                    // the pill after sending, to start again
 
   // Start view: 'wall' (the puzzle) or 'sphere' (floating 3D gallery).
   startLayout: 'wall',
