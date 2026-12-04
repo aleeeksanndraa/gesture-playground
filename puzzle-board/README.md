@@ -114,7 +114,7 @@ gesture you are making; the QR code sits on the right.
 | mouse drag / scroll | turn / zoom (shift-drag to slide) |
 | `L` or space | switch wall ↔ sphere |
 | `F` | fullscreen |
-| `R` | reset the view |
+| `R` | start over for the next person: everything goes back to the start screen, like a fresh page, without reloading (full screen stays on). Works from any screen, even with a piece open; nothing half-made is sent |
 | `C` | show or hide the small camera preview |
 | `D` | speed info (fps, pieces, draw calls, hand tracking) |
 | `X` / `Shift+X` | add 60 / 500 test pieces (only on screen, not saved) |

@@ -948,7 +948,13 @@ function goFull() {
 }
 addEventListener('pointerdown', goFull, { capture: true });
 const shiftEnter = e => e.key === 'Enter' && e.shiftKey;
+const isReset = e => (e.code === 'KeyR' || (e.key || '').toLowerCase() === 'r') && !e.metaKey && !e.ctrlKey && !e.altKey;
 addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'f' && !shiftEnter(e)) goFull(); }, { capture: true });
+// R: start over for the next person, without reloading the page (so full screen stays on); anywhere, also with a piece open
+addEventListener('keydown', e => {
+  if (!isReset(e) || e.repeat || /input|textarea/i.test(e.target?.tagName || '')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); resetHouse();
+}, { capture: true });
 // Shift+Enter: full screen on / off (anywhere, also with a piece open)
 addEventListener('keydown', e => {
   if (!shiftEnter(e)) return;
@@ -962,7 +968,6 @@ addEventListener('keydown', e => {
   if (k === 'f') { autoFull = false; document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
   else if (k === 'i' || k === ' ') { e.preventDefault(); if (intro.on) beginHouse(); else view.insideT > 0.5 ? (view.insideT = 0) : stepIn(); }
   else if (k === 'b') intro.on ? beginHouse() : scatterHouse();
-  else if (k === 'r') { view.yaw = -0.5; view.pitch = 0.12; view.zoom = 1; view.insideT = 0; }
   else if (k === 'd') $('#debug').hidden = !$('#debug').hidden;
   else if (k === 'c') $('#cambubble').hidden = !$('#cambubble').hidden;
   else if (k === 'x') addDemoPieces(e.shiftKey ? 300 : 60);
@@ -1035,6 +1040,15 @@ function scatterHouse() {
   intro.on = true; closeFocus(); closeSpot(); view.insideT = 0; view.yawGoal = null;
   intro.el.hidden = false; intro.el.classList.remove('go', 'over'); intro.ring.style.setProperty('--p', 0);
   document.body.classList.add('intro');
+}
+// R: everything back to how the page starts, for the next person: any open piece, photo, QR or drawing closes
+// (nothing is sent), half-done holds and pulls are dropped, the camera goes back out, the start screen shows
+function resetHouse() {
+  if (zoom.isOpen()) zoom.close();
+  clickHold = null; pick.hold = 0; pick.key = null; pull = null; aimId = null; handOpen.clear();
+  edgeSteer.x = edgeSteer.y = 0; door.armed = false;
+  view.pullT = view.outT = 0; view.zoom = 1; view.ipitch = 0; view.yaw = -0.5; view.pitch = 0.12; view.vyaw = 0;
+  scatterHouse();
 }
 intro.ring.addEventListener('click', beginHouse);
 function dwellBegin(c, open, now) {
