@@ -11,7 +11,7 @@
 //   (the webcam hand tracking already uses) and the shutter (3-2-1, then the photo lands on the piece;
 //   Retake appears) · Upload a photo (right, bottom): the QR code for this place.
 //   Under the piece: Trash (empties the piece) and Done (sends it into the house). Close in a corner.
-// Drawing: drag the mouse on the piece, or pinch on the piece and move the pinched hand.
+// Drawing: drag the mouse on the piece, or point the right index finger on the piece and move it.
 // All sizes and times come from config.js.
 
 const SVGNS = 'http://www.w3.org/2000/svg';

@@ -51,6 +51,8 @@ export const CONFIG = {
   // reflection doesn't look like a second house under the floor.
   floorReflection: 0.3,
   floorReflectionInside: 0.04,  // the same inside the house, on its puzzle floor: almost none
+  // How bright the warm light on the floor under the house is (its rays and glow): 1 = the old brightness, 0.8 = 20 % dimmer.
+  floorLight: 0.8,
 
   // Seconds a newly sent piece is shown big in the middle before it flies into the puzzle.
   showNewSeconds: 3,
@@ -71,7 +73,7 @@ export const CONFIG = {
   // Inside the house either open hand moves the camera; with both hands up the pointer (to open a piece)
   // prefers the right one. MediaPipe names hands as if the camera picture were mirrored; ours isn't, so its
   // "Right" is your left hand. If left and right come out swapped on your camera (check with D), set this to true.
-  cameraMirrored: false,
+  cameraMirrored: true,   // true on our camera: with false, left and right came out swapped
 
   handFilter: {
     numHands: 4,             // how many hands MediaPipe looks for (more than one person has, so passers-by can't crowd out the player)

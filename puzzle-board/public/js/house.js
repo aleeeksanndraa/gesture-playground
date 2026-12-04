@@ -180,17 +180,17 @@ const mirror = new THREE.Mesh(H.g, mirrorMat); mirror.frustumCulled = false; mir
 }
 // Inside the house the floor is a real floor: the floor's puzzle pieces (see the slots) over a surface of the same rosy
 // tone as the walls, lit by a soft pool of lamplight, with almost no reflection (CONFIG.floorReflectionInside).
-const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, uTurn: uniforms.uTurn, uInside: uniforms.uInside, uFlick: { value: 1 },
+const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, uTurn: uniforms.uTurn, uInside: uniforms.uInside, uFlick: { value: 1 }, uLightK: { value: CONFIG.floorLight ?? 1 },
     uHalf: { value: new THREE.Vector2(W / 2, D / 2) }, uP: { value: P } },
   vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform float uTime, uTurn, uInside, uFlick, uP; uniform vec2 uHalf; varying vec3 vW;
+  fragmentShader: `uniform float uTime, uTurn, uInside, uFlick, uP, uLightK; uniform vec2 uHalf; varying vec3 vW;
   void main(){
     float r = length(vW.xz), a = atan(vW.z, vW.x + 1e-4);
     float rays = pow(clamp(0.5 + 0.5*sin(a*11.0 + sin(a*5.0)*1.5 + uTurn*0.6 + uTime*0.05), 0.0, 1.0), 5.0) * 0.7 + pow(clamp(0.5 + 0.5*sin(a*6.0 - 1.3 - uTime*0.04), 0.0, 1.0), 9.0) * 0.8;
     float fall = exp(-max(r - 2.5, 0.0) * 0.28);
     vec3 c1 = vec3(1.0, 0.6, 0.35), c2 = vec3(1.0, 0.45, 0.6), c3 = vec3(0.7, 0.6, 1.0);
     vec3 tint = mix(mix(c1, c2, 0.5 + 0.5*sin(a*2.0 + uTurn)), c3, 0.35 + 0.35*sin(a*3.0 - 0.7));
-    vec3 col = tint * tint * (rays * fall * 0.38 + exp(-r * 0.3) * 0.45) * (1.0 - uInside * 0.9) * uFlick;
+    vec3 col = tint * tint * (rays * fall * 0.38 + exp(-r * 0.3) * 0.45) * (1.0 - uInside * 0.9) * uFlick * uLightK;
     float fade = smoothstep(22.0, 7.0, r);
     vec3 base = vec3(0.16, 0.09, 0.1);
     vec4 room = vec4(base * fade + col * fade, 0.78 * fade * (1.0 - uInside * 0.7));
@@ -447,7 +447,7 @@ async function onNewPiece(info) {
 // ---------- view: outside orbit ⇄ inside through the door ----------
 // pull / pullT: how far the two-fist move has got (0..1). Outside it brings the camera up to the
 // house, inside it backs the camera off towards the door, before you actually step in or out.
-const view = { fz: 0, fzT: 0, out: 0, outT: 0, fzAt: new THREE.Vector3(), fzN: new THREE.Vector3(0, 0, 1), fzRect: null, ipitch: 0, yaw: -0.5, pitch: 0.12, inside: 0, insideT: 0, zoom: 1, vyaw: 0, turnHue: 0, pull: 0, pullT: 0 };
+const view = { fz: 0, fzT: 0, out: 0, outT: 0, fzAt: new THREE.Vector3(), fzN: new THREE.Vector3(0, 0, 1), fzUp: new THREE.Vector3(0, 1, 0), fzRect: null, ipitch: 0, yaw: -0.5, pitch: 0.12, inside: 0, insideT: 0, zoom: 1, vyaw: 0, turnHue: 0, pull: 0, pullT: 0 };
 const clock0 = performance.now(), clock = () => (performance.now() - clock0) / 1000;
 const center = new THREE.Vector3(0, HOUSE_H * 0.5, 0);
 const _fzUp = new THREE.Vector3(), _fzRight = new THREE.Vector3(), _fzDest = new THREE.Vector3(), _fzLook = new THREE.Vector3();
@@ -485,13 +485,14 @@ function frameCamera(dt) {
     const R = view.fzRect || { cx: innerWidth / 2, cy: innerHeight / 2, S: innerHeight * 0.55 };
     const tanH = Math.tan(THREE.MathUtils.degToRad(lerp(40, 62, ease) + 14 * pl * ease) / 2);
     const d = FACE * lerp(FIT_OUT, FIT_IN, uniforms.uSettle.value) * innerHeight / (2 * tanH * R.S), wpp = 2 * d * tanH / innerHeight;   // distance; world units per pixel there
-    const n = view.fzN, up = _fzUp.set(0, 1, 0).addScaledVector(n, -n.y);
-    if (up.lengthSq() < 0.01) up.set(0, 0, -1); up.normalize();
+    const n = view.fzN, up = _fzUp.copy(view.fzUp);   // the top of the screen once the camera faces the piece (aimZoom)
     const right = _fzRight.copy(n).negate().cross(up);   // the camera looks along -n
     const dest = _fzDest.copy(view.fzAt).addScaledVector(n, d).addScaledVector(right, -(R.cx - innerWidth / 2) * wpp).addScaledVector(up, (R.cy - innerHeight / 2) * wpp);
     camera.position.lerp(dest, fe); look.lerp(_fzLook.copy(dest).sub(n), fe);
   }
   uniforms.uFocusFade.value = fe; uniforms.uFocusId.value = view.fzV ?? -1;   // the other pieces fade away as you zoom in
+  // the camera's roll follows the piece's top as it zooms in (needed for a floor piece, which it looks straight down on)
+  camera.up.set(0, 1, 0); if (fe > 1e-3) camera.up.lerp(view.fzUp, fe).normalize();
   camera.lookAt(look);
   camera.fov = lerp(40, 62, ease) + 14 * pl * ease; camera.updateProjectionMatrix();
   uniforms.uInside.value = ease;
@@ -773,7 +774,7 @@ function openFocus(p, onPiece = false) {
   $('#focus').hidden = false;
   clearTimeout(openFocus.t); openFocus.t = setTimeout(closeFocus, 6000);
 }
-// Drawing on a piece that just arrived in the place you chose: point one finger (or drag the mouse)
+// Drawing on a piece that just arrived in the place you chose: point your right index finger (or drag the mouse)
 // to draw over the photo, hold a hand on Done to send the drawn piece back into the house.
 const ink = { on: false, piece: null, last: null, strokes: 0, hue: 0 };
 const inkCanvas = $('#focusInk'), inkCtx = inkCanvas.getContext('2d');
@@ -782,7 +783,7 @@ function startDrawing(p) {
   ink.on = true; ink.piece = p; ink.last = null; ink.strokes = 0;
   inkCtx.clearRect(0, 0, 512, 512); inkCanvas.hidden = false;
   $('#focus').classList.add('drawing');
-  $('#focusText').textContent = 'Draw on it · point one finger, or drag the mouse';
+  $('#focusText').textContent = 'Draw on it · point your right index finger, or drag the mouse';
 }
 function inkAt(cx, cy, down) {   // screen pixels
   const r = inkCanvas.getBoundingClientRect(), x = (cx - r.left) / r.width * 512, y = (cy - r.top) / r.height * 512;
@@ -839,9 +840,20 @@ function aimZoom(v) {
   view.fzN.set(0, 0, 1).applyQuaternion(slq);   // the piece's face, turned towards the room
   if (view.fzN.dot(_fzDest.set(0, 1.5, 0).sub(view.fzAt)) < 0) view.fzN.negate();
   view.fzRect = slot == null ? zoom.frame() : null;   // an empty place: frame the piece where the piece screen wants it
-  { // which way the piece's own x and y run on screen once the camera faces it (for the painted photo / drawing)
-    const n = view.fzN, up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), right = n.clone().negate().cross(up);
-    const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(slq), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(slq);
+  { // which way is up on screen once the camera faces the piece, and which way the piece's own x and y then run
+    // (for the painted photo / drawing)
+    const n = view.fzN, ax = new THREE.Vector3(1, 0, 0).applyQuaternion(slq), ay = new THREE.Vector3(0, 1, 0).applyQuaternion(slq);
+    const up = view.fzUp;
+    if (Math.abs(n.y) > 0.7) {
+      // lying flat (the floor): the camera looks straight down on it, so world-up says nothing. The piece's own edge
+      // that points furthest away from you goes to the top, so the camera just tips down (no spin) and the piece sits square
+      const fwd = camera.getWorldDirection(new THREE.Vector3()).setY(0);
+      if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
+      let best = ay, bd = -Infinity;
+      for (const c of [ax, ay, ax.clone().negate(), ay.clone().negate()]) { const dd = c.dot(fwd); if (dd > bd) { bd = dd; best = c; } }
+      up.copy(best).addScaledVector(n, -best.dot(n)).normalize();
+    } else up.set(0, 1, 0).addScaledVector(n, -n.y).normalize();
+    const right = n.clone().negate().cross(up);
     uniforms.uFocusFlip.value.set(ax.dot(right) < 0 ? 1 : 0, ay.dot(up) < 0 ? 1 : 0);
   }
 }
@@ -1202,6 +1214,8 @@ function onHands(tr, now, G) {
   const isOpen = t => t.gesture === G.OPEN;
   const closedFist = isFist;
   const userSide = t => handSide(t.hand);
+  // only the right hand's index finger draws (a pointing left hand does nothing)
+  const drawPen = t => t.gesture === G.POINT && userSide(t) === 'right';
   const inside = view.insideT > 0.5;
   // just stepped inside: no panning for LOOK_SETTLE ms, then not until a hand actually moves (people come in
   // with their hands already out to the side, which would otherwise send the view spinning straight away)
@@ -1298,21 +1312,21 @@ function onHands(tr, now, G) {
     return best;
   };
   if (!inside) aimId = null;
-  if (zoom.isOpen() && !pulling && !bothFists) {   // the edit-piece menu (js/zoom.js) is open: an open palm chooses there and pointing one finger draws; the room stays still. Two fists together close it.
-    const t = aimFor(t => isOpen(t) || t.gesture === G.POINT), c = t ? next.get(t.id) : null;
+  if (zoom.isOpen() && !pulling && !bothFists) {   // the edit-piece menu (js/zoom.js) is open: an open palm chooses there and pointing the right index finger draws; the room stays still. Two fists together close it.
+    const t = aimFor(t => isOpen(t) || drawPen(t)), c = t ? next.get(t.id) : null;
     if (t) aimId = t.id;
-    zoom.hand(c ? { x: c.x * innerWidth, y: c.y * innerHeight, open: isOpen(t), pinch: t.gesture === G.POINT } : null);
+    zoom.hand(c ? { x: c.x * innerWidth, y: c.y * innerHeight, open: isOpen(t), pinch: drawPen(t) } : null);
     edgeSteer.x = edgeSteer.y = 0; pickTick(null, now); door.armed = false;
     if (pointerSource === 'hand') pointerNdc = null;
     prev = next; return;
   }
   if (inside && ink.on && tracks[0]) {
-    // drawing on a piece: point one finger to draw, open the hand to move without drawing
-    const aim = aimFor(t => t.gesture === G.POINT); aimId = aim.id;
+    // drawing on a piece: point the right index finger to draw, open the hand to move without drawing
+    const aim = aimFor(drawPen); aimId = aim.id;
     const c = next.get(aim.id); cursor = c; edgeSteer.x = edgeSteer.y = 0;
-    const pen = aim.gesture === G.POINT;
+    const pen = drawPen(aim);
     inkAt(c.x * innerWidth, c.y * innerHeight, pen && !door.over && !door.armed);
-    mode = 'point'; hint = pen ? 'drawing · open your hand to stop' : 'point one finger to draw · hold your hand on the ✕ when done';
+    mode = 'point'; hint = pen ? 'drawing · open your hand to stop' : 'point your right index finger to draw · hold your hand on the ✕ when done';
   } else if (inside && !pulling && !bothFists) {
     // inside: an open hand pans the camera like a joystick (see lookRate), and the hand is also the pointer:
     // the piece under it lights up, and closing your fist on it and holding it (CLICK_HOLD) opens it. Only an
