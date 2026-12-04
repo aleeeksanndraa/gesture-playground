@@ -82,6 +82,13 @@ const slots = [];
       add(v3(side * W / 2, HW, z).addScaledVector(s, u).addScaledVector(n, 0.03), n, 4000 + r * 40 + Math.abs(z) * 10);
     }
   }
+  // the floor: the same glass puzzle pieces as the walls (they light up, clink and open the same way). Added last, with
+  // the highest priority numbers, so every wall and roof place keeps its number (pieces are stored by place number)
+  // and new photos still fill the walls first.
+  for (let c = 0; c < cols; c++) for (let r = 0; r < deep; r++) {
+    const x = -W / 2 + P / 2 + c * P, z = -D / 2 + P / 2 + r * P;
+    add(v3(x, 0.03, z), v3(0, 1, 0), 20000 + Math.abs(x) * 2 + Math.abs(z) * 2);
+  }
   // how loose each piece is: mostly by height, with noise, so the edge of the puzzle is ragged
   slots.forEach((s, i) => {
     const h = s.home.y / HOUSE_H, k = hash(i * 3.1 + 7);
@@ -160,7 +167,7 @@ const glassMat = new THREE.ShaderMaterial({ vertexShader: glassVert, fragmentSha
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 const house = new THREE.Mesh(H.g, glassMat); house.frustumCulled = false; house.renderOrder = 3; world.add(house);
-const mirrorMat = glassMat.clone(); mirrorMat.uniforms = { ...uniforms, uMirror: { value: 1 } };
+const mirrorMat = glassMat.clone(); mirrorMat.uniforms = { ...uniforms, uMirror: { value: 1 }, uReflect: { value: CONFIG.floorReflection ?? 1 }, uReflectIn: { value: CONFIG.floorReflectionInside ?? CONFIG.floorReflection ?? 1 } };
 const mirror = new THREE.Mesh(H.g, mirrorMat); mirror.frustumCulled = false; mirror.renderOrder = 1; world.add(mirror);
 
 // The room: warm haze, not black. A soft glow behind the house, a glossy floor that fades into it.
@@ -171,9 +178,12 @@ const mirror = new THREE.Mesh(H.g, mirrorMat); mirror.frustumCulled = false; mir
   x.fillStyle = g; x.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
 }
-const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, uTurn: uniforms.uTurn, uInside: uniforms.uInside, uFlick: { value: 1 } },
+// Inside the house the floor is a real floor: the floor's puzzle pieces (see the slots) over a surface of the same rosy
+// tone as the walls, lit by a soft pool of lamplight, with almost no reflection (CONFIG.floorReflectionInside).
+const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: uniforms.uTime, uTurn: uniforms.uTurn, uInside: uniforms.uInside, uFlick: { value: 1 },
+    uHalf: { value: new THREE.Vector2(W / 2, D / 2) }, uP: { value: P } },
   vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform float uTime, uTurn, uInside, uFlick; varying vec3 vW;
+  fragmentShader: `uniform float uTime, uTurn, uInside, uFlick, uP; uniform vec2 uHalf; varying vec3 vW;
   void main(){
     float r = length(vW.xz), a = atan(vW.z, vW.x + 1e-4);
     float rays = pow(clamp(0.5 + 0.5*sin(a*11.0 + sin(a*5.0)*1.5 + uTurn*0.6 + uTime*0.05), 0.0, 1.0), 5.0) * 0.7 + pow(clamp(0.5 + 0.5*sin(a*6.0 - 1.3 - uTime*0.04), 0.0, 1.0), 9.0) * 0.8;
@@ -183,7 +193,13 @@ const floorMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false
     vec3 col = tint * tint * (rays * fall * 0.38 + exp(-r * 0.3) * 0.45) * (1.0 - uInside * 0.9) * uFlick;
     float fade = smoothstep(22.0, 7.0, r);
     vec3 base = vec3(0.16, 0.09, 0.1);
-    gl_FragColor = vec4(base * fade + col * fade, 0.78 * fade * (1.0 - uInside * 0.7));
+    vec4 room = vec4(base * fade + col * fade, 0.78 * fade * (1.0 - uInside * 0.7));
+    // inside the house, within the walls: the surface under the floor's glass pieces, the walls' rosy tone
+    float inHouse = smoothstep(0.0, 0.15, uHalf.x - abs(vW.x)) * smoothstep(0.0, 0.15, uHalf.y - abs(vW.z));
+    vec3 fl = vec3(0.13, 0.055, 0.068);
+    fl += vec3(0.12, 0.05, 0.05) * exp(-dot(vW.xz, vW.xz) * 0.09) * uFlick;   // the lamp's warm pool in the middle of the room
+    float k = uInside * inHouse;
+    gl_FragColor = vec4(mix(room.rgb, fl, k), mix(room.a, 0.97, k));
   }` });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.renderOrder = 2; world.add(floor);
@@ -589,6 +605,7 @@ function frame(now) {
   // firelight flicker, shared by the pieces, the lamp and the floor
   const flick = 1 + 0.035 * Math.sin(t * 2.3) + 0.025 * Math.sin(t * 3.7 + 1) + 0.015 * Math.sin(t * 5.1 + 2);
   uniforms.uFlick.value = flick; floorMat.uniforms.uFlick.value = flick;
+  floor.renderOrder = view.inside > 0.5 ? 0 : 2;   // inside, the surface goes down first, under the floor's glass pieces (and the faint reflection); outside it softens the reflection
   lampGlow.scale.setScalar(6);
   // inside, the walls hold still and their photos come into focus
   cards.visible = false;

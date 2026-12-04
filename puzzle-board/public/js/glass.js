@@ -184,7 +184,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uFocusPure, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
+uniform float uTime, uTurn, uPer, uMirror, uReflect, uReflectIn, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uFocusPure, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
 varying vec3 vW, vN, vPN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
@@ -291,6 +291,7 @@ void main(){
     float my = mix(vW.y, min(vW.y, 0.0), K);
     col *= mix(0.38, 0.8, uInside) * exp(my * mix(0.7, 0.2, uInside));
     alpha *= mix(1.0, step(vW.y, 0.0), K);
+    alpha *= mix(uReflect, uReflectIn, uInside);   // how strong the reflection is (CONFIG.floorReflection / floorReflectionInside): faint, so it doesn't read as a second house
   }
   alpha *= uFade * vFade;   // blown pieces stay fully visible while they fly and come back
   // zoomed in on one piece: the rest fade away (to 0.1). Pieces with a photo start out almost opaque, so they

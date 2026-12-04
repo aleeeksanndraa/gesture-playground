@@ -47,6 +47,11 @@ export const CONFIG = {
   idleSeconds: 0,
   autoSwitchSeconds: 50,
 
+  // How strongly the floor reflects the house: 1 = a full mirror image, 0 = no reflection. Kept faint (0.3) so the
+  // reflection doesn't look like a second house under the floor.
+  floorReflection: 0.3,
+  floorReflectionInside: 0.04,  // the same inside the house, on its puzzle floor: almost none
+
   // Seconds a newly sent piece is shown big in the middle before it flies into the puzzle.
   showNewSeconds: 3,
 
