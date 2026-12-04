@@ -6,6 +6,9 @@
 //   TUNNEL=1 node server.js     → also opens a free public https link (needs `cloudflared`),
 //                                  so phones can join over mobile data
 //   PUBLIC_URL=https://… node server.js → use your own public address for the QR code
+//   Double-click "Start Trove with phone link.command" → the server plus the public link, in one go
+//
+// The QR code's address can also be set in public/js/config.js (phoneAddress, publicLink).
 //
 // It does three things: serves the pages, stores the pieces phones send (in ./data), and pushes
 // every new piece to the board live (Server-Sent Events).
@@ -14,7 +17,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const qrcode = require('./vendor/qrcode.js');
 
 const PORT = Number(process.env.PORT || 8080);
@@ -31,12 +34,42 @@ try { pieces = JSON.parse(fs.readFileSync(DB, 'utf8')); } catch { pieces = []; }
 const save = () => fs.writeFile(DB, JSON.stringify(pieces), () => {});
 
 // ---------- addresses ----------
-function lanIp() {
-  const all = Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal);
-  const pref = all.find(a => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(a.address));
-  return (pref || all[0] || { address: 'localhost' }).address;
+// Two settings from public/js/config.js (the app's settings file), read as plain text:
+//   phoneAddress: 'http://…'  → always use this address for phones / the QR code
+//   publicLink:   'https://…' → the same, for a public address you already have
+function setting(name) {
+  try {
+    const txt = fs.readFileSync(path.join(HERE, 'public', 'js', 'config.js'), 'utf8');
+    const m = new RegExp(`^\\s*${name}\\s*:\\s*['"]([^'"]*)['"]`, 'm').exec(txt);
+    return m ? m[1].trim().replace(/\/$/, '') : '';
+  } catch { return ''; }
 }
-let publicBase = process.env.PUBLIC_URL ? process.env.PUBLIC_URL.replace(/\/$/, '') : null;
+const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000 }); } catch { return ''; } };
+// Which address phones should use. In order:
+//   1. the Mac's Wi-Fi address (the network your phone is most likely on)
+//   2. the Mac's own shared Wi-Fi (Internet Sharing): phones must JOIN the Mac's Wi-Fi network for it to work
+//   3. the connection the laptop uses for the internet (for example a cable)
+// VPNs and virtual adapters (utun, ipsec, vmnet, docker, …) are never used.
+function lanInfo() {
+  const nets = os.networkInterfaces();
+  const v4 = name => (nets[name] || []).find(a => a.family === 'IPv4' && !a.internal);
+  const virtual = /^(utun|ipsec|ppp|tun|tap|vmnet|vboxnet|docker|veth|llw|awdl|gif|stf|anpi|ap\d|lo)/;
+  let wifi = 'en0';
+  const ports = sh('networksetup', ['-listallhardwareports']);
+  const m = /Hardware Port: (?:Wi-Fi|AirPort)\s*\nDevice: (\S+)/.exec(ports);
+  if (m) wifi = m[1];
+  if (v4(wifi)) return { ip: v4(wifi).address, kind: 'wifi', name: wifi };
+  const share = Object.keys(nets).find(n => /^bridge\d/.test(n) && v4(n) && /member: ap\d/.test(sh('ifconfig', [n])));
+  if (share) return { ip: v4(share).address, kind: 'sharing', name: share };
+  const def = (/interface: (\S+)/.exec(sh('route', ['-n', 'get', 'default'])) || [])[1];
+  if (def && !virtual.test(def) && v4(def)) return { ip: v4(def).address, kind: 'cable', name: def };
+  const any = Object.keys(nets).find(n => !virtual.test(n) && !/^bridge/.test(n) && v4(n));
+  return any ? { ip: v4(any).address, kind: 'other', name: any } : { ip: 'localhost', kind: 'none', name: 'none' };
+}
+let lan = lanInfo();
+setInterval(() => { const before = phoneUrl(); lan = lanInfo(); if (phoneUrl() !== before) { broadcast('info', { phoneUrl: phoneUrl() }); console.log(`  The network changed. Phones now: ${phoneUrl()}`); } }, 15000);
+const lanIp = () => lan.ip;
+let publicBase = (process.env.PUBLIC_URL || setting('publicLink') || setting('phoneAddress') || '').replace(/\/$/, '') || null;
 const phoneUrl = () => `${publicBase || `http://${lanIp()}:${PORT}`}/phone`;
 
 // ---------- live updates ----------
@@ -164,21 +197,36 @@ http.createServer((req, res) => handle(req, res).catch(err => { console.error(er
     console.log(`\n  Piece of Home is running.\n`);
     console.log(`  Board (open on the laptop):  http://localhost:${PORT}`);
     console.log(`  Phones (QR code on board):   ${phoneUrl()}`);
+    if (!publicBase) {
+      const why = {
+        wifi: `This is the laptop's Wi-Fi address. Phones must be on the SAME Wi-Fi network.\n  University Wi-Fi (eduroam) usually blocks this: then use "Start Trove with phone link.command".`,
+        sharing: `The laptop is not on Wi-Fi; it shares its internet as its own Wi-Fi network (Internet Sharing).\n  Phones must JOIN the laptop's Wi-Fi network first, or use "Start Trove with phone link.command".`,
+        cable: `The laptop is not on Wi-Fi (it is on a cable). Phones on Wi-Fi or mobile data will most likely\n  NOT reach this. Use "Start Trove with phone link.command" instead.`,
+        other: `This may not be reachable from a phone. Use "Start Trove with phone link.command" to be sure.`,
+        none: `The laptop has no network. Phones cannot reach it.`,
+      }[lan.kind];
+      console.log(`  ${why}`);
+    }
     console.log(`  ${pieces.length} pieces so far. Press Ctrl+C to stop.\n`);
     if (process.env.TUNNEL) startTunnel();
+    else if (!publicBase) console.log(`  Test first: open ${phoneUrl()} on your phone. If it loads, the QR code works.\n`);
   });
 
 // Optional: a free temporary https address via Cloudflare, so phones can use mobile data.
 function startTunnel() {
   let proc;
-  try { proc = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url', `http://localhost:${PORT}`]); }
+  // cloudflared from the project's own tools folder (not saved in git), or one installed on the Mac
+  const local = path.join(HERE, 'tools', 'cloudflared'), bin = fs.existsSync(local) ? local : 'cloudflared';
+  console.log('  Opening the public link for phones (takes about 5-10 seconds)…');
+  try { proc = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://localhost:${PORT}`]); }
   catch { return console.log('  (TUNNEL: cloudflared is not installed, see README)'); }
   proc.on('error', () => console.log('  (TUNNEL: cloudflared is not installed, see README)'));
   const look = buf => {
     const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(buf.toString());
     if (m && publicBase !== m[0]) {
       publicBase = m[0];
-      console.log(`  Public link for phones:      ${phoneUrl()}\n`);
+      const line = '='.repeat(Math.max(40, phoneUrl().length + 4));
+      console.log(`\n  ${line}\n  OPEN THIS ON YOUR PHONE FIRST (any network, also mobile data):\n\n    ${phoneUrl()}\n\n  If it opens, the QR code on the board works too (it now shows this link).\n  The link is new every time you start. Close this window to stop.\n  ${line}\n`);
       broadcast('info', { phoneUrl: phoneUrl() });
     }
   };
