@@ -719,11 +719,20 @@ function setCaption(s, holdMs = 0) {
   else if (captionHold) return;
   const el = $('#caption'); if (el.textContent !== s) el.textContent = s;
 }
+// The opened photo is cut to the piece's shape: the stamp outline of its flat face (js/glass.js), turned the way the
+// piece faces the camera (uFocusFlip: seen from inside, a piece's tabs and notches can run mirrored).
+function focusMask() {
+  const B = FACE * 1.1, [fx, fy] = uniforms.uFocusFlip.value.toArray();
+  const d = stampOutline(FACE).map((q, i) => `${i ? 'L' : 'M'}${(fx ? -q.x : q.x).toFixed(4)} ${(fy ? q.y : -q.y).toFixed(4)}`).join('') + 'Z';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-B / 2} ${-B / 2} ${B} ${B}"><path d="${d}" fill="#fff"/></svg>`;
+  $('.focus-mask').style.setProperty('--mask', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+}
 function openFocus(p) {
   const c = $('#focus canvas'), x = c.getContext('2d'), img = p.img;
   const iw = img.width || img.videoWidth, ih = img.height || img.videoHeight, k = Math.max(512 / iw, 512 / ih);
   x.clearRect(0, 0, 512, 512); x.drawImage(img, (512 - iw * k) / 2, (512 - ih * k) / 2, iw * k, ih * k);
   $('#focusText').textContent = `Piece ${p.slot + 1}`;
+  focusMask();
   $('#focus').hidden = false;
   clearTimeout(openFocus.t); openFocus.t = setTimeout(closeFocus, 6000);
 }
