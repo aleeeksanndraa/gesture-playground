@@ -122,6 +122,7 @@ export const CONFIG = {
   // The glass clinks: every piece has its own soft glass clink (its own note and kind of glass: a small glass
   // tink, a wine-glass rim, two glass beads or a glass bowl), played when your hand (or the mouse) reaches it.
   chimeVolume: 0.15,     // how loud the glass clinks are (0 = off, 1 = full); a little quieter inside
+  chimeOutside: 1.2,     // outside the house (hovering over the pieces) the clinks are this much louder: 1.2 = 20 % louder
   chimeChance: 1,        // how many touches make a sound (1 = every piece you touch, 0.5 = about half)
   chimeSoftness: 5000,   // how soft they sound: lower = softer and duller (3500), higher = brighter and crisper (7000)
   chimeRing: 0.35,       // how long they ring, in seconds (the wine glass and the bowl ring about twice as long)

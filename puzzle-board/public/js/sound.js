@@ -71,7 +71,7 @@ export function createSound(C) {
     const dry = ctx.createGain(); dry.gain.value = 0.75; music.connect(dry).connect(master);
     const send = ctx.createGain(); send.gain.value = 0.55; music.connect(send).connect(reverb);
     // the glass chimes: their own volume (a little quieter inside) → (dry + the same airy reverb)
-    chimes = ctx.createGain(); chimes.gain.value = chimeVol();
+    chimes = ctx.createGain(); chimes.gain.value = chimeVol() * chimeOut();
     const cDry = ctx.createGain(); cDry.gain.value = 1; chimes.connect(cDry).connect(master);
     const cSend = ctx.createGain(); cSend.gain.value = 0.22;   // only a little reverb: a long tail makes glass sound like a bell chimes.connect(cSend).connect(reverb);
   }
@@ -152,6 +152,7 @@ export function createSound(C) {
 
   // ---------- the glass chimes: a soft tap on a small piece of glass, when a tile is touched ----------
   const chimeVol = () => clamp(C.chimeVolume ?? 0.5, 0, 1);
+  const chimeOut = () => clamp(C.chimeOutside ?? 1, 0, 3);   // outside the house the clinks are this much louder (inside: 0.75)
   const midiOf = (name, fallback) => {                                      // 'G4' → 67
     const m = /^([A-G])([#b]?)(-?\d)$/i.exec(String(name || '').trim()); if (!m) return fallback;
     return 12 * (+m[3] + 1) + NOTES[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
@@ -284,7 +285,7 @@ export function createSound(C) {
     insideNow = inside;
     glide(tone.frequency, inside ? 2600 : 5200, 2);
     glide(music.gain, musicVol() * 1.5 * (inside ? 0.82 : 1), 2);
-    glide(chimes.gain, chimeVol() * (inside ? 0.75 : 1), 2);
+    glide(chimes.gain, chimeVol() * (inside ? 0.75 : chimeOut()), 2);
   }
 
   // for testing: write the music for the next `seconds` straight away (used to render it offline)

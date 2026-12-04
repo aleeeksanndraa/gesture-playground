@@ -1079,7 +1079,7 @@ function doorLabel() {
   // QR code and finishes a drawing.
   if (!door.box.hidden) door.box.hidden = true;
   if (door.box.dataset.t !== t) { door.box.dataset.t = t; $('#doorText').textContent = t; door.el.setAttribute('aria-label', t); }
-  const v = $('#view'), vt = !ins ? 'Outside view' : open ? '' : preview || !CONFIG.gestures ? 'Click a piece to choose it' : 'Open hand to look around · two fists apart to open the piece in the middle';
+  const v = $('#view'), vt = !ins ? 'Outside view' : open ? '' : preview || !CONFIG.gestures ? 'Click a piece to choose it' : 'Open hand to look around · grab a piece and hold to open it';
   if (v.textContent !== vt) { v.textContent = vt; v.hidden = !vt; }
 }
 // Inside: hold an open hand on a piece; a ring fills around it, then the piece is chosen.
@@ -1220,28 +1220,15 @@ function onHands(tr, now, G) {
   let pulling = false;
   if (bothFists) {
     const [a, b] = two.map(t => next.get(t.id)), d = Math.hypot(a.x - b.x, a.y - b.y);
-    // the piece in the middle of the screen is caught the moment the two fists close
-    if (!pull) pull = { d0: d, dMin: d, dMax: d, inside, done: false, v: inside && hover && hover.voxel != null && spot.v == null && !focusOpen() ? hover.voxel : null };
+    if (!pull) pull = { d0: d, inside, done: false };
     if (pull.inside !== inside) pull.done = true;   // stepped in or out some other way meanwhile
     if (!pull.done) {
       pulling = true;
       pull.d0 = inside ? Math.max(pull.d0, d) : Math.min(pull.d0, d);
-      pull.dMin = Math.min(pull.dMin, d); pull.dMax = Math.max(pull.dMax, d);
-      let p = clamp((inside ? pull.d0 - d : d - pull.d0) / PULL_SPAN, 0, 1);
+      const p = clamp((inside ? pull.d0 - d : d - pull.d0) / PULL_SPAN, 0, 1);
       const photo = focusOpen() || spot.v != null;
-      // inside, nothing open: pulling the fists APART opens the piece in the middle of the screen, the same
-      // move as stepping into the house. The camera glides towards it as the fists separate; far enough
-      // apart and it opens; open a hand before that and the camera springs back.
-      const apart = clamp((d - pull.dMin) / PULL_SPAN, 0, 1);
-      if (inside && !photo && !ink.on && apart > p) {
-        if (pull.v != null) {
-          if (view.fzV !== pull.v) aimZoom(pull.v);
-          view.fzT = apart; view.pullT = 0; view.outT = 0;
-          if (apart >= 1) { pull.done = true; view.fzT = 1; openPiece(pull.v, 350); }
-          p = 0;
-        }
-      } else if (inside && !photo && pull.v != null && view.fzT > 0) view.fzT = 0;   // back from the piece: towards the step-out instead
-      if (!(inside && !photo && pull.v != null && apart > p)) { view.pullT = photo || ink.on ? 0 : p; view.outT = photo && !ink.on ? p : 0; }
+      view.pullT = photo || ink.on ? 0 : p;
+      view.outT = photo && !ink.on ? p : 0;
       if (p >= 1) {
         pull.done = true; view.pullT = 0;
         if (photo && !ink.on) { view.fz *= 1 - view.out; view.out = view.outT = 0; }   // carry on from where the pull left the camera
@@ -1252,17 +1239,13 @@ function onHands(tr, now, G) {
         else view.insideT = 0;
       }
     }
-    if (inside && spot.v == null && !focusOpen()) { cursor = next.get(two[0].id); pointerSource = 'hand'; pointerNdc = new THREE.Vector2(0, 0); }   // keep aiming at the middle
     fistMiss = 0;
   } else if (!fistMiss) fistMiss = now;
-  else if (now - fistMiss > 250) {   // a fist flickering open for a frame doesn't end the move
-    if (pull && !pull.done && pull.v != null && spot.v == null && !focusOpen()) view.fzT = 0;   // let go before the piece opened: the camera springs back
-    pull = null; view.pullT = 0; view.outT = 0;
-  }
+  else if (now - fistMiss > 250) { pull = null; view.pullT = 0; view.outT = 0; }   // a fist flickering open for a frame doesn't end the move
   if (two.length === 2 && (bothFists || pulling)) {
     mode = inside ? 'back' : 'step';
     const photo = focusOpen() || spot.v != null, p = view.pullT;
-    hint = pull?.done ? 'open your hands' : ink.on ? 'fists together when you are done' : inside ? (photo ? (view.outT > 0.05 ? 'keep bringing your fists together' : 'bring your fists together to go back') : view.fzT > 0.05 ? 'keep pulling your fists apart' : p > 0.05 ? 'keep bringing your fists together' : 'fists apart to open the piece · together to step out')
+    hint = pull?.done ? 'open your hands' : ink.on ? 'fists together when you are done' : inside ? (photo ? (view.outT > 0.05 ? 'keep bringing your fists together' : 'bring your fists together to go back') : p > 0.05 ? 'keep bringing your fists together' : 'bring your fists together to step out')
       : p > 0.05 ? 'keep pulling your fists apart' : 'pull your fists apart to step inside';
   }
 
@@ -1314,14 +1297,27 @@ function onHands(tr, now, G) {
     inkAt(c.x * innerWidth, c.y * innerHeight, pen && !door.over && !door.armed);
     mode = 'point'; hint = pen ? 'drawing · open your hand to stop' : 'point one finger to draw · hold your hand on the ✕ when done';
   } else if (inside && !pulling && !bothFists) {
-    // inside: an open hand pans the camera like a joystick (see lookRate). The piece in the middle of the
-    // screen is the one you aim at (it lights up); two fists pulled apart open it (the pull, above).
-    // With a QR or photo open the hand is a plain pointer (for the ✕).
+    // inside: an open hand pans the camera like a joystick (see lookRate), and the hand is also the pointer:
+    // the piece under it lights up, and closing your fist on it and holding it (CLICK_HOLD) opens it. Only an
+    // open hand moves the camera, so the view holds still while you hold your fist. With a QR or photo open
+    // the hand is a plain pointer (for the ✕).
     edgeSteer.x = edgeSteer.y = 0;
     if (tracks[0]) {
       const opened = focusOpen() || spot.v != null;
-      clickHold = null; pick.hold = 0; const holder = null;   // (no more fist-hold to open a piece)
-      const aim = aimFor(t => userSide(t) === 'right');
+      // grab and hold: any hand going from open to a fist, on a piece, starts a 1 s hold on that piece
+      if (!opened) for (const t of tracks) {
+        const f = isFist(t);
+        if (f && handOpen.get(t.id) === true && !clickHold) {
+          const v = voxelAt(next.get(t.id));
+          if (v != null) { clickHold = { id: t.id, key: 'v' + v, since: now }; pick.key = clickHold.key; pick.v = v; pick.since = now - 600; pick.lost = 0; }
+        }
+        handOpen.set(t.id, !f);
+      }
+      for (const id of handOpen.keys()) if (!tracks.some(t => t.id === id)) handOpen.delete(id);
+      const holder = clickHold && tracks.find(t => t.id === clickHold.id);
+      if (clickHold && (!holder || !isFist(holder))) { clickHold = null; pick.hold = 0; }   // opened the hand (or lost it): cancelled
+      // the pointer: the holding hand while it holds; else preferably the right hand
+      const aim = clickHold ? holder : aimFor(t => userSide(t) === 'right');
       aimId = aim.id;
       const c = next.get(aim.id);
       if (opened) {
@@ -1352,12 +1348,16 @@ function onHands(tr, now, G) {
           sx += lookRate(lc.x - 0.5); sy += lookRate(lc.y - 0.5); looker = t;
         }
         if (looker) { edgeSteer.x = clamp(sx, -1, 1); edgeSteer.y = clamp(sy, -1, 1); view.vyaw = 0; }
-        // aim: the piece in the middle of the screen (it lights up softly)
-        cursor = c; pointerSource = 'hand'; pointerNdc = new THREE.Vector2(0, 0); pointerMoved = true;
-        pickTick(hover, now); chose = true;
-        mode = pick.key != null ? 'open' : 'look';
-        hint = !lookOk ? 'move a hand to look around' : edgeSteer.x || edgeSteer.y ? 'turning · bring your hand to the middle to stop'
-          : pick.key != null ? 'two fists, pull them apart to open it' : looker ? 'move an open hand away from the middle to look around' : 'open your hand to look around';
+        cursor = c; pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true;   // aim: the piece under your hand
+        const fist = isFist(aim);
+        if (clickHold) {
+          pick.hold = clamp((now - clickHold.since) / CLICK_HOLD, 0, 1);
+          if (pick.hold >= 1) { clickHold = null; pick.hold = 0; pickFire(); }
+        }
+        pickTick(clickHold || pick.fired ? { voxel: pick.v, key: pick.key } : fist ? null : hover, now); chose = true;
+        mode = fist || pick.key != null ? 'open' : 'look';
+        hint = pick.fired ? '' : clickHold ? 'keep your fist closed' : !lookOk ? 'move a hand to look around' : edgeSteer.x || edgeSteer.y ? 'turning · bring your hand to the middle to stop'
+          : pick.key != null ? 'make a fist and hold it to open it' : looker ? 'move an open hand away from the middle to look around' : 'open your hand to look around';
       }
     }
   }
@@ -1390,36 +1390,12 @@ function drawFilterDebug(W, H, dpr) {
   }
   hctx.restore();
 }
-// The pointer in the middle of the screen inside the house: the piece under it is the one two fists pulled apart open.
-// A plain solid circle (a little bigger on a piece); while the fists pull apart, a thin progress arc fills round it.
-const aimRing = { a: 0, on: 0, fill: 0 };
-function drawAim(W, H, dpr, now) {
-  const dt = Math.min(0.1, (now - (aimRing.last || now)) / 1000); aimRing.last = now;
-  const show = view.insideT > 0.5 && (view.fz < 0.5 || view.fzT < 1) && !focusOpen() && spot.v == null && !ink.on ? 1 : 0;
-  const onPiece = show && hover && hover.voxel != null ? 1 : 0;
-  const k = 1 - Math.exp(-dt * 10);
-  aimRing.a += (show - aimRing.a) * k; aimRing.on += (onPiece - aimRing.on) * k;
-  aimRing.fill += (clamp(view.fzT, 0, 1) - aimRing.fill) * (1 - Math.exp(-dt * 16));
-  if (aimRing.a < 0.01) return;
-  const x = W / 2, y = H / 2, r = (10 + 2 * aimRing.on) * dpr;
-  hctx.save();
-  hctx.globalAlpha = aimRing.a * (0.8 + 0.2 * aimRing.on);
-  hctx.shadowColor = 'rgba(30, 10, 20, 0.35)'; hctx.shadowBlur = 6 * dpr;   // a faint shadow so it still shows on a bright piece
-  hctx.fillStyle = '#ececec';
-  hctx.beginPath(); hctx.arc(x, y, r, 0, Math.PI * 2); hctx.fill();
-  if (aimRing.fill > 0.01) {   // the progress arc, from the top, clockwise
-    hctx.strokeStyle = '#ececec'; hctx.lineWidth = Math.max(3 * dpr, r * 0.12); hctx.lineCap = 'butt';
-    hctx.beginPath(); hctx.arc(x, y, r * 1.65, -Math.PI / 2, -Math.PI / 2 + aimRing.fill * Math.PI * 2); hctx.stroke();
-  }
-  hctx.restore();
-}
 const CURSOR_R = { open: 26, mid: 18, small: 11 };   // the hand cursor's radius in px: open hand / relaxed or pinch / fist or pointing
 const handR = new Map();   // each hand's cursor radius right now (it eases towards the gesture's size)
 function drawHands(now) {
   const W = handCanvas.width, H = handCanvas.height, dpr = devicePixelRatio;
   hctx.clearRect(0, 0, W, H);
   if (!$('#debug').hidden) drawFilterDebug(W, H, dpr);
-  drawAim(W, H, dpr, now);
   const G = onHands.G; if (!G || !tracks.length) return;
   const spin = now / 1000;
   const pts = tracks.map(t => {
@@ -1561,4 +1537,4 @@ if (preview || new URLSearchParams(location.search).has('preview')) {
   initHands();
 }
 requestAnimationFrame(frame);
-window.house = { sound, get pull() { return pull; }, get hover() { return hover; }, get handStats() { return handStats; }, set handStats(v) { handStats = v; }, zoom, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
+window.house = { sound, get handStats() { return handStats; }, set handStats(v) { handStats = v; }, zoom, intro, pick, door, beginHouse, scatterHouse, spot, openSpot, ink, startDrawing, finishDrawing, inkAt, pushAt, H, vel, view, pieces, addDemoPieces, uniforms, flyers, camera, F, onHands: (...a) => onHands(...a), openFocus, count: N };
