@@ -125,7 +125,7 @@ export function makeInstanced(base, n) {
 export const glassVert = `
 attribute vec3 aOff, aDisp, aFly, aHome; attribute vec4 aQuat, aHq; attribute float aCell, aBirth, aSeed, aLoose, aFade;
 uniform float uMirror, uTime, uSize, uLift, uScatter, uGather, uFocusId, uFocusFade, uSettle, uFitOut, uFitIn;
-varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
+varying vec3 vW, vN, vPN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 vec3 rot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
   // inside (uSettle 1) every piece slides back into its own place in the wall, flat, and holds perfectly still
@@ -177,13 +177,15 @@ void main(){
   vec3 n = rot(qq, normal);
   if (uMirror > 0.5) n.y = -n.y;
   vW = w.xyz; vN = normalize(mat3(modelMatrix) * n);
+  vec3 pn = rot(qq, vec3(0.0, 0.0, 1.0)); if (uMirror > 0.5) pn.y = -pn.y;
+  vPN = normalize(mat3(modelMatrix) * pn);   // the way the piece's photo side faces
   vEdge = 1.0 - abs(normal.z);
   vUv = position.xy / uSize + 0.5; vCell = aCell; vBirth = aBirth; vSeed = aSeed; vId = float(gl_InstanceID); vLoose = aLoose; vFade = aFade;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const glassFrag = `
 uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
-varying vec3 vW, vN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
+varying vec3 vW, vN, vPN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
   h = fract(h) * 5.0;
@@ -224,7 +226,9 @@ void main(){
   }
   if (has > 0.5 && focusPaint < 0.5) {
     vec2 cell = vec2(mod(vCell, uPer), uPer - 1.0 - floor(vCell / uPer));
-    vec2 fuv = gl_FrontFacing ? vUv : vec2(1.0 - vUv.x, vUv.y);   // read the right way round from inside too
+    // the photo reads exactly as uploaded from either side: seen from behind (inside the house, for most walls)
+    // it is turned back the right way round. Which side you are on is worked out from where you stand.
+    vec2 fuv = dot(cameraPosition - vW, vPN) < 0.0 ? vec2(1.0 - vUv.x, vUv.y) : vUv;
     vec3 photo = texture2D(uAtlas, (cell + clamp(fuv, 0.04, 0.96)) / uPer, uBlur).rgb;
     col = mix(iri * 0.7, photo * mix(1.1, 0.62, uInside) * mix(vec3(1.0), iri, mix(0.3, 0.12, uInside)), uPhoto) + iri * 0.05 * uSolid;
     alpha = mix(mix(0.55, 0.85, uInside), 0.95, uSolid);   // a filled piece: a clear, bright photo
