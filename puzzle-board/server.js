@@ -67,7 +67,7 @@ function lanInfo() {
   return any ? { ip: v4(any).address, kind: 'other', name: any } : { ip: 'localhost', kind: 'none', name: 'none' };
 }
 let lan = lanInfo();
-setInterval(() => { const n = lanInfo(); if (n.ip !== lan.ip) { lan = n; broadcast('info', { phoneUrl: phoneUrl() }); console.log(`  The network changed. Phones now: ${phoneUrl()}`); } }, 15000);
+setInterval(() => { const before = phoneUrl(); lan = lanInfo(); if (phoneUrl() !== before) { broadcast('info', { phoneUrl: phoneUrl() }); console.log(`  The network changed. Phones now: ${phoneUrl()}`); } }, 15000);
 const lanIp = () => lan.ip;
 let publicBase = (process.env.PUBLIC_URL || setting('publicLink') || setting('phoneAddress') || '').replace(/\/$/, '') || null;
 const phoneUrl = () => `${publicBase || `http://${lanIp()}:${PORT}`}/phone`;
