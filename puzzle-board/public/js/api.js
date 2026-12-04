@@ -62,8 +62,10 @@ function place(row) {
 }
 const toPiece = row => ({ id: row.id, slot: row._slot, topic: row.topic || null, redraw: !!row.redraw, url: `${base}/storage/v1/object/public/pieces/${row.path}`, t: Date.parse(row.created_at) });
 let extra = true;   // the topic/slot columns exist (supabase.sql); older projects only have id, path, created_at
+// CONFIG.showPiecesSince: only pieces sent after this moment are shown (older ones stay saved in Supabase)
+const since = () => CONFIG.showPiecesSince ? `&created_at=gt.${encodeURIComponent(new Date(CONFIG.showPiecesSince).toISOString())}` : '';
 async function rows(afterId = 0) {
-  const q = cols => fetch(`${base}/rest/v1/pieces?select=${cols}&id=gt.${afterId}&order=id.asc&limit=10000`, { headers: H, cache: 'no-store' });
+  const q = cols => fetch(`${base}/rest/v1/pieces?select=${cols}&id=gt.${afterId}${since()}&order=id.asc&limit=10000`, { headers: H, cache: 'no-store' });
   let r = extra ? await q('id,path,created_at,topic,slot,redraw') : null;
   if (!r || r.status === 400) { extra = false; r = await q('id,path,created_at'); }
   if (!r.ok) throw new Error(`Supabase ${r.status}`);
@@ -77,7 +79,7 @@ function take(fresh) {
 const supabase = {
   async info() { return { phoneUrl: new URL('phone.html', location.href).href }; },
   async next() {
-    const r = await fetch(`${base}/rest/v1/pieces?select=id`, { headers: { ...H, Prefer: 'count=exact', Range: '0-0' }, cache: 'no-store' });
+    const r = await fetch(`${base}/rest/v1/pieces?select=id${since()}`, { headers: { ...H, Prefer: 'count=exact', Range: '0-0' }, cache: 'no-store' });
     return +((r.headers.get('content-range') || '').split('/')[1] || 0);
   },
   async list() { used = new Set(); cursor = 0; known = []; return take(await rows()); },
