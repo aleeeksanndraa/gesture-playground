@@ -28,22 +28,13 @@ body:active { cursor: grabbing; }
 
 .count { position: fixed; z-index: 3; right: var(--edge); top: var(--edge); text-align: right; display: grid; gap: 2px; pointer-events: none; }
 .count b { font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3.4vmin, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
-.count span { font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
+.count span { font-family: var(--flex); font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.02em; color: var(--faint); }   /* in sentence case (it was all capitals), in Google Sans Flex */
 
 .pill { border-radius: 999px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .view { position: fixed; z-index: 3; left: 50%; top: var(--edge); transform: translateX(-50%); padding: 6px 12px;
   font-size: clamp(8px, 0.95vmin, 10px); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); pointer-events: none; }
 .view.inside { color: var(--cream); box-shadow: inset 0 0 0 1px rgba(255, 160, 200, 0.45); }
 
-.guide { position: fixed; z-index: 3; left: var(--edge); bottom: var(--edge); display: grid; gap: 6px; }
-.chip { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; width: max-content;
-  background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  font-size: clamp(10px, 1.15vmin, 12px); font-weight: 500; letter-spacing: 0.02em; color: var(--soft); transition: color 0.3s, box-shadow 0.3s, transform 0.35s; }
-.chip svg { width: 22px; height: 22px; padding: 3px; border-radius: 50%; color: #ffc7d6; background: rgba(255, 255, 255, 0.06); flex: none; }
-.chip.on { color: #fff; transform: translateX(4px); box-shadow: inset 0 0 0 1px rgba(255, 170, 210, 0.6), 0 0 24px rgba(255, 92, 154, 0.35); }
-.chip.on svg { background: var(--irid); color: #1d0a14; }
-.guide.nohands { display: none; }
-.guide:not(.inside) .chip[data-side="in"], .guide.inside .chip[data-side="out"] { display: none; }   /* outside / inside chip sets */
 
 .qr { position: fixed; z-index: 3; right: var(--edge); bottom: var(--edge); display: grid; justify-items: end; gap: 6px; text-align: right;
   transition: transform 0.4s cubic-bezier(.2, 1.4, .4, 1); }
@@ -64,22 +55,27 @@ body:active { cursor: grabbing; }
 .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.5; filter: saturate(0.6); }
 .cam span { display: none; }
 
-.focus { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; align-content: center; gap: 14px;
-  background: radial-gradient(60% 60% at 50% 50%, rgba(70, 20, 50, 0.5), rgba(8, 3, 6, 0.85)); animation: fade 0.4s ease; }
-.focus canvas { width: 50vmin; height: 50vmin; border-radius: 6px; animation: rise 0.6s cubic-bezier(.2, 1.3, .4, 1), halo 6s linear infinite;
-  box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(255, 92, 154, 0.4); }
-@keyframes halo { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(255, 140, 90, 0.4); } 33% { box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(255, 92, 154, 0.45); } 66% { box-shadow: 0 0 0 1px rgba(255, 220, 235, 0.5), 0 0 80px 10px rgba(140, 110, 255, 0.45); } }
-.focus-art { position: relative; }
-.focus-art #focusInk { position: absolute; inset: 0; animation: none; box-shadow: none; background: none; cursor: crosshair; touch-action: none; }
-.focus.drawing { background: radial-gradient(60% 60% at 50% 50%, rgba(70, 20, 50, 0.35), rgba(8, 3, 6, 0.7)); }
-.focus p { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
+.focus { position: fixed; inset: 0; z-index: 4; animation: fade 0.4s ease;
+  background: radial-gradient(circle at 50% 50%, rgba(8, 3, 6, 0) 0, rgba(8, 3, 6, 0) 34vh, rgba(8, 3, 6, 0.75) 75vh); }
+/* an opened piece: its photo sits inside the 3D glass piece, cut to the piece's own shape (tabs and notches), right where
+   the camera has framed the piece (mid-screen, its flat face 55% of the screen height: js/house.js frameCamera).
+   The photo covers a little past the face, so the tabs show it too; the glass's glowing edge shows around it. */
+.focus-art { position: fixed; left: 50%; top: 50%; width: calc(55vh * 1.1); height: calc(55vh * 1.1); transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 1px rgba(255, 225, 240, 0.7)) drop-shadow(0 0 26px rgba(255, 92, 154, 0.45)); }
+.focus-mask { position: absolute; inset: 0; animation: rise 0.6s cubic-bezier(.2, 1.3, .4, 1);
+  -webkit-mask: var(--mask) center / 100% 100% no-repeat; mask: var(--mask) center / 100% 100% no-repeat; }
+.focus canvas { display: block; width: 100%; height: 100%; }
+.focus-mask #focusInk { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.focus.drawing { background: radial-gradient(circle at 50% 50%, rgba(70, 20, 50, 0) 0, rgba(70, 20, 50, 0) 34vh, rgba(8, 3, 6, 0.7) 75vh); }
+.focus p { position: fixed; left: 50%; top: calc(50% + 30.25vh + 22px); transform: translateX(-50%); white-space: nowrap;
+  margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: scale(0.6) translateY(6vmin); opacity: 0; } }
 
 .offline { position: fixed; z-index: 6; left: 50%; top: calc(var(--edge) + 34px); transform: translateX(-50%); padding: 6px 12px; font-size: 11px; }
 .debug { position: fixed; z-index: 6; left: 50%; top: 4px; transform: translateX(-50%); font: 11px ui-monospace, Menlo, monospace;
   color: #ffe; background: rgba(0, 0, 0, 0.6); padding: 3px 8px; border-radius: 6px; }
-@media (prefers-reduced-motion: reduce) { .focus canvas { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .focus-mask { animation: none; } }
 /* the round button beside the house, as in the reference: pinch (or make a fist) on it, then open the hand */
 .door { position: fixed; z-index: 5; right: 11vw; top: 50%; transform: translateY(-50%); width: 22vmin; display: grid; justify-items: center; gap: 14px; text-align: center; }
 .door[hidden] { display: none; }
@@ -96,13 +92,13 @@ body:active { cursor: grabbing; }
 .door.over .door-ring, .door-ring:hover, .begin.over .begin-ring, .begin-ring:hover { transform: scale(1.07);
   box-shadow: 0 0 0 9px rgba(255, 150, 200, 0.1), 0 0 0 10px rgba(255, 150, 200, 0.4), 0 0 50px rgba(255, 92, 154, 0.45); }
 .door.armed .door-ring { transform: scale(0.94); box-shadow: 0 0 0 9px rgba(255, 92, 154, 0.18), 0 0 0 11px rgba(255, 92, 154, 0.8), 0 0 70px rgba(255, 92, 154, 0.7); }
-body.intro .door, body.intro .guide, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
+body.intro .door, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
 /* the start screen shows only its question, circle and line (as in the Figma): the corner items wait until the house begins */
 body.intro .brand, body.intro .count, body.intro .qr, body.intro .cam { opacity: 0; visibility: hidden; pointer-events: none; }
 .brand, .count, .cam { transition: opacity 0.8s, visibility 0.8s; }
-.door, .guide, .view { transition: opacity 0.8s; }
-/* a piece is open (the piece screen or a photo): the gesture guide and the corner QR step aside */
-body.piece-open .guide, body.piece-open .qr { opacity: 0; pointer-events: none; }
+.door, .view { transition: opacity 0.8s; }
+/* a piece is open (the piece screen or a photo): the corner QR steps aside */
+body.piece-open .qr { opacity: 0; pointer-events: none; }
 .qr { transition: opacity 0.5s; }
 
 /* the start: loose pieces float across the room; hold up both open hands (or click the circle) and they gather into the house.

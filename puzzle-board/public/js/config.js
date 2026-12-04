@@ -10,13 +10,35 @@ export const CONFIG = {
   // how big the question, the hands circle and the small line are, compared with the Figma: 1 = the Figma size,
   // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
   landingSize: 0.6,
+  counterLabel: 'Stories shared',   // the small label under the number in the top right corner (written as it shows)
+  // true = the floating pieces on the start screen stay calm: nothing lights up or flickers by itself (no edges flaring
+  // as they tumble, no sliding glint, no flicker or shimmer, no flash, no falling-star sparkle trails). They keep their
+  // resting glass look and slow floating; touching them still makes them glow. false = the old live light, to compare.
+  calmLanding: true,
 
-  // ── The phone page (after scanning the QR code; Figma frame "Stories_Project" 333-1545) ──
-  phoneLine: 'Choose an image that reminds you of home.',  // the line above the glass piece
+  // ── Inside the house ──
+  // How much space is left between the pieces once you are inside, as a share of one piece.
+  // 0 = they touch edge to edge and every tab sits in its neighbour's notch. 0.055 = the old gap.
+  // Outside the house the pieces keep their usual gap and their slow movement.
+  insidePieceGap: 0,
+
+  // ── The phone link (the address inside the QR code) ──
+  // Leave both empty and the server finds the laptop's address by itself (it prints which one, and
+  // whether phones can reach it). Restart the server after changing these.
+  // phoneAddress: force the address, e.g. 'http://172.20.10.4:8080' when the laptop is on your phone's hotspot.
+  phoneAddress: '',
+  // publicLink: a public https address you already have (the phone-link start file makes one for you instead).
+  publicLink: '',
+
+  // ── The phone page (after scanning the QR code; Figma frames "Stories_Project" 333-1545 and 340-1586) ──
+  phoneHeading: 'Add a piece of your home',                 // the serif heading under the wordmark (on every moment)
+  phoneLine: 'Choose an image that reminds you of home.',  // the small line under the heading
   phoneChooseButton: 'choose your photo',                   // the glass pill that opens the photos
-  phoneChosenLine: 'Drag the photo to choose what shows.',  // the line once a photo is in the piece
-  phoneSendButton: 'send to the house',                     // the pill once a photo is in the piece
-  phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the line after sending
+  phoneChosenLine: 'Choose an image that reminds you of home.',   // the small line once a photo is in the piece
+  phoneSendButton: 'Send it to the house',                  // the first pill once a photo is in the piece
+  phoneAnotherButton: 'Choose another photo',               // the second pill once a photo is in the piece
+  phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the small line after sending
+  phoneAgainButton: 'add another photo',                    // the pill after sending, to start again
 
   // Start view: 'wall' (the puzzle) or 'sphere' (floating 3D gallery).
   startLayout: 'wall',

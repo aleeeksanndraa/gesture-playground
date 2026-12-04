@@ -28,12 +28,20 @@ the laptop:
    and send. University Wi-Fi (eduroam) usually blocks phones from reaching a laptop, so at HvA
    turn on your phone's or laptop's **hotspot** and put the laptop and visitors on that, or bring a
    small travel router.
-2. **Public link over mobile data.** Install Cloudflare's free tunnel once
-   (`brew install cloudflared`), then start with `TUNNEL=1 node server.js`. After a few seconds the
-   QR code switches to a `https://….trycloudflare.com` address that works from any phone, on any
-   network. No account needed. The address changes every time you restart.
+2. **Public link (works on any network, also mobile data).** Double-click
+   **`Start Trove with phone link.command`**. It starts the server, opens a free Cloudflare link and
+   opens the house in Chrome. Wait for the box "OPEN THIS ON YOUR PHONE FIRST" in its window and open
+   that link on your phone: if it loads, the QR code on the board (which now shows the same link) works.
+   No account needed. The link changes every time you start.
+   It needs `cloudflared` once: download `cloudflared-darwin-arm64.tgz` (Apple-chip Macs; `-amd64` for
+   Intel) from https://github.com/cloudflare/cloudflared/releases/latest, unpack it, and put the
+   `cloudflared` file in `puzzle-board/tools/` (git ignores that folder). `brew install cloudflared`
+   works too. From a terminal: `TUNNEL=1 node server.js`.
 
-You can also set your own address for the QR code: `PUBLIC_URL=https://example.com node server.js`.
+The server prints which address it put in the QR code and whether phones can reach it. It never
+uses a VPN or virtual adapter. If the laptop is not on Wi-Fi but shares its internet as its own
+Wi-Fi network (Internet Sharing), phones must join that network. To force an address, set
+`phoneAddress` (or `publicLink`) in `public/js/config.js`, or start with `PUBLIC_URL=https://… node server.js`.
 
 ### Where things are saved
 
@@ -72,8 +80,8 @@ around you, lit by a flickering, fire-like light.
 | 🖐 hold a hand on the ✕ (inside) | with a photo or a QR open, go back to the room; while drawing, finish (there is no round step-in / step-out button any more) |
 | ✊✊ two fists, pull them apart (outside) | the camera moves up to the house as your fists separate; far enough apart and you go in. Open a hand halfway and it springs back. Only closed fists do this, not open palms |
 | ✊✊ two fists, bring them together (inside) | the opposite: the camera backs off towards the door, then you step out. At a piece (its QR or photo open) the same move pulls the camera back from the piece and returns you to the room; open your hands halfway and it springs back. While drawing, it finishes the drawing |
-| 🖐 open hand away from the middle (inside) | look around like a joystick with either hand: hold an open hand left of the middle and the camera keeps panning left (same for right, up and down), faster the further out it is; back to the middle and it stops. With both hands up, each pushes by its own distance from the middle and the pushes add up (same side: faster; opposite sides: they work against each other). A small ring in the middle of the screen is the pointer: the piece under it lights up (the ring grows on a piece) |
-| ✊✊ two fists, pull them apart (inside) | opens the piece under the ring in the middle of the screen (it lights up when you aim at it; the ring fills round as you pull): the camera glides towards it as your fists separate and, far enough apart, it opens; open a hand halfway and it springs back. The same move as stepping into the house. Then the camera zooms up to it while the rest of the house fades, and the photo opens, or an empty place shows its own QR code right on the piece (closing plays it all backwards): the photo sent from it lands there, then you can draw on it |
+| 🖐 open hand away from the middle (inside) | look around like a joystick with either hand: hold an open hand left of the middle and the camera keeps panning left (same for right, up and down), faster the further out it is; back to the middle and it stops. With both hands up, each pushes by its own distance from the middle and the pushes add up (same side: faster; opposite sides: they work against each other). A small circle in the middle of the screen is the pointer: the piece under it lights up (the circle grows a little on a piece) |
+| ✊✊ two fists, pull them apart (inside) | opens the piece under the circle in the middle of the screen (it lights up when you aim at it; a progress arc fills round the circle as you pull): the camera glides towards it as your fists separate and, far enough apart, it opens; open a hand halfway and it springs back. The same move as stepping into the house. Then the camera zooms up to it while the rest of the house fades, and the photo opens, or an empty place shows its own QR code right on the piece (closing plays it all backwards): the photo sent from it lands there, then you can draw on it |
 | ☝️ point one finger (drawing) | draw on the new piece; open hand to move without drawing |
 | mouse | move to stir, drag to turn, scroll or double-click to step in, scroll inside to look up and down, click a piece to open it, click an empty place inside for its QR, drag to draw |
 | `I` or space | step in / out (on the start screen: begin) |
@@ -108,7 +116,6 @@ gesture you are making; the QR code sits on the right.
 | `F` | fullscreen |
 | `R` | reset the view |
 | `C` | show or hide the small camera preview |
-| `H` | show or hide the gesture guide |
 | `D` | speed info (fps, pieces, draw calls, hand tracking) |
 | `X` / `Shift+X` | add 60 / 500 test pieces (only on screen, not saved) |
 
