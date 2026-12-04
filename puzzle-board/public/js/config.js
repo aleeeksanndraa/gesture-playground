@@ -40,9 +40,9 @@ export const CONFIG = {
   // Sizes are the hand's palm size (wrist to middle-finger base, measured in 3D so it stays the same
   // when the hand tilts or turns) as a part of the camera picture's height: about 0.1 for a hand
   // 1 m from the camera, 0.05 at 2 m, 0.035 at 3 m.
-  // Inside the house only the LEFT hand moves the camera (the right hand points and opens pieces).
-  // MediaPipe names hands as if the camera picture were mirrored; ours isn't, so its "Right" is your left
-  // hand. If left and right come out swapped on your camera (check with D), set this to true.
+  // Inside the house either open hand moves the camera; with both hands up the pointer (to open a piece)
+  // prefers the right one. MediaPipe names hands as if the camera picture were mirrored; ours isn't, so its
+  // "Right" is your left hand. If left and right come out swapped on your camera (check with D), set this to true.
   cameraMirrored: false,
 
   handFilter: {
