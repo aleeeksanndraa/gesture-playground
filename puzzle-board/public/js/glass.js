@@ -220,12 +220,26 @@ void main(){
   float emptyFocus = 1.0 - step(0.0, vCell);   // the zoomed piece is an empty place (not one with a photo already)
   if (focusPaint > 0.5) {
     vec2 fuv = mix(vUv, 1.0 - vUv, uFocusFlip);
-    vec4 ft = texture2D(uFocusTex, clamp((fuv + 0.05) / 1.1, 0.0, 1.0));   // that canvas spans 1.1 × the body
+    vec2 tuv = clamp((fuv + 0.05) / 1.1, 0.0, 1.0);   // that canvas spans 1.1 × the body (the tabs show the photo too)
+    vec4 ft = texture2D(uFocusTex, tuv);
     col = mix(col, ft.rgb * mix(1.05, 0.95, uInside), ft.a);
     alpha = mix(alpha, 0.97, ft.a);
     has = ft.a; focusA = ft.a;   // lit like a piece with a photo where something is painted
+    // the opened picture (uFocusPure) under a pane of glass, worked out in screen colours so the picture keeps its own:
+    // the piece's bevel round its outline catches the light (bright at the top left, darker at the bottom right),
+    // a soft reflection in the top-left corner, two thin streaks of light and a faint rainbow film towards the edges
+    vec3 nv = (viewMatrix * vec4(N, 0.0)).xyz;                          // the surface's tilt as seen on screen
+    float bev = smoothstep(0.02, 0.45, vEdge), lit = dot(nv.xy / max(length(nv.xy), 1e-4), vec2(-0.6, 0.8));
+    float tl = pow(clamp(1.0 - distance(tuv, vec2(0.05, 0.98)) / 1.0, 0.0, 1.0), 2.0) * 0.17;
+    float sw = tuv.x + tuv.y * 0.9 - 1.2 - 0.06 * sin(uTime * 0.2);
+    float streak = exp(-pow(sw * 8.0, 2.0)) * 0.12 + exp(-pow((sw - 0.22) * 20.0, 2.0)) * 0.08;
+    vec3 film = pal(tuv.x * 0.8 - tuv.y * 0.6 + uTime * 0.02);
+    float filmA = 0.03 + 0.12 * smoothstep(0.3, 0.75, length(tuv - 0.5) * 1.4) + 0.2 * bev;
+    vec3 dsp = ft.rgb * (1.0 - bev * (0.12 + 0.4 * max(-lit, 0.0)));
+    vec3 refl = vec3(1.0, 0.96, 0.97) * clamp(tl + streak * (1.0 - bev) + bev * (0.2 + 0.55 * max(lit, 0.0)), 0.0, 1.0) + film * filmA;
+    dsp = 1.0 - (1.0 - dsp) * (1.0 - clamp(refl, 0.0, 1.0));   // added like light reflected on the glass
     // the light level that the glow's colour finish (createPost: ACES, then gamma 2.2) turns back into exactly this colour
-    vec3 srgb = mix(ft.rgb * 12.92, 1.055 * pow(ft.rgb, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, ft.rgb));
+    vec3 srgb = mix(dsp * 12.92, 1.055 * pow(dsp, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, dsp));
     vec3 v = clamp(pow(srgb, vec3(2.2)), 0.0, 0.98), qa = 2.51 - 2.43 * v, qb = 0.03 - 0.59 * v, qc = -0.14 * v;
     pureCol = (-qb + sqrt(qb * qb - 4.0 * qa * qc)) / (2.0 * qa) / 1.05;
   }
@@ -287,7 +301,8 @@ void main(){
   else {
     alpha = max(alpha, 0.85 * uFocusFade * (1.0 - emptyFocus));
     col *= 1.0 + 1.0 * uFocusFade * emptyFocus * (1.0 - focusA);   // the active (empty) piece: about 10% brighter than the rest
-    // an opened photo (uFocusPure 1): the piece shows its picture exactly as it is, no glass, light or colour on it.
+    // an opened photo (uFocusPure 1): the piece shows its picture in its own colours, under a pane of glass (above),
+    // with none of the house's light or tint on it.
     // Its far side is hidden, or it would show through the picture.
     if (uFocusPure > 0.001) {
       if (focusPaint > 0.5) { col = mix(col, pureCol, uFocusPure * focusA); alpha = mix(alpha, 1.0, uFocusPure * focusA); }

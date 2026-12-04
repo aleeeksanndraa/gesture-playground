@@ -54,7 +54,8 @@ export const CONFIG = {
   gestures: true,
   // The house is played by one person at a time: they hold up both open hands to register, and
   // only their hands count from then on. After this many seconds without seeing those hands the
-  // house goes back to the start screen for the next person.
+  // house goes back to the start screen for the next person. Not while a piece is open (the piece screen
+  // with its QR code, or a photo): there is time to scan and send a photo; the count starts once it closes.
   playerReleaseSeconds: 15,
 
   // Which hands in the camera count (people in the background are ignored). Press D to see the

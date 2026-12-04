@@ -183,9 +183,10 @@ body.piece-open .qr { opacity: 0; pointer-events: none; }
 .pu-btn.pu-nudge { animation: puNudge 0.35s; }
 @keyframes puNudge { 25% { transform: translate(calc(-50% - 5px), -50%); } 75% { transform: translate(calc(-50% + 5px), -50%); } }
 .pu-qr { position: fixed; display: flex; align-items: center; gap: calc(var(--qs) * 0.16); }
-.pu-qrbox { width: var(--qs); height: var(--qs); box-sizing: border-box; padding: calc(var(--qs) * 0.11); border-radius: calc(var(--qs) * 0.08);
-  border: 1px solid rgba(255, 235, 245, 0.32); background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.pu-qrbox img { display: block; width: 100%; height: 100%; filter: invert(1); mix-blend-mode: screen; opacity: 0.92; }   /* light code on the glass, as in the design */
+.pu-qrbox { width: var(--qs); height: var(--qs); box-sizing: border-box; padding: calc(var(--qs) * 0.08); border-radius: calc(var(--qs) * 0.08);
+  border: 1px solid rgba(255, 235, 245, 0.32); background: #000; }
+/* the corner QR code, inverted: a white code on solid black (with no blending or see-through glass behind it, so phones read it easily) */
+.pu-qrbox img { display: block; width: 100%; height: 100%; filter: invert(1); }
 .pu-qr p { margin: 0; max-width: 7.6em; line-height: 1.25; color: #fff6f9; font-family: var(--font); }
 .pu-qr.unavailable { display: none; }
 .pu-on { position: fixed; pointer-events: none; opacity: 0; }   /* photo, live camera, drawing: painted onto the 3D piece instead (onTexture) */

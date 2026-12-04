@@ -51,6 +51,7 @@ export function createPiece3D(canvas, { body = 0.747, tilt = 0, still = 'img/pie
     uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 1 },
     uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 },
     uFocusId: { value: 0 }, uFocusFade: { value: 1 }, uFocusTex: { value: blank }, uFocusHas: { value: 0 }, uFocusFlip: { value: new THREE.Vector2() },
+    uFocusPure: { value: 0 },   // a chosen photo shows as the house shows an opened one: its own colours, under glass
     uBlur: { value: 0 }, uPhoto: { value: 0.97 }, uSolid: { value: 0.85 }, uFade: { value: 1 }, uLift: { value: 0 }, uScatter: { value: 0 }, uFlick: { value: 1 }, uGather: { value: 1 },
     uCalmLand: { value: 1 }, uSettle: { value: 1 }, uFitOut: { value: FIT_OUT }, uFitIn: { value: FIT_IN },
   };
@@ -98,7 +99,7 @@ export function createPiece3D(canvas, { body = 0.747, tilt = 0, still = 'img/pie
   return {
     live: true,
     get frozen() { return frozen; },
-    // photo: a square canvas (what will be sent to the house), or null for the empty piece
+    // photo: a square canvas covering 1.1 × the face (as the house's opened photo does, so the tabs show it too), or null for the empty piece
     setPhoto(photo) {
       if (photo) {
         if (photoCanvas.width !== photo.width) { photoCanvas.width = photo.width; photoCanvas.height = photo.height; photoTex.dispose(); }
@@ -106,6 +107,10 @@ export function createPiece3D(canvas, { body = 0.747, tilt = 0, still = 'img/pie
         photoTex.needsUpdate = true;
       }
       H.cell[0] = photo ? 0 : -1; H.g.attributes.aCell.needsUpdate = true;
+      // painted on the piece the way the house shows an opened photo (glass.js, uFocusPure): the picture in its own
+      // colours under a pane of glass (lit bevel, reflection, streaks of light), so it sits in the piece, not on top of it
+      uniforms.uFocusTex.value = photo ? photoTex : blank; uniforms.uFocusHas.value = photo ? 1 : 0;
+      uniforms.uFocusPure.value = photo ? 1 : 0; post.comp.uniforms.uPure.value = photo ? 1 : 0;
       if (frozen) { size(); post.render(scene, camera, uniforms.uTime.value); }
     },
   };

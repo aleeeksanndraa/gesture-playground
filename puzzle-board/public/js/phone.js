@@ -50,17 +50,23 @@ function square(size) {
   return c;
 }
 const wrap = $('.piece-wrap'), piece = $('#piece'), photoLayer = $('#photo');
-const glass = createPiece3D(piece, { body: BODY, tilt: TILT });     // the glass itself, always the empty piece
-// The chosen photo, sharp, laid on the glass's flat front face (drawn here, so it shows clearly on every phone).
+const glass = createPiece3D(piece, { body: BODY, tilt: TILT });     // the glass itself
+// The chosen photo. With WebGL it is painted into the 3D glass piece itself, the way the house shows an opened photo:
+// its own colours under a pane of glass (lit bevel, reflection, streaks of light), so it sits in the piece instead
+// of on top of it. The flat layer below is only for the photo flying off to the house, and for phones without WebGL.
 // The glass faces the camera straight on, so its face on screen is simply turned by the tilt and scaled.
 const faceOutline = stampOutline(FACE).map(p => [p.x, -p.y]);
+let flying = false;   // the sent photo flies off on the flat layer
 function drawPhoto() {
+  const in3D = glass.live && !flying;
   const r = wrap.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3);
   const W = Math.round(r.width * dpr);
+  // made about as big as it shows on screen, so the glass reads it sharp (a much bigger picture would be blurred down)
+  if (glass.live) glass.setPhoto(in3D && state.img ? square(Math.min(1024, Math.max(256, Math.round(W * BODY * 1.1 / 1.05)))) : null);
   if (photoLayer.width !== W) photoLayer.width = photoLayer.height = W;
   const x = photoLayer.getContext('2d');
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, W);
-  if (!state.img) return;
+  if (!state.img || in3D) return;
   const s = BODY * W / P;                                            // pixels per house unit
   x.translate(W / 2, W / 2); x.rotate(-TILT); x.scale(s, s);
   const path = new Path2D(); faceOutline.forEach(([px, py], i) => i ? path.lineTo(px, py) : path.moveTo(px, py)); path.closePath();
@@ -136,8 +142,9 @@ $('#send').addEventListener('click', async () => {
     stage('sent'); if (navigator.vibrate) navigator.vibrate(30);
     // the photo flies off to the house; the glass stays behind, empty again, ready for the next one
     const sent = state.img;
+    flying = true; drawPhoto();   // the photo moves from the glass onto the flat layer, which flies
     photoLayer.classList.remove('fly'); void photoLayer.offsetWidth; photoLayer.classList.add('fly');
-    setTimeout(() => { if (state.img === sent) { state.img = null; state.topic = null; state.guessing = null; drawPhoto(); } photoLayer.classList.remove('fly'); }, 1300);
+    setTimeout(() => { flying = false; if (state.img === sent) { state.img = null; state.topic = null; state.guessing = null; } drawPhoto(); photoLayer.classList.remove('fly'); }, 1300);
   } catch (e) {
     toast(e.message === 'Failed to fetch' ? 'No connection to the house. Try again.' : e.message);
   } finally { btn.disabled = false; btn.classList.remove('on'); btn.textContent = CONFIG.phoneSendButton || 'Send it to the house'; document.body.classList.remove('sending'); }

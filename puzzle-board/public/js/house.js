@@ -951,7 +951,9 @@ async function initHands() {
   if (!CONFIG.gestures) return;
   try {
     const { startHands, G, PlayerLock } = await import('./hands.js');
-    lock = new PlayerLock({ releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000 });
+    // while a piece is open (the piece screen with its QR code, or a photo) the player is never let go, so there is
+    // time to scan the code and send a photo from the phone; the 15 s start again once it closes
+    lock = new PlayerLock({ releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
     handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter });   // only the user's two hands (see HandFilter)
     $('#cambubble').hidden = false;
   } catch (err) { console.warn('Hand tracking off:', err); }
