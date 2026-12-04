@@ -134,6 +134,9 @@ export const CONFIG = {
   // Online without the laptop server (GitHub Pages + a free Supabase project, see supabase.sql).
   // Leave empty to use the Node server. The anon key is public by design; never put the
   // service_role key here.
+  // Start the house empty: only pieces sent after this moment are shown. Older photos are NOT deleted, they
+  // stay in Supabase; set this to '' to bring them all back.
+  showPiecesSince: '2026-12-04T12:22:00Z',
   supabaseUrl: 'https://womszzwdplrckbzotvkl.supabase.co',
   supabaseAnonKey: 'sb_publishable_HrheXia4L5hAMunIAmOGHw_e2Uvy5AN',
 };
