@@ -54,7 +54,8 @@ export const CONFIG = {
   gestures: true,
   // The house is played by one person at a time: they hold up both open hands to register, and
   // only their hands count from then on. After this many seconds without seeing those hands the
-  // house goes back to the start screen for the next person.
+  // house goes back to the start screen for the next person. Not while a piece is open (the piece screen
+  // with its QR code, or a photo): there is time to scan and send a photo; the count starts once it closes.
   playerReleaseSeconds: 15,
 
   // Which hands in the camera count (people in the background are ignored). Press D to see the
@@ -62,9 +63,9 @@ export const CONFIG = {
   // Sizes are the hand's palm size (wrist to middle-finger base, measured in 3D so it stays the same
   // when the hand tilts or turns) as a part of the camera picture's height: about 0.1 for a hand
   // 1 m from the camera, 0.05 at 2 m, 0.035 at 3 m.
-  // Inside the house only the LEFT hand moves the camera (the right hand points and opens pieces).
-  // MediaPipe names hands as if the camera picture were mirrored; ours isn't, so its "Right" is your left
-  // hand. If left and right come out swapped on your camera (check with D), set this to true.
+  // Inside the house either open hand moves the camera; with both hands up the pointer (to open a piece)
+  // prefers the right one. MediaPipe names hands as if the camera picture were mirrored; ours isn't, so its
+  // "Right" is your left hand. If left and right come out swapped on your camera (check with D), set this to true.
   cameraMirrored: false,
 
   handFilter: {

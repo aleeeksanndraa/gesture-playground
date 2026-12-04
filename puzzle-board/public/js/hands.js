@@ -61,8 +61,10 @@ export async function startHands(video, onHands, { maxHands = 2, filter = null }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const sz = t => t.palmSize ?? t.scale;   // HandFilter's tilt-proof palm size when there is one
 export class PlayerLock {
-  constructor({ holdMs = 1200, releaseMs = 15000 } = {}) {
-    Object.assign(this, { holdMs, releaseMs, player: null, regKey: null, regSince: 0, progress: 0 });
+  // keep(): while it returns true the lock never lets go (e.g. a piece is open and the player is off scanning
+  // the QR code with their phone); the countdown starts again from when it turns false.
+  constructor({ holdMs = 1200, releaseMs = 15000, keep = null } = {}) {
+    Object.assign(this, { holdMs, releaseMs, keep, player: null, regKey: null, regSince: 0, progress: 0 });
   }
   get locked() { return !!this.player; }
   release() { this.player = null; this.regKey = null; this.progress = 0; }
@@ -124,6 +126,7 @@ export class PlayerLock {
       if (best) { s.id = best.id; mine.push(best); taken.add(best.id); this.#keep(s, best); }
     }
     if (mine.length) { p.seen = now; this.#centre(); }
+    else if (this.keep?.()) p.seen = now;   // held open: no countdown
     else if (now - p.seen > this.releaseMs) this.release();
     return mine;
   }
