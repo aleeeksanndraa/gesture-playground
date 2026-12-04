@@ -184,7 +184,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
+uniform float uTime, uTurn, uPer, uMirror, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uFocusPure, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
 varying vec3 vW, vN, vPN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
 // warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
@@ -216,6 +216,7 @@ void main(){
   // the face towards you (the far face would show it mirrored through the glass), turned so it reads the
   // way it was drawn (uFocusFlip: the piece's own axes against the camera's, worked out in choosePiece)
   float focusPaint = abs(vId - uFocusId) < 0.5 && uFocusHas > 0.5 && gl_FrontFacing ? 1.0 : 0.0, focusA = 0.0;
+  vec3 pureCol = vec3(0.0);   // the painted picture exactly as it is, for uFocusPure (below)
   float emptyFocus = 1.0 - step(0.0, vCell);   // the zoomed piece is an empty place (not one with a photo already)
   if (focusPaint > 0.5) {
     vec2 fuv = mix(vUv, 1.0 - vUv, uFocusFlip);
@@ -223,6 +224,10 @@ void main(){
     col = mix(col, ft.rgb * mix(1.05, 0.95, uInside), ft.a);
     alpha = mix(alpha, 0.97, ft.a);
     has = ft.a; focusA = ft.a;   // lit like a piece with a photo where something is painted
+    // the light level that the glow's colour finish (createPost: ACES, then gamma 2.2) turns back into exactly this colour
+    vec3 srgb = mix(ft.rgb * 12.92, 1.055 * pow(ft.rgb, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, ft.rgb));
+    vec3 v = clamp(pow(srgb, vec3(2.2)), 0.0, 0.98), qa = 2.51 - 2.43 * v, qb = 0.03 - 0.59 * v, qc = -0.14 * v;
+    pureCol = (-qb + sqrt(qb * qb - 4.0 * qa * qc)) / (2.0 * qa) / 1.05;
   }
   if (has > 0.5 && focusPaint < 0.5) {
     vec2 cell = vec2(mod(vCell, uPer), uPer - 1.0 - floor(vCell / uPer));
@@ -282,6 +287,12 @@ void main(){
   else {
     alpha = max(alpha, 0.85 * uFocusFade * (1.0 - emptyFocus));
     col *= 1.0 + 1.0 * uFocusFade * emptyFocus * (1.0 - focusA);   // the active (empty) piece: about 10% brighter than the rest
+    // an opened photo (uFocusPure 1): the piece shows its picture exactly as it is, no glass, light or colour on it.
+    // Its far side is hidden, or it would show through the picture.
+    if (uFocusPure > 0.001) {
+      if (focusPaint > 0.5) { col = mix(col, pureCol, uFocusPure * focusA); alpha = mix(alpha, 1.0, uFocusPure * focusA); }
+      else if (!gl_FrontFacing) alpha *= 1.0 - uFocusPure;
+    }
   }
   gl_FragColor = vec4(col * alpha, alpha);    // premultiplied, with a little extra glow
 }`;
@@ -308,9 +319,9 @@ export function createPost(_THREE, renderer, opts = {}) {
     void main(){ vec3 c = s(vec2(-2,0)) + s(vec2(2,0)) + s(vec2(0,-2)) + s(vec2(0,2)) + (s(vec2(-1,-1)) + s(vec2(1,-1)) + s(vec2(-1,1)) + s(vec2(1,1)))*2.0;
       gl_FragColor = vec4(c/12.0, 1.0); }` });
   const compMat = new THREE.ShaderMaterial({ vertexShader: fsVert,
-    uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.9 }, uTime: { value: 0 }, uClear: { value: clear },
+    uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.9 }, uPure: { value: 0 }, uTime: { value: 0 }, uClear: { value: clear },
       uBgTop: { value: new THREE.Color(...(opts.bgTop || [0, 0, 0])) }, uBgBot: { value: new THREE.Color(...(opts.bgBottom || [0, 0, 0])) } },
-    fragmentShader: `uniform sampler2D tScene, tBloom; uniform float uBloom, uTime, uClear; uniform vec3 uBgTop, uBgBot; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tScene, tBloom; uniform float uBloom, uPure, uTime, uClear; uniform vec3 uBgTop, uBgBot; varying vec2 vUv;
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
     // the light level that aces() turns into v (to put the page colour behind the glass into the same light as the house room)
     vec3 acesInv(vec3 v){ v = clamp(v, 0.0, 0.98); vec3 a = 2.51 - 2.43 * v, b = 0.03 - 0.59 * v, c = -0.14 * v; return (-b + sqrt(b * b - 4.0 * a * c)) / (2.0 * a); }
@@ -321,11 +332,11 @@ export function createPost(_THREE, renderer, opts = {}) {
       // see-through canvas (phone): the glow fades out before the canvas edge, so it never ends in a hard line
       vec2 e = min(vUv, 1.0 - vUv);
       bl *= mix(1.0, smoothstep(0.0, 0.14, min(e.x, e.y)), uClear);
-      vec3 c = clamp(sc, 0.0, 32.0) + clamp(bl, 0.0, 32.0) * uBloom;
+      vec3 c = clamp(sc, 0.0, 32.0) + clamp(bl, 0.0, 32.0) * uBloom * (1.0 - uPure);   // no glow over an opened photo
       // ... and the page colour behind the piece joins the light first, where the glass lets it through, as the room does in the house
       vec3 bg = mix(uBgBot, uBgTop, vUv.y);
       if (uClear > 0.5) c += acesInv(pow(bg, vec3(2.2))) / 1.05 * (1.0 - clamp(s4.a, 0.0, 1.0));
-      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.9 * (1.0 - uClear);      // vignette (not on the see-through phone canvas)
+      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.9 * (1.0 - uClear) * (1.0 - uPure);      // vignette (not on the see-through phone canvas, nor on an opened photo)
       c = aces(c * 1.05);
       c = pow(c, vec3(1.0/2.2));
       c += (fract(sin(dot(vUv*1000.0 + uTime, vec2(12.9898,78.233))) * 43758.5453) - 0.5) / 255.0;   // dither

@@ -144,10 +144,14 @@ function setFocusTexture(c) {
   if (focusTex.image !== c) { focusTex.image = c; focusTex.dispose(); }
   focusTex.needsUpdate = true; uniforms.uFocusHas.value = 1;
 }
+// a photo piece opened inside the house: no card on top, the camera zooms onto the piece itself and the piece shows
+// its photo (and drawing) exactly as it is, sharp and without the glass effects (uFocusPure)
+const photoView = { open: false, pure: 0, canvas: document.createElement('canvas') };
+const focusOpen = () => photoView.open || !$('#focus').hidden;   // a photo is open (on the piece, or as the card)
 
 const uniforms = {
   uTime: { value: 0 }, uTurn: { value: 0 }, uAtlas: { value: atlasTex }, uPer: { value: PER }, uSize: { value: FACE },
-  uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 }, uFocusId: { value: -1 }, uFocusFade: { value: 0 }, uFocusTex: { value: focusTex }, uFocusHas: { value: 0 }, uFocusFlip: { value: new THREE.Vector2() },
+  uLight: { value: new THREE.Vector3(0, 1.6, 0) }, uHearth: { value: new THREE.Vector3(0, 0.45, -2.35) }, uMirror: { value: 0 }, uInside: { value: 0 }, uHover: { value: -1 }, uHoverGlow: { value: 0 }, uGlowId: { value: -1 }, uFadeId: { value: -1 }, uFadeGlow: { value: 0 }, uFocusId: { value: -1 }, uFocusFade: { value: 0 }, uFocusTex: { value: focusTex }, uFocusHas: { value: 0 }, uFocusPure: { value: 0 }, uFocusFlip: { value: new THREE.Vector2() },
   uBlur: { value: 1.6 }, uPhoto: { value: 0.55 }, uSolid: { value: 0 }, uFade: { value: 1 }, uLift: { value: 0.6 }, uScatter: { value: 1 }, uFlick: { value: 1 }, uGather: { value: 0 },
   uCalmLand: { value: CONFIG.calmLanding === false ? 0 : 1 },   // the calm start screen (config.js: calmLanding)
   uSettle: { value: 0 }, uFitOut: { value: FIT_OUT }, uFitIn: { value: FIT_IN },   // 0 outside .. 1 inside: pieces settle into place and hold still
@@ -453,6 +457,12 @@ function frameCamera(dt) {
   const fo = view.fz * (1 - view.out), fe = fo * fo * (3 - 2 * fo) * ease;
   const card = !$('#focus').hidden ? $('#focus') : null;   // the photo fades as you pull away
   if (card) { const o = view.out > 0.005 ? String(clamp(1 - view.out * 1.6, 0, 1)) : ''; if (card.style.opacity !== o) card.style.opacity = o; }
+  { // the opened photo on the piece: plain while you look at it, back to glass as you pull away or close it
+    const goal = photoView.open && view.fz > 0.9 ? clamp(1 - view.out * 1.6, 0, 1) : 0;
+    photoView.pure += (goal - photoView.pure) * (1 - Math.exp(-dt * 6));
+    uniforms.uFocusPure.value = photoView.pure; compMat.uniforms.uPure.value = photoView.pure;
+    if (!photoView.open && photoView.pure < 0.01 && focusTex.image === photoView.canvas) { photoView.pure = 0; setFocusTexture(null); focusTex.image = null; }
+  }
   if (fe > 1e-3) {
     // the camera faces the piece head-on (along its normal) and sits at the distance and offset that put
     // the piece's body on view.fzRect (centre cx, cy and size S in px); without one, mid-screen
@@ -562,7 +572,7 @@ function frame(now) {
   intro.g = clamp(intro.g + (intro.on ? -dt / 2.4 : dt / 3.4), 0, 1);
   uniforms.uGather.value = intro.g;
   thrMat.uniforms.uShow.value = clamp((intro.g - 0.85) / 0.15, 0, 1);
-  if (!intro.on && view.insideT < 0.5 && spot.v == null && $('#focus').hidden && now - intro.seen > IDLE) scatterHouse();
+  if (!intro.on && view.insideT < 0.5 && spot.v == null && !focusOpen() && now - intro.seen > IDLE) scatterHouse();
   // turning the house moves the light: the hue follows how far it has turned
   view.turnHue += (view.yaw - lastYaw) * 0.35 + (view.pitch - (frame.lp ?? view.pitch)) * 0.25; lastYaw = view.yaw; frame.lp = view.pitch;
   uniforms.uTurn.value = view.turnHue;
@@ -587,7 +597,7 @@ function frame(now) {
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
   hearthGlow.material.opacity = ease * flick * (0.9 + 0.1 * Math.sin(t * 4.3));
-  dustMat.uniforms.uScale.value *= 1 - ease * 0.6;
+  dustMat.uniforms.uScale.value *= (1 - ease * 0.6) * (1 - photoView.pure);   // no floating dust in front of an opened photo
   compMat.uniforms.uBloom.value = lerp(1.1, 0.8, ease);
   const wasActive = simActive;
   stepPieces(dt);
@@ -701,7 +711,7 @@ function setHover(h) {
   uniforms.uHover.value = spot.v != null ? spot.v : hover && hover.voxel != null ? hover.voxel : -1;
   cardMat.uniforms.uHover.value = hover && hover.card != null ? hover.card : -1;
   if (!hover && spot.v == null) { outline.visible = false; $('#qrbox').classList.remove('call'); setCaption(''); return; }
-  if (spot.v != null) { setCaption(''); return; }
+  if (spot.v != null || photoView.open) { setCaption(''); return; }   // nothing written over an opened piece
   if (hover.voxel != null && view.inside > 0.5) { outline.visible = true; slotPose(hover.voxel, outline.position, outline.quaternion); outline.position.y += uniforms.uLift.value; } else outline.visible = false;
   const p = hover.slot != null ? pieces.get(hover.slot) : null;
   if (p) setCaption(`Piece ${p.slot + 1} · ${p.demo ? 'test photo' : timeAgo(p.t)}`);
@@ -727,9 +737,19 @@ function focusMask() {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-B / 2} ${-B / 2} ${B} ${B}"><path d="${d}" fill="#fff"/></svg>`;
   $('.focus-mask').style.setProperty('--mask', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
 }
-function openFocus(p) {
-  const c = $('#focus canvas'), x = c.getContext('2d'), img = p.img;
-  const iw = img.width || img.videoWidth, ih = img.height || img.videoHeight, k = Math.max(512 / iw, 512 / ih);
+// onPiece (inside, after the camera zoomed onto it): the photo is painted onto the 3D piece, no card. Otherwise
+// (outside the house, and while drawing) it opens as the card in the middle of the screen.
+function openFocus(p, onPiece = false) {
+  const img = p.img, iw = img.width || img.videoWidth, ih = img.height || img.videoHeight;
+  if (onPiece) {
+    // the canvas covers 1.1 × the piece's face, as on the phone, so the tabs show the photo too
+    const c = photoView.canvas, S = c.width = c.height = 1024, x = c.getContext('2d'), k = Math.max(S / iw, S / ih);
+    x.imageSmoothingQuality = 'high'; x.drawImage(img, (S - iw * k) / 2, (S - ih * k) / 2, iw * k, ih * k);
+    setFocusTexture(c); photoView.open = true; setCaption('');
+    clearTimeout(openFocus.t); openFocus.t = setTimeout(closeFocus, 6000);
+    return;
+  }
+  const c = $('#focus canvas'), x = c.getContext('2d'), k = Math.max(512 / iw, 512 / ih);
   x.clearRect(0, 0, 512, 512); x.drawImage(img, (512 - iw * k) / 2, (512 - ih * k) / 2, iw * k, ih * k);
   $('#focusText').textContent = `Piece ${p.slot + 1}`;
   focusMask();
@@ -806,7 +826,7 @@ function choosePiece(v) {
   }
   setTimeout(() => {
     if (view.insideT < 0.5) { view.fzT = 0; return; }
-    if (slot != null) openFocus(pieces.get(slot)); else openSpot(v);
+    if (slot != null) openFocus(pieces.get(slot), true); else openSpot(v);
   }, 800);
 }
 // Zooming into an empty place opens the piece screen (js/pieceui.js) around the real 3D piece: draw on it,
@@ -838,6 +858,7 @@ function closeSpot() { if (zoom.isOpen()) zoom.close(); else { spot.v = null; vi
 $('#spot').addEventListener('click', closeSpot);
 function closeFocus() {
   view.fzT = 0;   // back out from the piece
+  photoView.open = false;   // the piece turns back to glass as the camera backs off (the frame loop)
   if (ink.on) { ink.on = false; $('#focus').classList.remove('drawing'); }
   inkCanvas.hidden = true; $('#focus').hidden = true; $('#focus').style.opacity = ''; }
 $('#focus').addEventListener('click', () => { if (!ink.on) closeFocus(); });
@@ -863,9 +884,10 @@ canvas.addEventListener('pointermove', e => {
   view.vyaw = -dx / innerWidth * 4 * 30;
 });
 canvas.addEventListener('pointerup', () => {
-  if (drag && drag.moved < 6 && spot.v != null && !zoom.isOpen()) closeSpot();   // zoomed in on an empty place: a click steps back out
+  if (drag && drag.moved < 6 && photoView.open) closeFocus();   // a photo opened on its piece: a click steps back out
+  else if (drag && drag.moved < 6 && spot.v != null && !zoom.isOpen()) closeSpot();   // zoomed in on an empty place: a click steps back out
   else if (drag && drag.moved < 6 && hover) {
-    if (view.insideT > 0.5 && hover.voxel != null && $('#focus').hidden) choosePiece(hover.voxel);
+    if (view.insideT > 0.5 && hover.voxel != null && !focusOpen()) choosePiece(hover.voxel);
     else if (hover.slot != null) openFocus(pieces.get(hover.slot));
   }
   drag = null; dragging = false;
@@ -983,7 +1005,7 @@ const door = { el: $('#door'), box: $('#doorWrap'), over: false, armed: false, a
 function doorAction() {
   if (spot.v != null) { closeSpot(); door.cool = door.now + 800; return; }
   if (ink.on) { finishDrawing(); door.cool = door.now + 1200; return; }
-  if (!$('#focus').hidden) closeFocus();
+  if (focusOpen()) closeFocus();
   else if (view.insideT > 0.5) view.insideT = 0;
   else stepIn();
   view.ipitch = 0; door.cool = door.now + 1500;
@@ -1023,10 +1045,10 @@ function doorGesture(c, closed, now) {
   door.el.style.setProperty('--p', door.armed ? 1 : over ? 0.18 : 0);
 }
 function doorLabel() {
-  const pieceOpen = zoom.isOpen() || !$('#focus').hidden;
+  const pieceOpen = zoom.isOpen() || focusOpen();
   if (document.body.classList.contains('piece-open') !== pieceOpen) document.body.classList.toggle('piece-open', pieceOpen);
-  const open = spot.v != null || !$('#focus').hidden;
-  const xOpen = !$('#focus').hidden;   // the edit-piece menu has its own close button, so the X stays away
+  const open = spot.v != null || focusOpen();
+  const xOpen = !$('#focus').hidden;   // only with the card: the edit-piece menu has its own close button, and a photo opened on its piece has nothing on top
   if (xc.el.hidden === xOpen) xc.el.hidden = !xOpen;
   const ins = view.insideT > 0.5 || open;
   const t = ink.on ? 'Make a fist, then open, when you are done' : open ? 'Make a fist, then open, to go back'
@@ -1061,7 +1083,7 @@ function pickFire() {
 }
 const _pp = new THREE.Vector3(), _pq = new THREE.Vector3();
 function placePick() {
-  const el = pick.el, show = pick.key != null && view.insideT > 0.5 && spot.v == null && $('#focus').hidden;
+  const el = pick.el, show = pick.key != null && view.insideT > 0.5 && spot.v == null && !focusOpen();
   // no ring: the piece itself glows, from nothing, brighter and brighter while your hand stays on it,
   // and fades out slowly when you leave it
   const tn = performance.now(), dt = Math.min(0.1, (tn - (placePick.t || tn)) / 1000); placePick.t = tn;
@@ -1180,7 +1202,7 @@ function onHands(tr, now, G) {
       pulling = true;
       pull.d0 = inside ? Math.max(pull.d0, d) : Math.min(pull.d0, d);
       const p = clamp((inside ? pull.d0 - d : d - pull.d0) / PULL_SPAN, 0, 1);
-      const photo = !$('#focus').hidden || spot.v != null;
+      const photo = focusOpen() || spot.v != null;
       view.pullT = photo || ink.on ? 0 : p;
       view.outT = photo && !ink.on ? p : 0;
       if (p >= 1) {
@@ -1188,7 +1210,7 @@ function onHands(tr, now, G) {
         if (photo && !ink.on) { view.fz *= 1 - view.out; view.out = view.outT = 0; }   // carry on from where the pull left the camera
         if (ink.on) finishDrawing();
         else if (!inside) { view.zoom *= 1 - 0.5 * view.pull; view.pull = 0; stepIn(); }   // keep the camera where the pull left it, then go through the door
-        else if (!$('#focus').hidden) closeFocus();
+        else if (focusOpen()) closeFocus();
         else if (spot.v != null) closeSpot();   // the edit-piece menu
         else view.insideT = 0;
       }
@@ -1198,7 +1220,7 @@ function onHands(tr, now, G) {
   else if (now - fistMiss > 250) { pull = null; view.pullT = 0; view.outT = 0; }   // a fist flickering open for a frame doesn't end the move
   if (two.length === 2 && (bothFists || pulling)) {
     mode = inside ? 'back' : 'step';
-    const photo = !$('#focus').hidden || spot.v != null, p = view.pullT;
+    const photo = focusOpen() || spot.v != null, p = view.pullT;
     hint = pull?.done ? 'open your hands' : ink.on ? 'fists together when you are done' : inside ? (photo ? (view.outT > 0.05 ? 'keep bringing your fists together' : 'bring your fists together to go back') : p > 0.05 ? 'keep bringing your fists together' : 'bring your fists together to step out')
       : p > 0.05 ? 'keep pulling your fists apart' : 'pull your fists apart to step inside';
   }
@@ -1256,7 +1278,7 @@ function onHands(tr, now, G) {
     // still while you close your fist. With a QR or photo open the hand is a plain pointer (for the ✕).
     edgeSteer.x = edgeSteer.y = 0;
     if (tracks[0]) {
-      const opened = !$('#focus').hidden || spot.v != null;
+      const opened = focusOpen() || spot.v != null;
       // a click: any hand going from open to a fist, on a piece, starts a 1 s hold on that piece
       if (!opened) for (const t of tracks) {
         const f = isFist(t);
