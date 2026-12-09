@@ -1,7 +1,8 @@
 // Trove · the phone page (after scanning the QR code). Choose a photo, see it in the glass piece, send it: it flies into
 // the house. With ?slot=N (the QR inside the house's edit-piece screen) the photo goes into that empty place.
-// Layout: the Figma frames "Stories_Project" 333-1545 (choosing) and 340-1586 (send to house). Only the photo upload:
-// drawing happens on the big screen.
+// Two moments: nothing chosen ("Upload a memory" on the piece), and a photo in the piece (Draw, Undo, Delete, choose
+// another, send). Draw: the finger draws glowing lines on the piece, over the photo; they go to the house with it.
+// Delete empties the piece (photo and drawing) and goes back to the first moment.
 // What the photo shows (people, food, places …) is guessed quietly on the phone, for the coloured threads in the house.
 import { CONFIG } from './config.js';
 import { api } from './api.js';
@@ -12,10 +13,10 @@ import { stampOutline } from './glass.js';
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 let wantSlot = params.has('slot') && /^\d+$/.test(params.get('slot')) ? +params.get('slot') : null;
-const state = { img: null, topic: null, panX: 0, panY: 0, zoom: 1, guessing: null };
+const state = { img: null, topic: null, panX: 0, panY: 0, zoom: 1, guessing: null, strokes: [], drawing: false, pen: null };
 const words = {
-  line: CONFIG.phoneLine || 'Choose an image that reminds you of home.',
-  chosen: CONFIG.phoneChosenLine || CONFIG.phoneLine || 'Choose an image that reminds you of home.',
+  line: CONFIG.phoneLine || 'Choose a memory that reminds you of home.',
+  chosen: CONFIG.phoneChosenLine || CONFIG.phoneLine || 'Choose a memory that reminds you of home.',
   sent: CONFIG.phoneSentLine || 'Your piece is flying to the house. Look up at the screen.',
 };
 
@@ -24,8 +25,11 @@ function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.h
 // the moments of the one screen: 'pick' (nothing chosen yet: one pill), 'chosen' (the photo in the piece: send it, or
 // choose another), 'sent'. The wordmark, the heading, the piece and the first pill never move.
 function stage(s) {
-  $('#chooseBtn').hidden = s !== 'pick'; $('#send').hidden = s !== 'chosen'; $('#changeBtn').hidden = s !== 'chosen'; $('#again').hidden = s !== 'sent';
+  $('#chooseBtn').hidden = s !== 'pick'; $('#again').hidden = s !== 'sent';
+  for (const id of ['#tools', '#changeBtn', '#send']) $(id).hidden = s !== 'chosen';
+  if (s !== 'chosen') setDrawing(false);
   $('#line').textContent = s === 'pick' ? words.line : s === 'chosen' ? words.chosen : words.sent;
+  updateTools();
 }
 
 // ---------- the glass piece: the house's own piece, drawn live (js/piece3d.js, using js/glass.js) ----------
@@ -41,13 +45,29 @@ function panLimits() {
 }
 function keepInside() { const [mx, my] = panLimits(); state.panX = clampPan(state.panX, mx); state.panY = clampPan(state.panY, my); }
 // the photo, cropped square: exactly what is sent to the house (and what the preview shows)
-function square(size) {
+function square(size, strokes = true) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const x = c.getContext('2d'), img = state.img;
   if (!img) return c;
   const k = Math.max(size / img.width, size / img.height) * state.zoom, w = img.width * k, h = img.height * k;
   x.drawImage(img, (size - w) / 2 + state.panX * size, (size - h) / 2 + state.panY * size, w, h);
+  if (strokes) drawStrokes(x, size);
   return c;
+}
+// ---------- drawing: glowing lines on the piece (the same neon pen as the house), kept in parts of the square ----------
+const PEN = (CONFIG.drawColours && CONFIG.drawColours[0]?.colour) || '#ff4fa8';
+const PEN_SIZE = 1.5 * (CONFIG.brushSize || 1);                      // a finger on a phone: a little bolder than the house's pen
+function mixWhite(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return `rgb(${Math.round(r + (255 - r) * k)},${Math.round(g + (255 - g) * k)},${Math.round(b + (255 - b) * k)})`; }
+function neon(x, pts, col, s, glow) {
+  x.save(); x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
+  const line = () => { x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke(); };
+  x.shadowColor = col; x.shadowBlur = 26 * s * glow; x.strokeStyle = col; x.globalAlpha = 0.22 * Math.min(1.5, glow); x.lineWidth = 22 * s; line();
+  x.shadowBlur = 12 * s * glow; x.globalAlpha = 0.7; x.lineWidth = 8 * s; line();
+  x.shadowBlur = 4 * s * glow; x.globalAlpha = 0.95; x.strokeStyle = mixWhite(col, 0.75); x.lineWidth = 3 * s; line(); x.restore();
+}
+function drawStrokes(x, size) {
+  const s = size / 900 * PEN_SIZE;
+  for (const k of state.strokes) neon(x, k.pts.map(([a, b]) => [a * size, b * size]), k.c, s, CONFIG.glowStrength || 1);
 }
 const wrap = $('.piece-wrap'), piece = $('#piece'), photoLayer = $('#photo');
 const glass = createPiece3D(piece, { body: BODY, tilt: TILT });     // the glass itself
@@ -80,19 +100,35 @@ function drawPhoto() {
   x.restore();
   x.lineWidth = 1.2 / s * dpr; x.strokeStyle = 'rgba(255, 225, 240, 0.55)'; x.stroke(path);   // a thin light edge where photo meets glass
 }
-const redraw = () => requestAnimationFrame(drawPhoto);
+let redrawQueued = false;
+const redraw = () => { if (redrawQueued) return; redrawQueued = true; requestAnimationFrame(() => { redrawQueued = false; drawPhoto(); }); };
 addEventListener('resize', redraw);
 
 // adjust the crop: drag with one finger to move the photo, pinch with two to zoom in or out
 const touches = new Map(); let gesture = null;
 const canCrop = () => state.img && $('#again').hidden && !document.body.classList.contains('sending');
+// a finger on the screen → a point on the square photo (0..1 each way). The square spans a little more than the glass face
+// (1.1 ×), centred on the piece, and is turned with it by the tilt.
+function toSquare(cx, cy) {
+  const r = wrap.getBoundingClientRect(), face = r.width * BODY / 1.05 * 1.1;
+  const dx = (cx - (r.left + r.width / 2)) / face, dy = (cy - (r.top + r.height / 2)) / face, c = Math.cos(TILT), sn = Math.sin(TILT);
+  return [0.5 + dx * c - dy * sn, 0.5 + dx * sn + dy * c];
+}
 function startGesture() {
   const p = [...touches.values()];
   gesture = { zoom: state.zoom, panX: state.panX, panY: state.panY, x: (p[0].x + (p[1] || p[0]).x) / 2, y: (p[0].y + (p[1] || p[0]).y) / 2,
     d: p[1] ? Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) : 0 };
 }
-wrap.addEventListener('pointerdown', e => { if (!canCrop()) return; try { wrap.setPointerCapture(e.pointerId); } catch {} touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); startGesture(); });
+wrap.addEventListener('pointerdown', e => {
+  if (!canCrop()) return;
+  if (state.drawing) {   // one finger draws; a second finger is ignored
+    if (state.pen) return;
+    try { wrap.setPointerCapture(e.pointerId); } catch {}
+    state.pen = { id: e.pointerId, c: PEN, pts: [toSquare(e.clientX, e.clientY)] }; state.strokes.push(state.pen); updateTools(); redraw(); return;
+  }
+  try { wrap.setPointerCapture(e.pointerId); } catch {} touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); startGesture(); });
 wrap.addEventListener('pointermove', e => {
+  if (state.pen) { if (e.pointerId === state.pen.id) { state.pen.pts.push(toSquare(e.clientX, e.clientY)); redraw(); } return; }
   if (!gesture || !touches.has(e.pointerId)) return;
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const p = [...touches.values()], mx = (p[0].x + (p[1] || p[0]).x) / 2, my = (p[0].y + (p[1] || p[0]).y) / 2;
@@ -103,9 +139,14 @@ wrap.addEventListener('pointermove', e => {
   state.panX = gesture.panX + dx * c - dy * sn; state.panY = gesture.panY + dx * sn + dy * c;
   keepInside(); redraw();
 });
-const endTouch = e => { touches.delete(e.pointerId); if (touches.size) startGesture(); else gesture = null; };
+const endTouch = e => {
+  if (state.pen && e.pointerId === state.pen.id) {   // a tap leaves a dot
+    if (state.pen.pts.length < 2) state.pen.pts.push(state.pen.pts[0].map(v => v + 0.002));
+    state.pen = null; redraw(); return;
+  }
+  touches.delete(e.pointerId); if (touches.size) startGesture(); else gesture = null; };
 wrap.addEventListener('pointerup', endTouch); wrap.addEventListener('pointercancel', endTouch);
-wrap.addEventListener('wheel', e => { if (!canCrop()) return; e.preventDefault(); state.zoom = Math.max(1, Math.min(ZOOM_MAX, state.zoom * Math.exp(-e.deltaY * 0.002))); keepInside(); redraw(); }, { passive: false });
+wrap.addEventListener('wheel', e => { if (!canCrop() || state.drawing) return; e.preventDefault(); state.zoom = Math.max(1, Math.min(ZOOM_MAX, state.zoom * Math.exp(-e.deltaY * 0.002))); keepInside(); redraw(); }, { passive: false });
 
 // ---------- the photo ----------
 function loadPhoto(file) {
@@ -127,10 +168,30 @@ async function setPhoto(file) {
     const img = await loadPhoto(file);
     state.img = img; state.panX = state.panY = 0; state.zoom = 1; state.topic = null; photoLayer.classList.remove('fly');
     stage('chosen'); redraw();
-    state.guessing = guessTopic(square(320)).then(t => { if (state.img === img) state.topic = t; return t; });   // quietly, while they look
+    state.guessing = guessTopic(square(320, false)).then(t => { if (state.img === img) state.topic = t; return t; });   // quietly, while they look
   } catch (e) { toast(e.message); }
 }
 for (const id of ['#photoIn', '#photoIn2']) $(id).addEventListener('change', e => { setPhoto(e.target.files[0]); e.target.value = ''; });
+
+// ---------- Draw, Undo, Delete ----------
+function setDrawing(on) {
+  state.drawing = on; if (!on) state.pen = null;
+  $('#drawBtn').classList.toggle('on', on); $('#drawBtn').setAttribute('aria-pressed', String(on));
+  document.body.classList.toggle('drawing', on);
+  touches.clear(); gesture = null;
+}
+function updateTools() { $('#undoBtn').classList.toggle('off', !state.strokes.length); }
+function nudge(el) { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); }
+$('#drawBtn').addEventListener('click', () => setDrawing(!state.drawing));
+$('#undoBtn').addEventListener('click', e => {
+  if (!state.strokes.length) return nudge(e.currentTarget);
+  state.strokes.pop(); state.pen = null; updateTools(); redraw();
+});
+// Delete: the piece is emptied (the photo and the drawing) and the screen goes back to "Upload a memory"
+$('#clearBtn').addEventListener('click', () => {
+  state.img = null; state.topic = null; state.guessing = null; state.strokes = []; state.pen = null;
+  photoLayer.classList.remove('fly'); stage('pick'); redraw();
+});
 
 // ---------- send ----------
 $('#send').addEventListener('click', async () => {
@@ -144,23 +205,24 @@ $('#send').addEventListener('click', async () => {
     const sent = state.img;
     flying = true; drawPhoto();   // the photo moves from the glass onto the flat layer, which flies
     photoLayer.classList.remove('fly'); void photoLayer.offsetWidth; photoLayer.classList.add('fly');
-    setTimeout(() => { flying = false; if (state.img === sent) { state.img = null; state.topic = null; state.guessing = null; } drawPhoto(); photoLayer.classList.remove('fly'); }, 1300);
+    setTimeout(() => { flying = false; if (state.img === sent) { state.img = null; state.topic = null; state.guessing = null; state.strokes = []; } drawPhoto(); photoLayer.classList.remove('fly'); }, 1300);
   } catch (e) {
     toast(e.message === 'Failed to fetch' ? 'No connection to the house. Try again.' : e.message);
   } finally { btn.disabled = false; btn.classList.remove('on'); btn.textContent = CONFIG.phoneSendButton || 'Send it to the house'; document.body.classList.remove('sending'); }
 });
 $('#again').addEventListener('click', () => {
-  state.img = null; state.topic = null; state.guessing = null; photoLayer.classList.remove('fly');
+  state.img = null; state.topic = null; state.guessing = null; state.strokes = []; photoLayer.classList.remove('fly');
   if (wantSlot != null) { wantSlot = null; history.replaceState(null, '', location.pathname); }   // the next photo finds its own place
   stage('pick'); redraw();
 });
 
 // ---------- start ----------
-$('#heading').textContent = CONFIG.phoneHeading || 'Add a piece of your home';
-$('#chooseBtn span').textContent = CONFIG.phoneChooseButton || 'choose your photo';
+$('#heading').textContent = CONFIG.phoneHeading || 'What feels like home to you?';
+$('#chooseBtn span').textContent = CONFIG.phoneChooseButton || 'Upload a memory';
 $('#send').textContent = CONFIG.phoneSendButton || 'Send it to the house';
-$('#changeBtn span').textContent = CONFIG.phoneAnotherButton || 'Choose another photo';
-$('#again').textContent = CONFIG.phoneAgainButton || 'add another photo';
+$('#changeBtn span').textContent = CONFIG.phoneAnotherButton || 'Choose another memory';
+$('#again').textContent = CONFIG.phoneAgainButton || 'Add another memory';
+$('#drawLabel').textContent = CONFIG.phoneDrawButton || 'Draw';
 stage('pick'); redraw();
 warmUp();   // load the photo guesser while they choose
 document.addEventListener('touchstart', () => {}, { passive: true });   // lets iPhones show the pressed (pink) buttons

@@ -447,7 +447,15 @@ async function onNewPiece(info) {
 // ---------- view: outside orbit ⇄ inside through the door ----------
 // pull / pullT: how far the two-fist move has got (0..1). Outside it brings the camera up to the
 // house, inside it backs the camera off towards the door, before you actually step in or out.
-const view = { fz: 0, fzT: 0, out: 0, outT: 0, fzAt: new THREE.Vector3(), fzN: new THREE.Vector3(0, 0, 1), fzUp: new THREE.Vector3(0, 1, 0), fzRect: null, ipitch: 0, yaw: -0.5, pitch: 0.12, inside: 0, insideT: 0, zoom: 1, vyaw: 0, turnHue: 0, pull: 0, pullT: 0 };
+// outside, the camera faces the door; a hand (or the mouse) away from the middle of the screen leans it up to
+// PAN_YAW radians left / right and PAN_PITCH up / down around the front view (PAN_PITCH0)
+const PAN_YAW = 0.2, PAN_PITCH = 0.09, PAN_PITCH0 = 0.12;
+const setPan = pts => {
+  if (!pts.length) { view.pan.x = view.pan.y = 0; return; }
+  const x = pts.reduce((a, p) => a + p.x, 0) / pts.length, y = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+  view.pan.x = clamp((x - 0.5) * 2, -1, 1); view.pan.y = clamp((0.5 - y) * 2, -1, 1);
+};
+const view = { pan: { x: 0, y: 0 }, fz: 0, fzT: 0, out: 0, outT: 0, fzAt: new THREE.Vector3(), fzN: new THREE.Vector3(0, 0, 1), fzUp: new THREE.Vector3(0, 1, 0), fzRect: null, ipitch: 0, yaw: 0, pitch: 0.12, inside: 0, insideT: 0, zoom: 1, vyaw: 0, turnHue: 0, pull: 0, pullT: 0 };
 const clock0 = performance.now(), clock = () => (performance.now() - clock0) / 1000;
 const center = new THREE.Vector3(0, HOUSE_H * 0.5, 0);
 const _fzUp = new THREE.Vector3(), _fzRight = new THREE.Vector3(), _fzDest = new THREE.Vector3(), _fzLook = new THREE.Vector3();
@@ -579,7 +587,12 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
   const t = clock(); uniforms.uTime.value = t;
   if (!dragging) { view.yaw += view.vyaw * dt; view.vyaw *= Math.exp(-dt * 2.5); }
-  if (!dragging && view.inside < 0.5 && view.yawGoal == null) view.yaw += 0.025 * dt * (1 - view.inside * 2);   // the house slowly turns by itself
+  if (view.inside < 0.5 && view.yawGoal == null) {   // outside: the camera always faces the door, and leans only a little towards your hand
+    const home = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2, k = 1 - Math.exp(-dt * 2.2);
+    view.yaw += (home - PAN_YAW * view.pan.x - view.yaw) * k;   // the view moves the same way as the hand
+    view.pitch += (PAN_PITCH0 - PAN_PITCH * view.pan.y - view.pitch) * k;
+    view.vyaw = 0;
+  }
   if (view.yawGoal != null) {   // stepping in: swing round to the door first, then go through it
     view.yaw += (view.yawGoal - view.yaw) * (1 - Math.exp(-dt * 3.2)); view.vyaw = 0;
     view.pitch += (0.06 - view.pitch) * (1 - Math.exp(-dt * 3));
@@ -595,7 +608,7 @@ function frame(now) {
   uniforms.uTurn.value = view.turnHue;
   steerS.x += (edgeSteer.x - steerS.x) * (1 - Math.exp(-dt * 6)); steerS.y += (edgeSteer.y - steerS.y) * (1 - Math.exp(-dt * 6));   // eases in and out, no jerk
   if (view.insideT > 0.5 && (Math.abs(steerS.x) > 1e-3 || Math.abs(steerS.y) > 1e-3)) turn(steerS.x * LOOK_X * dt, steerS.y * LOOK_Y * dt);
-  if (!tracks.length) edgeSteer.x = edgeSteer.y = 0;
+  if (!tracks.length) { edgeSteer.x = edgeSteer.y = 0; if (pointerSource !== 'mouse') view.pan.x = view.pan.y = 0; }
   doorLabel();
   const ease = frameCamera(dt);
   sound.setInside(view.inside > 0.5);   // the sound is a little warmer and quieter inside
@@ -721,6 +734,7 @@ function updateHover() {
   const h = hits[0];
   if (!h) { setHover(null); return; }
   const v = h.instanceId, slot = [...pieces.keys()].find(s => voxelOf(s) === v);
+  if (slot == null && view.inside > 0.5) { setHover(null); return; }   // inside, empty places can't be chosen
   setHover({ voxel: v, slot: slot ?? null });
 }
 function setHover(h) {
@@ -733,7 +747,7 @@ function setHover(h) {
   if (hover.voxel != null && view.inside > 0.5) { outline.visible = true; slotPose(hover.voxel, outline.position, outline.quaternion); outline.position.y += uniforms.uLift.value; } else outline.visible = false;
   const p = hover.slot != null ? pieces.get(hover.slot) : null;
   if (p) setCaption(`Piece ${p.slot + 1} · ${p.demo ? 'test photo' : timeAgo(p.t)}`);
-  else setCaption(view.inside > 0.5 ? 'An empty place · hold your open hand or click to fill it' : 'An empty spot · scan the code to light it up');
+  else setCaption('An empty spot · scan the code to light it up');
   $('#qrbox').classList.toggle('call', !p);
 }
 function timeAgo(t) {
@@ -904,6 +918,7 @@ let dragging = false, drag = null;
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; dragging = true; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => {
   pointerSource = 'mouse'; intro.seen = performance.now();
+  if (view.insideT < 0.5) setPan([{ x: e.clientX / innerWidth, y: e.clientY / innerHeight }]);
   if (intro.on) {   // the start: the loose pieces can already be blown around
     if (lastPush) { projectPieces(); pushAt(lastPush.x, lastPush.y, e.clientX, e.clientY); }
     lastPush = { x: e.clientX, y: e.clientY };
@@ -916,8 +931,7 @@ canvas.addEventListener('pointermove', e => {
     return;
   }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-  turn(dx / innerWidth * 4, dy / innerHeight * 2.2);
-  view.vyaw = -dx / innerWidth * 4 * 30;
+  if (view.insideT > 0.5) { turn(dx / innerWidth * 4, dy / innerHeight * 2.2); view.vyaw = -dx / innerWidth * 4 * 30; }   // outside the camera stays at the door
 });
 canvas.addEventListener('pointerup', () => {
   if (drag && drag.moved < 6 && photoView.open) closeFocus();   // a photo opened on its piece: a click steps back out
@@ -928,7 +942,7 @@ canvas.addEventListener('pointerup', () => {
   }
   drag = null; dragging = false;
 });
-canvas.addEventListener('pointerleave', () => { pointerNdc = null; lastPush = null; });
+canvas.addEventListener('pointerleave', () => { pointerNdc = null; lastPush = null; if (pointerSource === 'mouse') setPan([]); });
 canvas.addEventListener('wheel', e => { e.preventDefault();
   if (view.insideT > 0.5) view.ipitch = clamp(view.ipitch - e.deltaY * 0.0022, -0.85, 1.1);   // scroll to look up and down
   else { view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.0012), 0.5, 1.8); if (view.zoom < 0.55 && e.deltaY < 0) { view.insideT = 1; view.zoom = 1; } }
@@ -975,7 +989,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- hands ----------
-// ✊ grab and move: turn the house (inside: look around); the light shifts as it turns.
+// outside the camera faces the door and leans a little towards your hands; inside an open hand looks around.
 // ✊✊ two fists: apart to move up to the house and step in, together to back off and step out.
 // ☝️ point: the cube under your finger lights up; hold on a piece to open it.
 let tracks = [], prev = new Map(), active = null, hint = '', stepStart = null, lock = null, handStats = null;
@@ -994,7 +1008,7 @@ async function initHands() {
 }
 // Hand moves
 //  outside  · open hand sweeps through the house: the pieces blow away and drift back
-//           · fist: hold and turn the house
+//           · fist: nothing (the camera stays at the door)
 //           · two fists, pull them apart: the camera moves up to the house, then goes in through the door
 //  inside   · one hand (the left one when there are two) moves the view: open hand or fist, just move it
 //           · the other open hand is a cursor on the walls; close it on a photo to step into that memory
@@ -1009,8 +1023,9 @@ function voxelAt(c) {   // the piece under a hand (screen 0..1)
   ray.setFromCamera(_rayN.set(c.x * 2 - 1, -(c.y * 2 - 1)), camera);
   if (pickLift === null || Math.abs(pickLift - uniforms.uLift.value) > 0.03 || Math.abs(pickSettle - uniforms.uSettle.value) > 0.01) placePickBoxes();
   const h = ray.intersectObject(pickBoxes)[0];
-  return h ? h.instanceId : null;
+  return h && filledVoxel(h.instanceId) ? h.instanceId : null;   // only pieces with a photo can be chosen; empty glass is just glass
 }
+const filledVoxel = v => { for (const s of pieces.keys()) if (voxelOf(s) === v) return true; return false; };
 // inside: the hand is a joystick. Out of the middle (LOOK_DEAD, part of the screen) the camera keeps
 // panning that way, faster the further out the hand is, up to LOOK_X / LOOK_Y radians per second.
 // stepping inside: no panning for LOOK_SETTLE ms, then only once a hand has moved LOOK_MOVE (part of the screen)
@@ -1030,7 +1045,7 @@ if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;   /
 intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
 function beginHouse() {
   if (!intro.on) return;
-  intro.on = false; intro.seen = performance.now(); view.yaw = 0.35; view.pitch = 0.12;
+  intro.on = false; intro.seen = performance.now(); view.pitch = PAN_PITCH0;
   intro.el.classList.add('go'); intro.ring.style.setProperty('--p', 1);
   document.body.classList.remove('intro');
   setTimeout(() => { if (!intro.on) intro.el.hidden = true; }, 1500);
@@ -1047,7 +1062,7 @@ function resetHouse() {
   if (zoom.isOpen()) zoom.close();
   clickHold = null; pick.hold = 0; pick.key = null; pull = null; aimId = null; handOpen.clear();
   edgeSteer.x = edgeSteer.y = 0; door.armed = false;
-  view.pullT = view.outT = 0; view.zoom = 1; view.ipitch = 0; view.yaw = -0.5; view.pitch = 0.12; view.vyaw = 0;
+  view.pullT = view.outT = 0; view.zoom = 1; view.ipitch = 0; view.yaw = 0; view.pitch = PAN_PITCH0; view.vyaw = 0; view.pan.x = view.pan.y = 0;
   scatterHouse();
 }
 intro.ring.addEventListener('click', beginHouse);
@@ -1203,6 +1218,7 @@ function registering(all, now, G) {
     intro.ring.style.setProperty('--p', lock.progress);
     intro.el.classList.toggle('over', lock.progress > 0);
   }
+  if (all.length) { pointerSource = 'hand'; setPan(all.map(h => next.get(h.id))); } else if (pointerSource === 'hand') setPan([]);
   hint = !all.length ? '' : lock.progress > 0 ? 'keep both hands up' : 'hold up both open hands to start';
   prev = next; pick.key = null; pickTick(null, now);
   edgeSteer.x = edgeSteer.y = 0; door.armed = false; pull = null; view.pullT = 0; view.outT = 0;
@@ -1299,17 +1315,14 @@ function onHands(tr, now, G) {
   // two-fist move above takes both hands.
   const rank = { step: 3, grab: 2, stir: 1 };
   const show = (m, h) => { if (!mode || rank[m] > rank[mode]) { mode = m; hint = h; } };
+  if (!inside) { pointerSource = 'hand'; setPan(tracks.map(t => next.get(t.id))); }   // the camera leans towards your hands
   if (!inside && !bothFists && !pulling) {
-    let turned = false;
     handTouch(tracks.filter(t => t !== doorT && isOpen(t)).map(t => ({ id: t.id, x: next.get(t.id).x * innerWidth, y: next.get(t.id).y * innerHeight })));   // open hands play the clinks of the pieces they reach
     for (const t of tracks) {
       const c = next.get(t.id), p = prev.get(t.id);
       if (t === doorT) { cursor = doorC; show('step', door.armed ? 'now open your hand' : 'make a fist, then open'); }
-      else if (isFist(t)) {
-        show('grab', 'holding · move to turn · open to let go');
-        if (p && !turned) turn((c.x - p.x) * 3.2, (c.y - p.y) * 1.6);   // one fist turns at a time
-        turned = true; view.vyaw = 0;
-      } else {
+      else if (isFist(t)) continue;   // a fist no longer turns the house: the camera stays at the door
+      else {
         show('stir', 'sweep through the house · pull two fists apart to step inside');
         if (!cursor) cursor = c;   // an open hand blows the pieces aside
         if (p) { projectPieces(); pushAt(p.x * innerWidth, p.y * innerHeight, c.x * innerWidth, c.y * innerHeight); }

@@ -15,18 +15,32 @@
   <link rel="stylesheet" href="css/phone.css">
 </head>
 <body>
-  <!-- The phone screen after scanning the QR code (Figma "Stories_Project": 333-1545 choosing, 340-1586 send to house;
-       an iPhone 402 × 874). The same top block on every moment (wordmark, heading, line), the tilted glass piece, and
-       one or two glass pills. Only the photo upload: drawing happens on the big screen. Words: js/config.js. -->
+  <!-- The phone screen after scanning the QR code (an iPhone 402 × 874). The same top block on every moment (wordmark,
+       heading, line) and the tilted glass piece. Nothing chosen yet: one pill on the piece ("Upload a memory"). A photo
+       in the piece: Draw, Undo and Delete in a row, then "Choose another memory" and "Send it to the house".
+       Delete empties the piece and goes back to the first moment. Words: js/config.js. -->
   <main class="screen" id="screen">
     <img class="wordmark" src="img/trove-wordmark-phone.png" alt="Trove" width="600" height="185">
-    <h1 class="heading" id="heading">Add a piece of your home</h1>
-    <p class="line" id="line">Choose an image that reminds you of home.</p>
+    <h1 class="heading" id="heading">What feels like home to you?</h1>
+    <p class="line" id="line">Choose a memory that reminds you of home.</p>
     <div class="piece-wrap"><canvas class="piece" id="piece" width="900" height="900"></canvas><canvas class="photo" id="photo"></canvas></div>
-    <label class="pill p1" id="chooseBtn"><input type="file" accept="image/*" id="photoIn" hidden><span>choose your photo</span></label>
-    <button class="pill p1" id="send" type="button" hidden>Send it to the house</button>
-    <button class="pill p1" id="again" type="button" hidden>add another photo</button>
-    <label class="pill p2" id="changeBtn" hidden><input type="file" accept="image/*" id="photoIn2" hidden><span>Choose another photo</span></label>
+    <label class="pill on-piece" id="chooseBtn"><input type="file" accept="image/*" id="photoIn" hidden><span>Upload a memory</span></label>
+    <button class="pill on-piece" id="again" type="button" hidden>Add another memory</button>
+    <div class="tools" id="tools" hidden>
+      <button class="tool draw" id="drawBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 15.5c2.2-5.6 4.6-8 6.4-6.6 2.1 1.6-1.6 7.7.9 8.6 2.1.8 4.1-4.2 6.2-6.7 1.6-1.9 3.4-1.6 5.5.8"/></svg>
+        <span id="drawLabel">Draw</span>
+      </button>
+      <span class="tools-gap"></span>
+      <button class="tool round" id="undoBtn" type="button" aria-label="Undo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      </button>
+      <button class="tool round" id="clearBtn" type="button" aria-label="Delete">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M9 6V4h6v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 10v6M14 10v6"/></svg>
+      </button>
+    </div>
+    <label class="pill p1" id="changeBtn" hidden><input type="file" accept="image/*" id="photoIn2" hidden><span>Choose another memory</span></label>
+    <button class="pill p2" id="send" type="button" hidden>Send it to the house</button>
   </main>
 
   <div class="toast" id="toast" hidden></div>
