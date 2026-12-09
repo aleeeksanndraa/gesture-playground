@@ -20,6 +20,28 @@ export const CONFIG = {
   // resting glass look and slow floating; touching them still makes them glow. false = the old live light, to compare.
   calmLanding: true,
 
+  // ── The glowing door (fills the gap in the front wall; js/door.js) ──
+  doorGlow: 1,                  // how bright the door is: 1 = as designed, 0.7 = dimmer, 1.3 = brighter
+  doorCoreColour: '#fff6f8',    // the colour in the middle of the door (near-white)
+  doorEdgeColour: '#ffb0cc',    // the colour it fades to at its edges (soft pink); also the colour of the bloom around it
+  doorSheen: 0.35,              // the faint rainbow sheen on the glass: 0 = none, 0.35 = faint (now), 1 = strong
+  doorBloomSize: 1,             // how far the soft light around the door spreads: 1 = as designed, 1.5 = wider
+  doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
+  doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
+  doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
+  // the hand on the door: an open palm closes into a fist and opens again, over and over (seconds for each part)
+  doorIconTimes: { palm: 0.8, close: 0.5, fist: 0.8, open: 0.5 },
+  doorIconHeight: 0.36,         // where the circle sits, from the top of the door: 0.36 = a little above the middle
+  doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
+  doorCircleColour: 'rgba(255, 196, 220, 0.9)',   // the pale-pink glass circle
+  doorText: 'Make a fist &\nhold to open.',      // the words under the circle (\n starts a new line)
+  doorTextColour: '#e0619e',    // the colour of the words and the hand icon (pink)
+  doorTextSize: 0.095,          // how big the words are (as a share of the door's width)
+  // the circle and words fade out as the door turns away from you: 1 = facing you straight on, 0 = side-on.
+  // Fully shown above doorLabelFadeTo, gone below doorLabelFadeFrom. Inside the house they are always hidden.
+  doorLabelFadeFrom: 0.35,
+  doorLabelFadeTo: 0.75,
+
   // ── Inside the house ──
   // How much space is left between the pieces once you are inside, as a share of one piece.
   // 0 = they touch edge to edge and every tab sits in its neighbour's notch. 0.055 = the old gap.

@@ -7,6 +7,7 @@ import { createSound } from './sound.js';   // soft background piano and a glass
 import { api } from './api.js';
 import { TOPICS, topicOf } from './topics.js';
 import { createPieceUI } from './pieceui.js';
+import { createDoor } from './door.js';   // the glowing door in the front wall, with its hand icon and words
 // the glass piece itself (its stamp outline, 3D shape, glass shader and glow) lives in js/glass.js, shared with the phone page
 import { STAMP, stampOutline, puzzleGeometry, makeInstanced, glassVert, glassFrag, createPost } from './glass.js';   // the piece screen for an empty place (title, draw, camera, undo, trash, QR)
 
@@ -211,6 +212,8 @@ const haloBack = glow(new THREE.Color(0.22, 0.11, 0.09), 22, 16, new THREE.Vecto
 const lampGlow = glow(new THREE.Color(0.32, 0.14, 0.06), 6, 6, new THREE.Vector3(0, 1.6, 0), 4);   // the cozy lamp inside
 const hearthGlow = glow(new THREE.Color(0.2, 0.08, 0.015), 3.5, 3, new THREE.Vector3(0, 0.45, -2.35), 4);   // the fireplace, seen from inside
 const roofGlow = glow(new THREE.Color(0.14, 0.05, 0.12), 9, 6, new THREE.Vector3(0, 5, 0), 4);
+// the glowing door that fills the gap in the front wall (js/door.js; its settings are the door ones in config.js)
+const doorFx = createDoor({ world, CONFIG, P, face: FACE, fitOut: FIT_OUT, fitIn: FIT_IN, glowTex: softTex, z: D / 2 });
 
 // Floating dust of light, slow and few.
 const DUST = 320, dPos = new Float32Array(DUST * 3), dSeed = new Float32Array(DUST);
@@ -625,6 +628,7 @@ function frame(now) {
   cards.visible = false;
   uniforms.uScatter.value = 1 - ease;
   uniforms.uSettle.value = ease;   // inside: every piece settles into its place and holds still
+  doorFx.update(t, { scatter: uniforms.uScatter.value, settle: ease, lift: uniforms.uLift.value, inside: ease, gather: intro.g, turn: view.turnHue }, camera);
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
   hearthGlow.material.opacity = ease * flick * (0.9 + 0.1 * Math.sin(t * 4.3));

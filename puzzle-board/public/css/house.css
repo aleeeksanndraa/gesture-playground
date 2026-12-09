@@ -101,6 +101,18 @@ body.intro .brand, body.intro .count, body.intro .qr, body.intro .cam { opacity:
 body.piece-open .qr { opacity: 0; pointer-events: none; }
 .qr { transition: opacity 0.5s; }
 
+/* the sign on the glowing door (js/door.js bends it onto the door's front every frame, so it turns with the house).
+   It is laid out on a 300 × 600 box (the door's shape); colours and sizes come from js/config.js (door…). */
+.door-sign { position: fixed; left: 0; top: 0; width: 300px; height: 600px; transform-origin: 0 0; z-index: 2; pointer-events: none;
+  visibility: hidden; opacity: 0; --door-ink: #e0619e; --door-circle: rgba(255, 196, 220, 0.9); --door-icon-y: 0.36; --door-icon-r: 0.3; --door-text-size: 0.095; }
+.door-sign-circle { position: absolute; left: 50%; top: calc(var(--door-icon-y) * 600px); width: calc(var(--door-icon-r) * 600px); aspect-ratio: 1;
+  transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 242, 247, 0.96), var(--door-circle) 72%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7), 0 6px 18px rgba(224, 97, 158, 0.22); }
+.door-sign-circle svg { grid-area: 1 / 1; width: 60%; height: 60%; fill: none; stroke: var(--door-ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.door-sign-text { position: absolute; left: 0; right: 0; top: calc(var(--door-icon-y) * 600px + var(--door-icon-r) * 300px + 0.55em); margin: 0;
+  text-align: center; font-family: var(--flex); font-weight: 500; font-size: calc(var(--door-text-size) * 300px); line-height: 1.25; color: var(--door-ink); }
+
 /* the start: loose pieces float across the room; hold up one open hand (or click the circle) and they gather into the house.
    Laid out like the Figma frame 333-1513 (1331 × 800), scaled evenly to the window and centred: --lk = one Figma pixel.
    --ls = the size setting (landingSize in js/config.js): 1 = the Figma size, 0.6 = 40 % smaller. */

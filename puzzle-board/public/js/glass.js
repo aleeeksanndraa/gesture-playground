@@ -16,25 +16,29 @@ export const STAMP = {
   top: 'NTNT', right: 'NTNT', bottom: 'TNTN', left: 'TNTN',
 };
 // The outline (counter-clockwise, y up) for a body of the given width, centred on 0.
-export function stampOutline(body) {
-  const h = body / 2, pts = [], seg = 10;
-  // walk from a to b; `kinds`/`at` are as read on the reference, `rev` when walking against that order
-  const edge = (ax, ay, bx, by, kinds, rev) => {
-    const dx = (bx - ax) / body, dy = (by - ay) / body, nx = dy, ny = -dx;   // outward normal of a CCW outline
-    const feats = STAMP.at.map((c, i) => ({ c: rev ? 1 - c : c, k: kinds[i] })).sort((p, q) => p.c - q.c);
+// cols × rows (optional, 1 × 1 for a normal piece): a bigger piece the size of that many pieces side by side, with
+// every piece's tabs and notches repeated along its edges, so it fits its neighbours like they do (the house door: 2 × 4).
+export function stampOutline(body, cols = 1, rows = 1) {
+  const hx = body * cols / 2, hy = body * rows / 2, pts = [], seg = 10;
+  // walk from a to b, `n` pieces long; `kinds`/`at` are as read on the reference, `rev` when walking against that order
+  const edge = (ax, ay, bx, by, kinds, rev, n) => {
+    const L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dy = (by - ay) / L, nx = dy, ny = -dx;   // outward normal of a CCW outline
+    const feats = [];
+    for (let m = 0; m < n; m++) STAMP.at.forEach((c, i) => { const u = (m + c) / n; feats.push({ c: rev ? 1 - u : u, k: kinds[i] }); });
+    feats.sort((p, q) => p.c - q.c);
     pts.push(new THREE.Vector2(ax, ay));
     for (const { c, k } of feats) {
       const f = k === 'T' ? STAMP.tab : STAMP.notch, sgn = k === 'T' ? 1 : -1;
       for (let j = 0; j <= seg; j++) {
-        const th = (j / seg) * Math.PI, along = (c - f.hw * Math.cos(th)) * body, out = sgn * f.h * Math.sin(th) * body;
+        const th = (j / seg) * Math.PI, along = c * L - f.hw * Math.cos(th) * body, out = sgn * f.h * Math.sin(th) * body;
         pts.push(new THREE.Vector2(ax + dx * along + nx * out, ay + dy * along + ny * out));
       }
     }
   };
-  edge(-h, -h, h, -h, STAMP.bottom, false);                      // bottom, left → right
-  edge(h, -h, h, h, STAMP.right, true);                          // right, walked bottom → top
-  edge(h, h, -h, h, STAMP.top, true);                            // top, walked right → left
-  edge(-h, h, -h, -h, STAMP.left, false);                        // left, top → bottom
+  edge(-hx, -hy, hx, -hy, STAMP.bottom, false, cols);              // bottom, left → right
+  edge(hx, -hy, hx, hy, STAMP.right, true, rows);                  // right, walked bottom → top
+  edge(hx, hy, -hx, hy, STAMP.top, true, cols);                    // top, walked right → left
+  edge(-hx, hy, -hx, -hy, STAMP.left, false, rows);                // left, top → bottom
   const clean = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-6), out = [];
   // extra points on the long straight stretches, just next to each tab, notch and corner, so the
   // bevel can be narrowed right at a tab or notch without tapering the whole straight edge
@@ -50,9 +54,10 @@ export function stampOutline(body) {
 // thickness, bevel width and bevel profile as three.js' ExtrudeGeometry gave it.
 // Built by hand so the bevel can be narrowed ONLY where it would otherwise fold over itself: at the
 // mouths of the small tabs and notches. Everywhere else it is exactly as wide as before.
-export function puzzleGeometry(size, depth) {
+// cols × rows (optional): one bigger piece, the size of that many pieces (see stampOutline); the bevel and thickness stay the same.
+export function puzzleGeometry(size, depth, cols = 1, rows = 1) {
   const bev = size * 0.025, body = size + bev * 2, bt = depth * 0.5, SEG = 2;
-  const C = stampOutline(body), n = C.length, V2 = THREE.Vector2;
+  const C = stampOutline(body, cols, rows), n = C.length, V2 = THREE.Vector2;
   // inward miter direction at every outline point (unit offset of both neighbouring edges)
   const dir = C.map((p, i) => {
     const a = C[(i - 1 + n) % n], b = C[(i + 1) % n];
@@ -108,7 +113,7 @@ export function puzzleGeometry(size, depth) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((v, i) => (i % 3 === 2 ? [] : [v])), 2));
   g.computeVertexNormals();
-  g.userData.outline = stampOutline(size);   // at front-face size, like the old outline (the hover line scales it up)
+  g.userData.outline = stampOutline(size, cols, rows);   // at front-face size, like the old outline (the hover line scales it up)
   g.userData.bevelKept = k;                  // 1 = full bevel; less only at the tab and notch mouths
   return g;
 }
