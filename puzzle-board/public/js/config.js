@@ -67,8 +67,12 @@ export const CONFIG = {
   // The house is played by one person at a time: they hold up one open hand to register, and
   // only their hands count from then on (their other hand joins when they raise it).
   // startHands: how many open hands it takes to start. 1 = one hand (now), 2 = both hands (the old way).
-  // If you set 2, also change landingHint above to say so.
+  // If you set 2, also change landingHint above to say so. Only works with trackHands: 'both'.
   startHands: 1,
+  // trackHands: which of the visitor's hands the camera follows.
+  // 'right' = only the right hand (now): the left hand is ignored completely, so every two-hand move is off.
+  // 'both'  = both hands, as before (two fists to step in and out, two-hand camera moves).
+  trackHands: 'right',
   // After this many seconds without seeing those hands the
   // house goes back to the start screen for the next person. Not while a piece is open (the piece screen
   // with its QR code, or a photo): there is time to scan and send a photo; the count starts once it closes.

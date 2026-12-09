@@ -72,6 +72,8 @@ The light is iridescent, amber, coral, rose, violet and a little blue, and it sh
 house. Step inside and the walls hold still: every photo sits sharp on its puzzle piece in the walls
 around you, lit by a flickering, fire-like light.
 
+**Right hand only (for now):** `trackHands: 'right'` in `config.js` ignores the left hand completely, so the two-hand moves in the table below (two fists, two hands together) are switched off. Set it to `'both'` to bring them back.
+
 | | What it does |
 | --- | --- |
 | 🖐 hold up one open hand (start screen) | registers you as the player (your other hand joins when you raise it; `startHands: 2` in `config.js` asks for both hands again) and the loose pieces gather into the house. From then on only your hands are followed; people moving behind you are ignored. After 15 s without your hands (`playerReleaseSeconds` in `config.js`) the house goes back to the start for the next person, except while a piece is open (the piece screen with its QR code, or a photo), so there is time to scan the code and send a photo; the 15 s start again once it closes |

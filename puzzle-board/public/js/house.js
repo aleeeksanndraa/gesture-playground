@@ -1001,8 +1001,8 @@ async function initHands() {
     const { startHands, G, PlayerLock } = await import('./hands.js');
     // while a piece is open (the piece screen with its QR code, or a photo) the player is never let go, so there is
     // time to scan the code and send a photo from the phone; the 15 s start again once it closes
-    lock = new PlayerLock({ hands: CONFIG.startHands ?? 1, releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
-    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter });   // only the user's two hands (see HandFilter)
+    lock = new PlayerLock({ hands: rightOnly ? 1 : CONFIG.startHands ?? 1, secondHand: !rightOnly, releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
+    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter, keep: rightOnly ? t => handSide(t.hand) !== 'left' : null });   // only the player's hands (see HandFilter); the left one is dropped first when trackHands is 'right'
     $('#cambubble').hidden = false;
   } catch (err) { console.warn('Hand tracking off:', err); }
 }
@@ -1199,6 +1199,8 @@ function placePick() {
 }
 // which of the user's hands this is ('left' / 'right' / null). MediaPipe names hands as if the picture were
 // mirrored; the camera picture here isn't (CONFIG.cameraMirrored), so its 'Right' is the user's left hand.
+// CONFIG.trackHands: 'right' = only the user's right hand is tracked; the left hand is dropped as soon as the camera sees it
+const rightOnly = (CONFIG.trackHands ?? 'right') === 'right';
 const handSide = label => !label ? null : CONFIG.cameraMirrored ? label.toLowerCase() : label === 'Right' ? 'left' : 'right';
 // smooth the hands: slow movements are steadied a lot, fast ones still follow quickly (no jitter, no lag)
 const smoothHands = (list, now) => new Map(list.map(t => {
@@ -1223,7 +1225,7 @@ function registering(all, now, G) {
     intro.el.classList.toggle('over', lock.progress > 0);
   }
   if (all.length) { pointerSource = 'hand'; setPan(all.map(h => next.get(h.id))); } else if (pointerSource === 'hand') setPan([]);
-  const two = (CONFIG.startHands ?? 1) === 2;   // the little line next to your hands, before you start
+  const two = !rightOnly && (CONFIG.startHands ?? 1) === 2;   // the little line next to your hands, before you start
   hint = !all.length ? '' : lock.progress > 0 ? (two ? 'keep both hands up' : 'keep your hand up') : (two ? 'hold up both hands to start' : 'hold up one hand to start');
   prev = next; pick.key = null; pickTick(null, now);
   edgeSteer.x = edgeSteer.y = 0; door.armed = false; pull = null; view.pullT = 0; view.outT = 0;
