@@ -29,9 +29,7 @@ export const CONFIG = {
   doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
   doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
   doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
-  // the hand on the door: an open palm closes into a fist and opens again, over and over (seconds for each part)
-  doorIconTimes: { palm: 0.8, close: 0.5, fist: 0.8, open: 0.5 },
-  doorIconHeight: 0.36,         // where the circle sits, from the top of the door: 0.36 = a little above the middle
+  doorIconHeight: 0.36,         // where the circle with the fist sits, from the top of the door: 0.36 = a little above the middle
   doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
   doorCircleColour: 'rgba(255, 196, 220, 0.9)',   // the pale-pink glass circle
   doorText: 'Make a fist &\nhold to open.',      // the words under the circle (\n starts a new line)
@@ -46,8 +44,6 @@ export const CONFIG = {
   doorHitPadding: 40,           // pixels around the door that still count as "on the door" (forgiving for a shaky hand)
   doorLeaveSeconds: 0.4,        // seconds your hand may slip off the door before it forgets the open palm
   // the door works both ways: inside the house the same move (open palm, then a held fist) steps you out.
-  // Inside, the circle shows a still fist; true = the palm-to-fist animation inside too.
-  doorIconAnimateInside: false,
   // an opened piece (a photo): hold your palm open for this many seconds to come back out of it into the room.
   // It only counts once your hand has been closed or relaxed on the opened piece, so it can't close the moment it opens.
   pieceLeaveSeconds: 0.6,

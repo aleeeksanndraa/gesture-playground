@@ -1,8 +1,8 @@
 // Trove · the glowing door. It fills the gap in the front wall of the house (2 pieces wide, 4 high) with one tall glass
 // stamp piece: the same notched outline, bevel and thickness as the pieces around it, lit from inside: near-white in
 // the middle, soft pink at the edges, a faint rainbow sheen, a soft bloom around it and a slow breath.
-// On it: a pale-pink glass circle where an open palm closes into a fist and opens again, and the words under it.
-// It works both ways: from inside the house the same door, circle and words show on its inner face (with a still fist).
+// On it: a pale-pink glass circle with a fist icon, and the words under it.
+// It works both ways: from inside the house the same door, circle and words show on its inner face.
 // The circle and words turn with the house and fade as the door turns away from you. Every number you might tweak is in js/config.js (the "door" settings).
 import * as THREE from './three.module.min.js';
 import { puzzleGeometry } from './glass.js';
@@ -67,8 +67,8 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
   // on the door's front, turning with it. Drawn in the 3D scene they would be washed out by the bloom; this way they stay sharp.
   const anchorOut = new THREE.Object3D(); rig.add(anchorOut);   // the door's front face, where the sign sits seen from outside
   const anchorIn = new THREE.Object3D(); anchorIn.rotation.y = Math.PI; rig.add(anchorIn);   // its inner face, turned to face into the room
-  let anchor = anchorOut, side = 'out';   // the face the sign is on right now
-  const sign = document.getElementById('doorSign'), palm = sign?.querySelector('.i-palm'), fist = sign?.querySelector('.i-fist');
+  let anchor = anchorOut;   // the face the sign is on right now
+  const sign = document.getElementById('doorSign');
   if (sign) {
     sign.querySelector('.door-sign-text').innerHTML = String(C('doorText', 'Make a fist &\nhold to open.'))
       .split('\n').map(l => l.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>');
@@ -78,31 +78,14 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     sign.style.setProperty('--door-icon-r', C('doorIconCircle', 0.3));
     sign.style.setProperty('--door-text-size', C('doorTextSize', 0.095));
   }
-  const times = { palm: 0.8, close: 0.5, fist: 0.8, open: 0.5, ...(CONFIG.doorIconTimes || {}) };
-  const cycle = times.palm + times.close + times.fist + times.open;
   // grip: what a hand on the door is doing (set by house.js through setGrip): armed = an open palm is on the door,
   // p = how far a held fist has got (0 .. 1; 1 opens the door)
-  const grip = { armed: false, p: 0, show: 0 };
+  const grip = { armed: false, p: 0 };
   function setGrip(armed, p) {
     grip.armed = armed; grip.p = p;
     if (!sign) return;
     sign.classList.toggle('armed', armed);
     sign.style.setProperty('--p', p.toFixed(3));
-  }
-  function animateHand(t) {
-    // 0 = open palm, 1 = fist, with smooth crossfades in between; the palm shrinks a little as it closes.
-    // With a palm on the door it eases over to the fist (what to do next) and stays there.
-    // Inside the house (doorIconAnimateInside false) the circle simply shows the fist, still.
-    grip.show += ((grip.armed || (side === 'in' && !C('doorIconAnimateInside', false)) ? 1 : 0) - grip.show) * 0.2;
-    if (side === 'in' && !C('doorIconAnimateInside', false)) grip.show = 1;
-    let u = t % cycle, f;
-    if (u < times.palm) f = 0;
-    else if ((u -= times.palm) < times.close) f = smooth(0, 1, u / times.close);
-    else if ((u -= times.close) < times.fist) f = 1;
-    else f = 1 - smooth(0, 1, (u - times.fist) / times.open);
-    f += (1 - f) * grip.show;
-    palm.style.opacity = 1 - f; palm.style.transform = `scale(${1 - 0.08 * f})`;
-    fist.style.opacity = f; fist.style.transform = `scale(${0.92 + 0.08 * f})`;
   }
   // bends the sign (a box of bw × bh page pixels) so its four corners land on the four given screen points
   const BOX = { w: sign?.offsetWidth || 300, h: sign?.offsetHeight || 600 };   // the sign's own size (house.css .door-sign)
@@ -162,7 +145,7 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     bloom.visible = show > 0.002;
 
     // the circle and words: on the face towards you (outside: the front, inside: the inner face), only while it faces you
-    side = inRoom ? 'in' : 'out'; anchor = inRoom ? anchorIn : anchorOut;
+    anchor = inRoom ? anchorIn : anchorOut;
     if (sign) sign.classList.toggle('inside', inRoom);
     rig.updateMatrixWorld(true); camera.updateMatrixWorld();
     // where the door is on screen (for the open-palm-then-fist gesture in house.js): null when it can't be used
@@ -178,7 +161,7 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     const q = lo > 0.01 ? dq || project(camera) : null;
     if (!q) lo = 0;
     sign.style.opacity = lo.toFixed(3); sign.style.visibility = lo > 0.01 ? 'visible' : 'hidden';
-    if (q) { placeSign(q); animateHand(t); }
+    if (q) placeSign(q);
   }
   const api = { update, setGrip, mesh: door, rect: null };
   return api;
