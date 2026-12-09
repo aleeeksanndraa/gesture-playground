@@ -6,8 +6,12 @@ export const CONFIG = {
 
   // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
   landingTitle: 'What feels like home to you?',   // the big question at the top
-  landingHint: 'hold up both hands to begin',     // the small line under the circle
-  // how big the question, the hands circle and the small line are, compared with the Figma: 1 = the Figma size,
+  landingHint: 'hold up one hand to start',       // the small line under the circle (shown exactly as written, lowercase)
+  // the round button with the open hand in it
+  landingCircleColour: '#b4527f',    // the dusty-rose fill of the circle
+  landingCircleShadow: 0.35,         // how dark the soft shadow under the circle is: 0 = none, 0.35 = soft (now), 0.6 = strong
+  landingIconSize: 0.42,             // how big the hand is inside the circle, as a share of the circle's width (0.42 = 42 %)
+  // how big the question, the hand circle and the small line are, compared with the Figma: 1 = the Figma size,
   // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
   landingSize: 0.6,
   counterLabel: 'Stories shared',   // the small label under the number in the top right corner (written as it shows)
@@ -15,6 +19,34 @@ export const CONFIG = {
   // as they tumble, no sliding glint, no flicker or shimmer, no flash, no falling-star sparkle trails). They keep their
   // resting glass look and slow floating; touching them still makes them glow. false = the old live light, to compare.
   calmLanding: true,
+
+  // ── The glowing door (fills the gap in the front wall; js/door.js) ──
+  doorGlow: 1,                  // how bright the door is: 1 = as designed, 0.7 = dimmer, 1.3 = brighter
+  doorCoreColour: '#fff6f8',    // the colour in the middle of the door (near-white)
+  doorEdgeColour: '#ffb0cc',    // the colour it fades to at its edges (soft pink); also the colour of the bloom around it
+  doorSheen: 0.35,              // the faint rainbow sheen on the glass: 0 = none, 0.35 = faint (now), 1 = strong
+  doorBloomSize: 1,             // how far the soft light around the door spreads: 1 = as designed, 1.5 = wider
+  doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
+  doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
+  doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
+  doorIconHeight: 0.36,         // where the circle with the fist sits, from the top of the door: 0.36 = a little above the middle
+  doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
+  doorCircleColour: 'rgba(255, 196, 220, 0.9)',   // the pale-pink glass circle
+  doorText: 'Make a fist &\nhold to open.',      // the words under the circle (\n starts a new line)
+  doorTextColour: '#e0619e',    // the colour of the words and the hand icon (pink)
+  doorTextSize: 0.095,          // how big the words are (as a share of the door's width)
+  // the circle and words fade out as the door turns away from you: 1 = facing you straight on, 0 = side-on.
+  // Fully shown above doorLabelFadeTo, gone below doorLabelFadeFrom. Inside the house they are always hidden.
+  doorLabelFadeFrom: 0.35,
+  doorLabelFadeTo: 0.75,
+  // opening it: bring an open palm onto the door, then make a fist there and hold it
+  doorHoldSeconds: 1,           // how long the fist has to be held (a ring fills round the circle meanwhile)
+  doorHitPadding: 40,           // pixels around the door that still count as "on the door" (forgiving for a shaky hand)
+  doorLeaveSeconds: 0.4,        // seconds your hand may slip off the door before it forgets the open palm
+  // the door works both ways: inside the house the same move (open palm, then a held fist) steps you out.
+  // an opened piece (a photo): hold your palm open for this many seconds to come back out of it into the room.
+  // It only counts once your hand has been closed or relaxed on the opened piece, so it can't close the moment it opens.
+  pieceLeaveSeconds: 0.6,
 
   // ── Inside the house ──
   // How much space is left between the pieces once you are inside, as a share of one piece.
@@ -60,8 +92,16 @@ export const CONFIG = {
 
   // Hand gestures (needs a webcam). Turn off to use only mouse and keyboard.
   gestures: true,
-  // The house is played by one person at a time: they hold up both open hands to register, and
-  // only their hands count from then on. After this many seconds without seeing those hands the
+  // The house is played by one person at a time: they hold up one open hand to register, and
+  // only their hands count from then on (their other hand joins when they raise it).
+  // startHands: how many open hands it takes to start. 1 = one hand (now), 2 = both hands (the old way).
+  // If you set 2, also change landingHint above to say so. Only works with trackHands: 'both'.
+  startHands: 1,
+  // trackHands: which of the visitor's hands the camera follows.
+  // 'right' = only the right hand (now): the left hand is ignored completely, so every two-hand move is off.
+  // 'both'  = both hands, as before (two fists to step in and out, two-hand camera moves).
+  trackHands: 'right',
+  // After this many seconds without seeing those hands the
   // house goes back to the start screen for the next person. Not while a piece is open (the piece screen
   // with its QR code, or a photo): there is time to scan and send a photo; the count starts once it closes.
   playerReleaseSeconds: 15,

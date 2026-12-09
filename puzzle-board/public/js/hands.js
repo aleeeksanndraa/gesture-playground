@@ -9,7 +9,9 @@ const { HandTracker, G } = await import(online ? ROOT + 'js/gestures.js' : '/sha
 
 export { G };
 
-export async function startHands(video, onHands, { maxHands = 2, filter = null } = {}) {
+// keep(track): optional; a hand it says no to is dropped straight away, before anything else sees it
+// (the house uses this to ignore the left hand completely).
+export async function startHands(video, onHands, { maxHands = 2, filter = null, keep = null } = {}) {
   const fileset = await FilesetResolver.forVisionTasks(ROOT + 'vendor/tasks-vision/wasm');
   const opts = delegate => ({
     baseOptions: { modelAssetPath: ROOT + 'models/hand_landmarker.task', delegate },
@@ -39,7 +41,8 @@ export async function startHands(video, onHands, { maxHands = 2, filter = null }
       const r = lm.detectForVideo(video, now);
       if (stats.last) stats.fps = stats.fps * 0.9 + (1000 / (now - stats.last)) * 0.1;
       stats.last = now;
-      const tracks = tracker.update(r.landmarks.map((landmarks, i) => ({ landmarks, hand: (r.handedness || r.handednesses)?.[i]?.[0]?.categoryName })), now);
+      let tracks = tracker.update(r.landmarks.map((landmarks, i) => ({ landmarks, hand: (r.handedness || r.handednesses)?.[i]?.[0]?.categoryName })), now);
+      if (keep) tracks = tracks.filter(keep);
       onHands(hf ? hf.update(tracks, now, (video.videoWidth || 4) / (video.videoHeight || 3)) : tracks, now);
     }
     schedule();
@@ -51,9 +54,10 @@ export async function startHands(video, onHands, { maxHands = 2, filter = null }
   return stats;
 }
 
-// One player at a time. Before anything moves, the person registers by holding up both open hands
-// for a moment; after that only those two hands are listened to, and everybody else in the camera
-// (people walking past or waiting behind) is ignored.
+// One player at a time. Before anything moves, the person registers by holding up one open hand
+// for a moment (or both, with startHands: 2 in config.js); after that only their hands are listened to,
+// and everybody else in the camera (people walking past or waiting behind) is ignored. Registering with
+// one hand keeps a place free for the other hand: it joins as soon as it is raised next to the first.
 // A player's hand that drops out of view is picked up again only when a new hand looks like it:
 // the same side (left / right), about the same size (people farther back have smaller hands in
 // the picture) and within arm's reach of where the player was. When none of the player's hands
@@ -63,8 +67,10 @@ const sz = t => t.palmSize ?? t.scale;   // HandFilter's tilt-proof palm size wh
 export class PlayerLock {
   // keep(): while it returns true the lock never lets go (e.g. a piece is open and the player is off scanning
   // the QR code with their phone); the countdown starts again from when it turns false.
-  constructor({ holdMs = 1200, releaseMs = 15000, keep = null } = {}) {
-    Object.assign(this, { holdMs, releaseMs, keep, player: null, regKey: null, regSince: 0, progress: 0 });
+  // hands: how many open hands it takes to register (1 or 2). secondHand: false = never pick up a second hand
+  // (used when only the right hand is tracked).
+  constructor({ holdMs = 1200, releaseMs = 15000, keep = null, hands = 1, secondHand = true } = {}) {
+    Object.assign(this, { holdMs, releaseMs, keep, hands, secondHand, player: null, regKey: null, regSince: 0, progress: 0 });
   }
   get locked() { return !!this.player; }
   release() { this.player = null; this.regKey = null; this.progress = 0; }
@@ -74,8 +80,31 @@ export class PlayerLock {
     return this.player ? this.#follow(all, now) : this.#register(all, now, isOpen);
   }
 
-  // Both open hands up, one left and one right, about the same size; the biggest (nearest) pair wins.
   #register(all, now, isOpen) {
+    return this.hands === 1 ? this.#registerOne(all, now, isOpen) : this.#registerTwo(all, now, isOpen);
+  }
+
+  // One open hand up: the biggest (nearest) open hand wins once it has been held up for holdMs.
+  #registerOne(all, now, isOpen) {
+    let best = null;
+    for (const t of all) if (isOpen(t) && sz(t) && (!best || sz(t) > sz(best))) best = t;
+    if (!best) { this.regKey = null; this.progress = 0; return []; }
+    const key = String(best.id);
+    if (key !== this.regKey) { this.regKey = key; this.regSince = now; }
+    this.progress = Math.min(1, (now - this.regSince) / this.holdMs);
+    if (this.progress < 1) return [];
+    const x = best.wrist.x, y = best.wrist.y, scale = sz(best);
+    // the second slot starts empty: the player's other hand (other side, same size, within reach) fills it
+    const other = best.hand === 'Left' ? 'Right' : best.hand === 'Right' ? 'Left' : null;
+    const slots = [{ id: best.id, hand: best.hand, scale, x, y }];
+    if (this.secondHand) slots.push({ id: null, hand: other, scale, x, y });
+    this.player = { slots, seen: now };
+    this.#centre();
+    return [best];
+  }
+
+  // Both open hands up, one left and one right, about the same size; the biggest (nearest) pair wins.
+  #registerTwo(all, now, isOpen) {
     const open = all.filter(t => isOpen(t) && sz(t));
     let best = null;
     for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++) {
@@ -97,9 +126,9 @@ export class PlayerLock {
   }
 
   #centre() {
-    const s = this.player.slots;
-    this.player.cx = (s[0].x + s[1].x) / 2; this.player.cy = (s[0].y + s[1].y) / 2;
-    this.player.scale = (s[0].scale + s[1].scale) / 2;
+    const s = this.player.slots, n = s.length;
+    this.player.cx = s.reduce((a, t) => a + t.x, 0) / n; this.player.cy = s.reduce((a, t) => a + t.y, 0) / n;
+    this.player.scale = s.reduce((a, t) => a + t.scale, 0) / n;
   }
 
   #follow(all, now) {

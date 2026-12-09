@@ -72,9 +72,15 @@ The light is iridescent, amber, coral, rose, violet and a little blue, and it sh
 house. Step inside and the walls hold still: every photo sits sharp on its puzzle piece in the walls
 around you, lit by a flickering, fire-like light.
 
+**The glowing door:** the gap in the front wall holds a glowing glass door (`public/js/door.js`), with a fist icon in a pale-pink circle and "Make a fist & hold to open." on it. To go in: bring an open palm onto the door (the circle grows), then make a fist there and hold it for a second (a ring fills round the circle). A fist that arrives without the open palm first does nothing. The door works both ways: inside, the same door shows on the inner face and the same move steps you out. Its look, words and the hold time are the `door…` settings in `config.js`.
+
+**Leaving an opened piece:** with a photo open, hold your palm open for a moment (`pieceLeaveSeconds`, 0.6 s) to come back out into the room. It only counts once your hand has been closed or relaxed on the opened piece, so the fist that opened it can't close it straight away.
+
+**Right hand only (for now):** `trackHands: 'right'` in `config.js` ignores the left hand completely, so the two-hand moves in the table below (two fists, two hands together) are switched off. Set it to `'both'` to bring them back.
+
 | | What it does |
 | --- | --- |
-| 🙌 hold up both open hands (start screen) | registers you as the player and the loose pieces gather into the house. From then on only your hands are followed; people moving behind you are ignored. After 15 s without your hands (`playerReleaseSeconds` in `config.js`) the house goes back to the start for the next person, except while a piece is open (the piece screen with its QR code, or a photo), so there is time to scan the code and send a photo; the 15 s start again once it closes |
+| 🖐 hold up one open hand (start screen) | registers you as the player (your other hand joins when you raise it; `startHands: 2` in `config.js` asks for both hands again) and the loose pieces gather into the house. From then on only your hands are followed; people moving behind you are ignored. After 15 s without your hands (`playerReleaseSeconds` in `config.js`) the house goes back to the start for the next person, except while a piece is open (the piece screen with its QR code, or a photo), so there is time to scan the code and send a photo; the 15 s start again once it closes |
 | 🖐 sweep an open hand (outside) | the pieces you pass blow away like in a wind and drift back into the house |
 | 🖐 move your hand (outside) | the camera always faces the door; it leans a little up, down, left or right towards wherever your hands are, and back to the front when you drop them. A fist does nothing outside |
 | 🖐 hold a hand on the ✕ (inside) | with a photo or a QR open, go back to the room; while drawing, finish (there is no round step-in / step-out button any more) |

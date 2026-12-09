@@ -7,6 +7,7 @@ import { createSound } from './sound.js';   // soft background piano and a glass
 import { api } from './api.js';
 import { TOPICS, topicOf } from './topics.js';
 import { createPieceUI } from './pieceui.js';
+import { createDoor } from './door.js';   // the glowing door in the front wall, with its hand icon and words
 // the glass piece itself (its stamp outline, 3D shape, glass shader and glow) lives in js/glass.js, shared with the phone page
 import { STAMP, stampOutline, puzzleGeometry, makeInstanced, glassVert, glassFrag, createPost } from './glass.js';   // the piece screen for an empty place (title, draw, camera, undo, trash, QR)
 
@@ -211,6 +212,8 @@ const haloBack = glow(new THREE.Color(0.22, 0.11, 0.09), 22, 16, new THREE.Vecto
 const lampGlow = glow(new THREE.Color(0.32, 0.14, 0.06), 6, 6, new THREE.Vector3(0, 1.6, 0), 4);   // the cozy lamp inside
 const hearthGlow = glow(new THREE.Color(0.2, 0.08, 0.015), 3.5, 3, new THREE.Vector3(0, 0.45, -2.35), 4);   // the fireplace, seen from inside
 const roofGlow = glow(new THREE.Color(0.14, 0.05, 0.12), 9, 6, new THREE.Vector3(0, 5, 0), 4);
+// the glowing door that fills the gap in the front wall (js/door.js; its settings are the door ones in config.js)
+const doorFx = createDoor({ world, CONFIG, P, face: FACE, fitOut: FIT_OUT, fitIn: FIT_IN, glowTex: softTex, z: D / 2 });
 
 // Floating dust of light, slow and few.
 const DUST = 320, dPos = new Float32Array(DUST * 3), dSeed = new Float32Array(DUST);
@@ -625,6 +628,7 @@ function frame(now) {
   cards.visible = false;
   uniforms.uScatter.value = 1 - ease;
   uniforms.uSettle.value = ease;   // inside: every piece settles into its place and holds still
+  doorFx.update(t, { scatter: uniforms.uScatter.value, settle: ease, lift: uniforms.uLift.value, inside: ease, gather: intro.g, turn: view.turnHue, focus: uniforms.uFocusFade.value }, camera);
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
   hearthGlow.material.opacity = ease * flick * (0.9 + 0.1 * Math.sin(t * 4.3));
@@ -1001,8 +1005,8 @@ async function initHands() {
     const { startHands, G, PlayerLock } = await import('./hands.js');
     // while a piece is open (the piece screen with its QR code, or a photo) the player is never let go, so there is
     // time to scan the code and send a photo from the phone; the 15 s start again once it closes
-    lock = new PlayerLock({ releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
-    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter });   // only the user's two hands (see HandFilter)
+    lock = new PlayerLock({ hands: rightOnly ? 1 : CONFIG.startHands ?? 1, secondHand: !rightOnly, releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
+    handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter, keep: rightOnly ? t => handSide(t.hand) !== 'left' : null });   // only the player's hands (see HandFilter); the left one is dropped first when trackHands is 'right'
     $('#cambubble').hidden = false;
   } catch (err) { console.warn('Hand tracking off:', err); }
 }
@@ -1043,6 +1047,10 @@ if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
 if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
 if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;   // the label under the number, top right
 intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
+// the circle's colour, shadow and hand size (from config.js)
+if (CONFIG.landingCircleColour) intro.el.style.setProperty('--begin-fill', CONFIG.landingCircleColour);
+if (CONFIG.landingCircleShadow != null) intro.el.style.setProperty('--begin-shadow', CONFIG.landingCircleShadow);
+if (CONFIG.landingIconSize != null) intro.el.style.setProperty('--begin-icon', CONFIG.landingIconSize);
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.pitch = PAN_PITCH0;
@@ -1052,7 +1060,7 @@ function beginHouse() {
 }
 function scatterHouse() {
   lock?.release();   // back to the start: the next person registers their hands
-  intro.on = true; closeFocus(); closeSpot(); view.insideT = 0; view.yawGoal = null;
+  intro.on = true; closeFocus(); closeSpot(); view.insideT = 0; view.yawGoal = null; resetGrip();
   intro.el.hidden = false; intro.el.classList.remove('go', 'over'); intro.ring.style.setProperty('--p', 0);
   document.body.classList.add('intro');
 }
@@ -1078,6 +1086,32 @@ function dwellBegin(c, open, now) {
 }
 // Stepping in swings the house round to its door and goes through it.
 function stepIn() { view.yawGoal = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2; view.insideT = 1; view.ipitch = 0; }
+// The glowing door: bring an open palm onto it, then make a fist there and hold it (CONFIG.doorHoldSeconds) to step in.
+// It works both ways: inside the house the same move on the door steps you out.
+// A fist that comes onto the door without the open palm first does nothing, so a fist passing by can't open it.
+// Opening the hand again cancels the hold (the palm still counts, so you can just close it again); moving off the door
+// for longer than doorLeaveSeconds cancels everything.
+const grip = { armed: false, since: 0, lastFist: 0, left: 0, cool: 0, p: 0 };
+const palmOut = { ready: false, since: 0 };   // an opened piece: the open palm that brings you out of it (see onHands)
+function resetGrip() { grip.armed = false; grip.since = 0; grip.p = 0; doorFx.setGrip(false, 0); }
+// t: the hand, c: its palm on screen (0..1), returns true while that hand belongs to the door (it doesn't stir pieces)
+function doorGrip(t, c, now, isOpen, isFist) {
+  const r = doorFx.rect, pad = CONFIG.doorHitPadding ?? 40;
+  if (!r || now < grip.cool) { if (grip.armed) resetGrip(); return false; }
+  const x = c.x * innerWidth, y = c.y * innerHeight;
+  const over = x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
+  if (over) grip.left = now;
+  if (!over && (!grip.armed || now - grip.left > (CONFIG.doorLeaveSeconds ?? 0.4) * 1000)) { if (grip.armed) resetGrip(); return false; }
+  if (isOpen(t)) { if (over) grip.armed = true; grip.since = 0; }   // the palm: ready
+  else if (isFist(t) && grip.armed) {                              // then the fist, held
+    if (!grip.since) grip.since = now;
+    grip.lastFist = now;
+  } else if (grip.since && now - grip.lastFist > 200) grip.since = 0;   // a fist flickering open for a moment doesn't cancel the hold
+  grip.p = grip.since ? clamp((now - grip.since) / ((CONFIG.doorHoldSeconds ?? 1) * 1000), 0, 1) : 0;
+  doorFx.setGrip(grip.armed, grip.p);
+  if (grip.p >= 1) { resetGrip(); grip.cool = now + 1500; if (view.insideT > 0.5) view.insideT = 0; else stepIn(); }   // in from outside, out from inside
+  return grip.armed || over;
+}
 // The round button beside the house (hidden now): make a fist on it, then open the hand.
 const door = { el: $('#door'), box: $('#doorWrap'), over: false, armed: false, armedAt: 0, left: 0, cool: 0, now: 0 };
 function doorAction() {
@@ -1195,6 +1229,8 @@ function placePick() {
 }
 // which of the user's hands this is ('left' / 'right' / null). MediaPipe names hands as if the picture were
 // mirrored; the camera picture here isn't (CONFIG.cameraMirrored), so its 'Right' is the user's left hand.
+// CONFIG.trackHands: 'right' = only the user's right hand is tracked; the left hand is dropped as soon as the camera sees it
+const rightOnly = (CONFIG.trackHands ?? 'right') === 'right';
 const handSide = label => !label ? null : CONFIG.cameraMirrored ? label.toLowerCase() : label === 'Right' ? 'left' : 'right';
 // smooth the hands: slow movements are steadied a lot, fast ones still follow quickly (no jitter, no lag)
 const smoothHands = (list, now) => new Map(list.map(t => {
@@ -1205,7 +1241,7 @@ const smoothHands = (list, now) => new Map(list.map(t => {
 }));
 const clearGuide = () => { active = null; };   // `active`: what the hands are doing now (the gesture list that showed it is gone)
 // Nobody registered yet: everyone's hands are shown, but the only thing they can do is register
-// (hold up both open hands). On the start screen open hands still blow the loose pieces around.
+// (hold up one open hand). On the start screen open hands still blow the loose pieces around.
 function registering(all, now, G) {
   tracks = all;
   const next = smoothHands(all, now);
@@ -1219,7 +1255,8 @@ function registering(all, now, G) {
     intro.el.classList.toggle('over', lock.progress > 0);
   }
   if (all.length) { pointerSource = 'hand'; setPan(all.map(h => next.get(h.id))); } else if (pointerSource === 'hand') setPan([]);
-  hint = !all.length ? '' : lock.progress > 0 ? 'keep both hands up' : 'hold up both open hands to start';
+  const two = !rightOnly && (CONFIG.startHands ?? 1) === 2;   // the little line next to your hands, before you start
+  hint = !all.length ? '' : lock.progress > 0 ? (two ? 'keep both hands up' : 'keep your hand up') : (two ? 'hold up both hands to start' : 'hold up one hand to start');
   prev = next; pick.key = null; pickTick(null, now);
   edgeSteer.x = edgeSteer.y = 0; door.armed = false; pull = null; view.pullT = 0; view.outT = 0;
   if (pointerSource === 'hand') pointerNdc = null;
@@ -1316,14 +1353,21 @@ function onHands(tr, now, G) {
   const rank = { step: 3, grab: 2, stir: 1 };
   const show = (m, h) => { if (!mode || rank[m] > rank[mode]) { mode = m; hint = h; } };
   if (!inside) { pointerSource = 'hand'; setPan(tracks.map(t => next.get(t.id))); }   // the camera leans towards your hands
+  if (bothFists || pulling || !tracks.length || zoom.isOpen() || focusOpen() || spot.v != null) { if (grip.armed || grip.p) resetGrip(); }
   if (!inside && !bothFists && !pulling) {
     handTouch(tracks.filter(t => t !== doorT && isOpen(t)).map(t => ({ id: t.id, x: next.get(t.id).x * innerWidth, y: next.get(t.id).y * innerHeight })));   // open hands play the clinks of the pieces they reach
+    let gripped = false;
     for (const t of tracks) {
       const c = next.get(t.id), p = prev.get(t.id);
+      if (!gripped && t !== doorT && doorGrip(t, c, now, isOpen, isFist)) {   // a hand on the glowing door belongs to the door
+        gripped = true; cursor = c;
+        show('step', grip.p > 0 ? 'keep holding your fist' : grip.armed ? 'now make a fist and hold it' : 'open your hand on the door');
+        continue;
+      }
       if (t === doorT) { cursor = doorC; show('step', door.armed ? 'now open your hand' : 'make a fist, then open'); }
       else if (isFist(t)) continue;   // a fist no longer turns the house: the camera stays at the door
       else {
-        show('stir', 'sweep through the house · pull two fists apart to step inside');
+        show('stir', rightOnly ? 'sweep through the house · open hand on the door to step inside' : 'sweep through the house · pull two fists apart to step inside');
         if (!cursor) cursor = c;   // an open hand blows the pieces aside
         if (p) { projectPieces(); pushAt(p.x * innerWidth, p.y * innerHeight, c.x * innerWidth, c.y * innerHeight); }
       }
@@ -1362,6 +1406,18 @@ function onHands(tr, now, G) {
     edgeSteer.x = edgeSteer.y = 0;
     if (tracks[0]) {
       const opened = focusOpen() || spot.v != null;
+      // the glowing door (open palm on it, then a held fist steps out). An open hand on the door still turns the view
+      // as usual (the door only notes the palm); once the fist closes on it the hand belongs to the door: no turning,
+      // no choosing a piece, until the fist opens or leaves the door
+      const doorHand = aimFor(t => userSide(t) === 'right');
+      const onDoor = !opened && !!doorHand && doorGrip(doorHand, next.get(doorHand.id), now, isOpen, isFist);
+      if (onDoor && grip.since) {
+        for (const t of tracks) handOpen.set(t.id, !isFist(t));
+        clickHold = null; pick.hold = 0; pickTick(null, now); chose = true;
+        cursor = next.get(doorHand.id); aimId = doorHand.id; pointerSource = 'hand'; pointerNdc = null;
+        mode = 'step'; hint = 'keep holding your fist to step out';
+      } else {
+      if (!opened) { palmOut.ready = false; palmOut.since = 0; }
       // grab and hold: any hand going from open to a fist, on a piece, starts a 1 s hold on that piece
       if (!opened) for (const t of tracks) {
         const f = isFist(t);
@@ -1381,7 +1437,22 @@ function onHands(tr, now, G) {
       if (opened) {
         cursor = c; pointerSource = 'hand'; pointerNdc = new THREE.Vector2(c.x * 2 - 1, -(c.y * 2 - 1)); pointerMoved = true;
         pickTick(null, now); chose = true; clickHold = null;
-        mode = 'back'; hint = 'bring your fists together to go back';
+        // an open palm brings you out of the piece: once it is fully open, and only after your hand has been closed or
+        // relaxed there (so the fist that opened it, opening again, doesn't close it at once), hold the palm open
+        // for CONFIG.pieceLeaveSeconds
+        let leaving = false;
+        if (view.fz > 0.9 && !zoom.isOpen()) {
+          if (!isOpen(aim)) { palmOut.ready = true; palmOut.since = 0; }
+          else if (palmOut.ready) {
+            if (!palmOut.since) palmOut.since = now;
+            leaving = true;
+            if (now - palmOut.since >= (CONFIG.pieceLeaveSeconds ?? 0.6) * 1000) {
+              palmOut.ready = false; palmOut.since = 0;
+              if (focusOpen()) closeFocus(); else if (spot.v != null) closeSpot();
+            }
+          }
+        }
+        mode = 'back'; hint = leaving ? 'keep your palm open to come out' : 'open your palm to come out';
       } else {
         // either hand moves the camera: open, it pans towards where it is (left of the middle keeps panning
         // left, and so on). Every open hand pushes by its own distance from the middle and the pushes add up:
@@ -1416,7 +1487,9 @@ function onHands(tr, now, G) {
         mode = fist || pick.key != null ? 'open' : 'look';
         hint = pick.fired ? '' : clickHold ? 'keep your fist closed' : !lookOk ? 'move a hand to look around' : edgeSteer.x || edgeSteer.y ? 'turning · bring your hand to the middle to stop'
           : pick.key != null ? 'make a fist and hold it to open it' : looker ? 'move an open hand away from the middle to look around' : 'open your hand to look around';
+        if (onDoor && grip.armed && !pick.fired && !clickHold) hint = 'make a fist and hold it to step out';   // an open palm on the door
       }
+      }   // end of: no fist held on the door
     }
   }
   // the round button (hidden) and the ✕: hold a hand on the ✕
