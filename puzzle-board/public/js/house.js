@@ -1406,14 +1406,16 @@ function onHands(tr, now, G) {
     edgeSteer.x = edgeSteer.y = 0;
     if (tracks[0]) {
       const opened = focusOpen() || spot.v != null;
-      // a hand on the glowing door belongs to the door (open palm, then a held fist steps out): it doesn't turn the
-      // view or choose a piece meanwhile
+      // the glowing door (open palm on it, then a held fist steps out). An open hand on the door still turns the view
+      // as usual (the door only notes the palm); once the fist closes on it the hand belongs to the door: no turning,
+      // no choosing a piece, until the fist opens or leaves the door
       const doorHand = aimFor(t => userSide(t) === 'right');
-      if (!opened && doorHand && doorGrip(doorHand, next.get(doorHand.id), now, isOpen, isFist)) {
+      const onDoor = !opened && !!doorHand && doorGrip(doorHand, next.get(doorHand.id), now, isOpen, isFist);
+      if (onDoor && grip.since) {
         for (const t of tracks) handOpen.set(t.id, !isFist(t));
         clickHold = null; pick.hold = 0; pickTick(null, now); chose = true;
         cursor = next.get(doorHand.id); aimId = doorHand.id; pointerSource = 'hand'; pointerNdc = null;
-        mode = 'step'; hint = grip.p > 0 ? 'keep holding your fist' : grip.armed ? 'now make a fist and hold it to step out' : 'open your hand on the door';
+        mode = 'step'; hint = 'keep holding your fist to step out';
       } else {
       if (!opened) { palmOut.ready = false; palmOut.since = 0; }
       // grab and hold: any hand going from open to a fist, on a piece, starts a 1 s hold on that piece
@@ -1485,8 +1487,9 @@ function onHands(tr, now, G) {
         mode = fist || pick.key != null ? 'open' : 'look';
         hint = pick.fired ? '' : clickHold ? 'keep your fist closed' : !lookOk ? 'move a hand to look around' : edgeSteer.x || edgeSteer.y ? 'turning · bring your hand to the middle to stop'
           : pick.key != null ? 'make a fist and hold it to open it' : looker ? 'move an open hand away from the middle to look around' : 'open your hand to look around';
+        if (onDoor && grip.armed && !pick.fired && !clickHold) hint = 'make a fist and hold it to step out';   // an open palm on the door
       }
-      }   // end of: the hand is not on the door
+      }   // end of: no fist held on the door
     }
   }
   // the round button (hidden) and the ✕: hold a hand on the ✕
