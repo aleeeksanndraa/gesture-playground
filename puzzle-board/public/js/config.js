@@ -45,6 +45,12 @@ export const CONFIG = {
   doorHoldSeconds: 1,           // how long the fist has to be held (a ring fills round the circle meanwhile)
   doorHitPadding: 40,           // pixels around the door that still count as "on the door" (forgiving for a shaky hand)
   doorLeaveSeconds: 0.4,        // seconds your hand may slip off the door before it forgets the open palm
+  // the door works both ways: inside the house the same move (open palm, then a held fist) steps you out.
+  // Inside, the circle shows a still fist; true = the palm-to-fist animation inside too.
+  doorIconAnimateInside: false,
+  // an opened piece (a photo): hold your palm open for this many seconds to come back out of it into the room.
+  // It only counts once your hand has been closed or relaxed on the opened piece, so it can't close the moment it opens.
+  pieceLeaveSeconds: 0.6,
 
   // ── Inside the house ──
   // How much space is left between the pieces once you are inside, as a share of one piece.

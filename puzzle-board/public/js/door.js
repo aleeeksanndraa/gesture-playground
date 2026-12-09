@@ -2,8 +2,8 @@
 // stamp piece: the same notched outline, bevel and thickness as the pieces around it, lit from inside: near-white in
 // the middle, soft pink at the edges, a faint rainbow sheen, a soft bloom around it and a slow breath.
 // On it: a pale-pink glass circle where an open palm closes into a fist and opens again, and the words under it.
-// The circle and words sit on the door's front and turn with the house; they fade as the door turns away from you
-// and are gone inside. Every number you might tweak is in js/config.js (the "door" settings).
+// It works both ways: from inside the house the same door, circle and words show on its inner face (with a still fist).
+// The circle and words turn with the house and fade as the door turns away from you. Every number you might tweak is in js/config.js (the "door" settings).
 import * as THREE from './three.module.min.js';
 import { puzzleGeometry } from './glass.js';
 
@@ -65,7 +65,9 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
   // ---- the circle, the hand and the words ----
   // They are a page element (#doorSign in house.html) laid over the 3D picture and bent every frame so it sits exactly
   // on the door's front, turning with it. Drawn in the 3D scene they would be washed out by the bloom; this way they stay sharp.
-  const anchor = new THREE.Object3D(); rig.add(anchor);   // the door's front face, where the sign sits
+  const anchorOut = new THREE.Object3D(); rig.add(anchorOut);   // the door's front face, where the sign sits seen from outside
+  const anchorIn = new THREE.Object3D(); anchorIn.rotation.y = Math.PI; rig.add(anchorIn);   // its inner face, turned to face into the room
+  let anchor = anchorOut, side = 'out';   // the face the sign is on right now
   const sign = document.getElementById('doorSign'), palm = sign?.querySelector('.i-palm'), fist = sign?.querySelector('.i-fist');
   if (sign) {
     sign.querySelector('.door-sign-text').innerHTML = String(C('doorText', 'Make a fist &\nhold to open.'))
@@ -90,7 +92,9 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
   function animateHand(t) {
     // 0 = open palm, 1 = fist, with smooth crossfades in between; the palm shrinks a little as it closes.
     // With a palm on the door it eases over to the fist (what to do next) and stays there.
-    grip.show += ((grip.armed ? 1 : 0) - grip.show) * 0.2;
+    // Inside the house (doorIconAnimateInside false) the circle simply shows the fist, still.
+    grip.show += ((grip.armed || (side === 'in' && !C('doorIconAnimateInside', false)) ? 1 : 0) - grip.show) * 0.2;
+    if (side === 'in' && !C('doorIconAnimateInside', false)) grip.show = 1;
     let u = t % cycle, f;
     if (u < times.palm) f = 0;
     else if ((u -= times.palm) < times.close) f = smooth(0, 1, u / times.close);
@@ -125,7 +129,8 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
 
   const _cam = new THREE.Vector3(), _at = new THREE.Vector3();
   // s: how the house is drawn now (see house.js frame): scatter 1 outside .. 0 inside, settle 0 .. 1, lift (floating above
-  // the floor), inside (0 out .. 1 in, eased), gather (0 on the start screen .. 1 once the house has formed), turn (hue shift)
+  // the floor), inside (0 out .. 1 in, eased), gather (0 on the start screen .. 1 once the house has formed), turn (hue shift),
+  // focus (0 .. 1 while a piece is opened and the camera is at it)
   function update(t, s, camera) {
     // place it exactly like the pieces: outside the house opens up around (0, 2.2, 0) by 24 % and floats
     const k = 1 + 0.24 * s.scatter;
@@ -135,31 +140,41 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     const fit = (fitOut + (fitIn - fitOut) * s.settle) * (1 - 0.2 * s.scatter);
     const sx = (COLS - (1 - fit)) / COLS, sy = (ROWS - (1 - fit)) / ROWS;
     for (const m of [door, mdoor]) { m.position.copy(centre); m.scale.set(sx, sy, 1); }
-    anchor.position.set(centre.x, centre.y, centre.z + DEPTH / 2); anchor.scale.setScalar(Math.min(sx, sy));
-    bloom.position.set(centre.x, centre.y, centre.z + 0.05);
+    anchorOut.position.set(centre.x, centre.y, centre.z + DEPTH / 2); anchorOut.scale.setScalar(Math.min(sx, sy));
+    anchorIn.position.set(centre.x, centre.y, centre.z - DEPTH / 2); anchorIn.scale.setScalar(Math.min(sx, sy));
+    const inRoom = s.inside > 0.5;
+    bloom.position.set(centre.x, centre.y, centre.z + (inRoom ? -0.05 : 0.05));
 
     // the slow breath
     const breath = Math.sin(t * Math.PI * 2 / C('doorBreathSeconds', 4.5));
     const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath) * (1 + 0.25 * grip.p);   // and it brightens as a fist is held on it
     uni.uTime.value = t; uni.uTurn.value = s.turn; uni.uGlow.value = glow;
-    // seen only once the house has formed; gone before the camera passes through it when you step in
-    const show = smooth(0.7, 1, s.gather) * (1 - smooth(0.55, 0.8, s.inside));
-    uni.uOpacity.value = show; muni.uOpacity.value = show * C('floorReflection', 1);
+    // seen only once the house has formed. It works both ways: it fades away while the camera passes through it (stepping
+    // in or out) and is back once you are through, outside or inside. Inside it fades with the room when a piece is opened.
+    const through = Math.max(1 - smooth(0.55, 0.8, s.inside), smooth(0.93, 0.99, s.inside));
+    const show = smooth(0.7, 1, s.gather) * through * (1 - (s.focus || 0) * smooth(0.5, 1, s.inside));
+    const refl = C('floorReflection', 1), reflIn = C('floorReflectionInside', refl);
+    uni.uOpacity.value = show; muni.uOpacity.value = show * (refl + (reflIn - refl) * s.inside);
     door.visible = mdoor.visible = show > 0.002;
     const bs = C('doorBloomSize', 1);
     bloom.scale.set(W * 2.2 * bs * (1 + 0.04 * breath), H * 1.45 * bs * (1 + 0.04 * breath), 1);
     bloom.material.opacity = C('doorBloomStrength', 0.3) * glow * show;
     bloom.visible = show > 0.002;
 
-    // the circle and words: only while the door faces you (1 = straight on), and never inside
+    // the circle and words: on the face towards you (outside: the front, inside: the inner face), only while it faces you
+    side = inRoom ? 'in' : 'out'; anchor = inRoom ? anchorIn : anchorOut;
+    if (sign) sign.classList.toggle('inside', inRoom);
     rig.updateMatrixWorld(true); camera.updateMatrixWorld();
     // where the door is on screen (for the open-palm-then-fist gesture in house.js): null when it can't be used
-    const dq = show > 0.5 && s.inside < 0.05 ? project(camera) : null;
+    // (while the camera is on its way through, or a piece is open)
+    const usable = inRoom ? s.inside > 0.97 && (s.focus || 0) < 0.05 : s.inside < 0.05;
+    const dq = show > 0.5 && usable ? project(camera) : null;
     api.rect = dq ? { left: Math.min(...dq.map(p => p[0])), right: Math.max(...dq.map(p => p[0])), top: Math.min(...dq.map(p => p[1])), bottom: Math.max(...dq.map(p => p[1])) } : null;
     if (!sign) return;
     camera.getWorldPosition(_cam); anchor.getWorldPosition(_at);
-    const facing = _cam.sub(_at).normalize().z;
-    let lo = smooth(C('doorLabelFadeFrom', 0.35), C('doorLabelFadeTo', 0.75), facing) * show * (1 - smooth(0.05, 0.4, s.inside));
+    const facing = _cam.sub(_at).normalize().z * (inRoom ? -1 : 1);   // 1 = the face is turned straight at you
+    let lo = smooth(C('doorLabelFadeFrom', 0.35), C('doorLabelFadeTo', 0.75), facing) * show
+      * (inRoom ? smooth(0.95, 0.99, s.inside) : 1 - smooth(0.05, 0.4, s.inside));
     const q = lo > 0.01 ? dq || project(camera) : null;
     if (!q) lo = 0;
     sign.style.opacity = lo.toFixed(3); sign.style.visibility = lo > 0.01 ? 'visible' : 'hidden';
