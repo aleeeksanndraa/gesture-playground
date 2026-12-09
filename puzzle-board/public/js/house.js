@@ -1001,7 +1001,7 @@ async function initHands() {
     const { startHands, G, PlayerLock } = await import('./hands.js');
     // while a piece is open (the piece screen with its QR code, or a photo) the player is never let go, so there is
     // time to scan the code and send a photo from the phone; the 15 s start again once it closes
-    lock = new PlayerLock({ releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
+    lock = new PlayerLock({ hands: CONFIG.startHands ?? 1, releaseMs: (CONFIG.playerReleaseSeconds ?? 15) * 1000, keep: () => zoom.isOpen() || spot.v != null || focusOpen() });
     handStats = await startHands($('#cam'), (tr, now) => onHands(tr, now, G), { filter: CONFIG.handFilter });   // only the user's two hands (see HandFilter)
     $('#cambubble').hidden = false;
   } catch (err) { console.warn('Hand tracking off:', err); }
@@ -1043,6 +1043,10 @@ if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
 if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
 if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;   // the label under the number, top right
 intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
+// the circle's colour, shadow and hand size (from config.js)
+if (CONFIG.landingCircleColour) intro.el.style.setProperty('--begin-fill', CONFIG.landingCircleColour);
+if (CONFIG.landingCircleShadow != null) intro.el.style.setProperty('--begin-shadow', CONFIG.landingCircleShadow);
+if (CONFIG.landingIconSize != null) intro.el.style.setProperty('--begin-icon', CONFIG.landingIconSize);
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.pitch = PAN_PITCH0;
@@ -1205,7 +1209,7 @@ const smoothHands = (list, now) => new Map(list.map(t => {
 }));
 const clearGuide = () => { active = null; };   // `active`: what the hands are doing now (the gesture list that showed it is gone)
 // Nobody registered yet: everyone's hands are shown, but the only thing they can do is register
-// (hold up both open hands). On the start screen open hands still blow the loose pieces around.
+// (hold up one open hand). On the start screen open hands still blow the loose pieces around.
 function registering(all, now, G) {
   tracks = all;
   const next = smoothHands(all, now);
@@ -1219,7 +1223,8 @@ function registering(all, now, G) {
     intro.el.classList.toggle('over', lock.progress > 0);
   }
   if (all.length) { pointerSource = 'hand'; setPan(all.map(h => next.get(h.id))); } else if (pointerSource === 'hand') setPan([]);
-  hint = !all.length ? '' : lock.progress > 0 ? 'keep both hands up' : 'hold up both open hands to start';
+  const two = (CONFIG.startHands ?? 1) === 2;   // the little line next to your hands, before you start
+  hint = !all.length ? '' : lock.progress > 0 ? (two ? 'keep both hands up' : 'keep your hand up') : (two ? 'hold up both hands to start' : 'hold up one hand to start');
   prev = next; pick.key = null; pickTick(null, now);
   edgeSteer.x = edgeSteer.y = 0; door.armed = false; pull = null; view.pullT = 0; view.outT = 0;
   if (pointerSource === 'hand') pointerNdc = null;

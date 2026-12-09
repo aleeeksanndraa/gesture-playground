@@ -74,7 +74,7 @@ around you, lit by a flickering, fire-like light.
 
 | | What it does |
 | --- | --- |
-| 🙌 hold up both open hands (start screen) | registers you as the player and the loose pieces gather into the house. From then on only your hands are followed; people moving behind you are ignored. After 15 s without your hands (`playerReleaseSeconds` in `config.js`) the house goes back to the start for the next person, except while a piece is open (the piece screen with its QR code, or a photo), so there is time to scan the code and send a photo; the 15 s start again once it closes |
+| 🖐 hold up one open hand (start screen) | registers you as the player (your other hand joins when you raise it; `startHands: 2` in `config.js` asks for both hands again) and the loose pieces gather into the house. From then on only your hands are followed; people moving behind you are ignored. After 15 s without your hands (`playerReleaseSeconds` in `config.js`) the house goes back to the start for the next person, except while a piece is open (the piece screen with its QR code, or a photo), so there is time to scan the code and send a photo; the 15 s start again once it closes |
 | 🖐 sweep an open hand (outside) | the pieces you pass blow away like in a wind and drift back into the house |
 | 🖐 move your hand (outside) | the camera always faces the door; it leans a little up, down, left or right towards wherever your hands are, and back to the front when you drop them. A fist does nothing outside |
 | 🖐 hold a hand on the ✕ (inside) | with a photo or a QR open, go back to the room; while drawing, finish (there is no round step-in / step-out button any more) |

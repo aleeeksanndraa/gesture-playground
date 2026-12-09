@@ -6,8 +6,12 @@ export const CONFIG = {
 
   // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
   landingTitle: 'What feels like home to you?',   // the big question at the top
-  landingHint: 'hold up both hands to begin',     // the small line under the circle
-  // how big the question, the hands circle and the small line are, compared with the Figma: 1 = the Figma size,
+  landingHint: 'hold up one hand to start',       // the small line under the circle (shown exactly as written, lowercase)
+  // the round button with the open hand in it
+  landingCircleColour: '#b4527f',    // the dusty-rose fill of the circle
+  landingCircleShadow: 0.35,         // how dark the soft shadow under the circle is: 0 = none, 0.35 = soft (now), 0.6 = strong
+  landingIconSize: 0.42,             // how big the hand is inside the circle, as a share of the circle's width (0.42 = 42 %)
+  // how big the question, the hand circle and the small line are, compared with the Figma: 1 = the Figma size,
   // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
   landingSize: 0.6,
   counterLabel: 'Stories shared',   // the small label under the number in the top right corner (written as it shows)
@@ -60,8 +64,12 @@ export const CONFIG = {
 
   // Hand gestures (needs a webcam). Turn off to use only mouse and keyboard.
   gestures: true,
-  // The house is played by one person at a time: they hold up both open hands to register, and
-  // only their hands count from then on. After this many seconds without seeing those hands the
+  // The house is played by one person at a time: they hold up one open hand to register, and
+  // only their hands count from then on (their other hand joins when they raise it).
+  // startHands: how many open hands it takes to start. 1 = one hand (now), 2 = both hands (the old way).
+  // If you set 2, also change landingHint above to say so.
+  startHands: 1,
+  // After this many seconds without seeing those hands the
   // house goes back to the start screen for the next person. Not while a piece is open (the piece screen
   // with its QR code, or a photo): there is time to scan and send a photo; the count starts once it closes.
   playerReleaseSeconds: 15,

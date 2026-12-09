@@ -39,12 +39,15 @@
     <p id="doorText">Pinch, then open, to step inside</p>
   </div>
 
-  <!-- The start screen (Figma "Stories_Project" 333-1513): the question, the glass circle with both hands, the small line.
-       Hold up both open hands (or click the circle) to begin. Words and size: js/config.js (landingTitle, landingHint, landingSize). -->
+  <!-- The start screen (Figma "Stories_Project" 333-1513): the question, the dusty-rose circle with one open hand, the small line.
+       Hold up one open hand (or click the circle) to start. Words, colour and sizes: js/config.js (landingTitle, landingHint,
+       landingCircleColour, landingCircleShadow, landingIconSize, landingSize). -->
   <div class="begin" id="begin">
     <h1 class="begin-title" id="tagline">What feels like home to you?</h1>
-    <button class="begin-ring" id="beginRing" type="button" aria-label="Begin"><img src="img/hands-open.svg" alt="" width="108" height="60"></button>
-    <p class="begin-hint" id="beginHint">hold up both hands to begin</p>
+    <button class="begin-ring" id="beginRing" type="button" aria-label="Begin"><svg class="i-palm" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 11V6a2 2 0 0 1 4 0"/><path d="M10 10V4a2 2 0 0 1 4 0v2"/><path d="M14 10.5V6a2 2 0 0 1 4 0v8"/>
+      <path d="M6 8a2 2 0 1 0-4 0v6a8 8 0 0 0 8 8h2c2.8 0 4.5-.86 5.99-2.34l3.6-3.6a2 2 0 0 0-2.83-2.82L17 15"/></g></svg></button>
+    <p class="begin-hint" id="beginHint">hold up one hand to start</p>
   </div>
 
   <div class="pick" id="pick" hidden><i></i><span id="pickText">Add a piece here?</span></div>
