@@ -72,7 +72,7 @@ The light is iridescent, amber, coral, rose, violet and a little blue, and it sh
 house. Step inside and the walls hold still: every photo sits sharp on its puzzle piece in the walls
 around you, lit by a flickering, fire-like light.
 
-**The glowing door:** the gap in the front wall holds a glowing glass door (`public/js/door.js`), with a hand that closes into a fist and "Make a fist & hold to open." on it. Its look, words and timings are the `door…` settings in `config.js`. (The fist-and-hold gesture that opens it comes next.)
+**The glowing door:** the gap in the front wall holds a glowing glass door (`public/js/door.js`), with a hand that closes into a fist and "Make a fist & hold to open." on it. To go in: bring an open palm onto the door (the circle grows), then make a fist there and hold it for a second (a ring fills round the circle). A fist that arrives without the open palm first does nothing. Its look, words, timings and the hold time are the `door…` settings in `config.js`.
 
 **Right hand only (for now):** `trackHands: 'right'` in `config.js` ignores the left hand completely, so the two-hand moves in the table below (two fists, two hands together) are switched off. Set it to `'both'` to bring them back.
 

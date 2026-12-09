@@ -1060,7 +1060,7 @@ function beginHouse() {
 }
 function scatterHouse() {
   lock?.release();   // back to the start: the next person registers their hands
-  intro.on = true; closeFocus(); closeSpot(); view.insideT = 0; view.yawGoal = null;
+  intro.on = true; closeFocus(); closeSpot(); view.insideT = 0; view.yawGoal = null; resetGrip();
   intro.el.hidden = false; intro.el.classList.remove('go', 'over'); intro.ring.style.setProperty('--p', 0);
   document.body.classList.add('intro');
 }
@@ -1086,6 +1086,30 @@ function dwellBegin(c, open, now) {
 }
 // Stepping in swings the house round to its door and goes through it.
 function stepIn() { view.yawGoal = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2; view.insideT = 1; view.ipitch = 0; }
+// The glowing door: bring an open palm onto it, then make a fist there and hold it (CONFIG.doorHoldSeconds) to step in.
+// A fist that comes onto the door without the open palm first does nothing, so a fist passing by can't open it.
+// Opening the hand again cancels the hold (the palm still counts, so you can just close it again); moving off the door
+// for longer than doorLeaveSeconds cancels everything.
+const grip = { armed: false, since: 0, lastFist: 0, left: 0, cool: 0, p: 0 };
+function resetGrip() { grip.armed = false; grip.since = 0; grip.p = 0; doorFx.setGrip(false, 0); }
+// t: the hand, c: its palm on screen (0..1), returns true while that hand belongs to the door (it doesn't stir pieces)
+function doorGrip(t, c, now, isOpen, isFist) {
+  const r = doorFx.rect, pad = CONFIG.doorHitPadding ?? 40;
+  if (!r || now < grip.cool) { if (grip.armed) resetGrip(); return false; }
+  const x = c.x * innerWidth, y = c.y * innerHeight;
+  const over = x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
+  if (over) grip.left = now;
+  if (!over && (!grip.armed || now - grip.left > (CONFIG.doorLeaveSeconds ?? 0.4) * 1000)) { if (grip.armed) resetGrip(); return false; }
+  if (isOpen(t)) { if (over) grip.armed = true; grip.since = 0; }   // the palm: ready
+  else if (isFist(t) && grip.armed) {                              // then the fist, held
+    if (!grip.since) grip.since = now;
+    grip.lastFist = now;
+  } else if (grip.since && now - grip.lastFist > 200) grip.since = 0;   // a fist flickering open for a moment doesn't cancel the hold
+  grip.p = grip.since ? clamp((now - grip.since) / ((CONFIG.doorHoldSeconds ?? 1) * 1000), 0, 1) : 0;
+  doorFx.setGrip(grip.armed, grip.p);
+  if (grip.p >= 1) { resetGrip(); grip.cool = now + 1500; stepIn(); }
+  return grip.armed || over;
+}
 // The round button beside the house (hidden now): make a fist on it, then open the hand.
 const door = { el: $('#door'), box: $('#doorWrap'), over: false, armed: false, armedAt: 0, left: 0, cool: 0, now: 0 };
 function doorAction() {
@@ -1327,14 +1351,21 @@ function onHands(tr, now, G) {
   const rank = { step: 3, grab: 2, stir: 1 };
   const show = (m, h) => { if (!mode || rank[m] > rank[mode]) { mode = m; hint = h; } };
   if (!inside) { pointerSource = 'hand'; setPan(tracks.map(t => next.get(t.id))); }   // the camera leans towards your hands
+  if (inside || bothFists || pulling || !tracks.length) { if (grip.armed || grip.p) resetGrip(); }
   if (!inside && !bothFists && !pulling) {
     handTouch(tracks.filter(t => t !== doorT && isOpen(t)).map(t => ({ id: t.id, x: next.get(t.id).x * innerWidth, y: next.get(t.id).y * innerHeight })));   // open hands play the clinks of the pieces they reach
+    let gripped = false;
     for (const t of tracks) {
       const c = next.get(t.id), p = prev.get(t.id);
+      if (!gripped && t !== doorT && doorGrip(t, c, now, isOpen, isFist)) {   // a hand on the glowing door belongs to the door
+        gripped = true; cursor = c;
+        show('step', grip.p > 0 ? 'keep holding your fist' : grip.armed ? 'now make a fist and hold it' : 'open your hand on the door');
+        continue;
+      }
       if (t === doorT) { cursor = doorC; show('step', door.armed ? 'now open your hand' : 'make a fist, then open'); }
       else if (isFist(t)) continue;   // a fist no longer turns the house: the camera stays at the door
       else {
-        show('stir', 'sweep through the house · pull two fists apart to step inside');
+        show('stir', rightOnly ? 'sweep through the house · open hand on the door to step inside' : 'sweep through the house · pull two fists apart to step inside');
         if (!cursor) cursor = c;   // an open hand blows the pieces aside
         if (p) { projectPieces(); pushAt(p.x * innerWidth, p.y * innerHeight, c.x * innerWidth, c.y * innerHeight); }
       }

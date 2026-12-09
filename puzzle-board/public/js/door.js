@@ -78,13 +78,25 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
   }
   const times = { palm: 0.8, close: 0.5, fist: 0.8, open: 0.5, ...(CONFIG.doorIconTimes || {}) };
   const cycle = times.palm + times.close + times.fist + times.open;
+  // grip: what a hand on the door is doing (set by house.js through setGrip): armed = an open palm is on the door,
+  // p = how far a held fist has got (0 .. 1; 1 opens the door)
+  const grip = { armed: false, p: 0, show: 0 };
+  function setGrip(armed, p) {
+    grip.armed = armed; grip.p = p;
+    if (!sign) return;
+    sign.classList.toggle('armed', armed);
+    sign.style.setProperty('--p', p.toFixed(3));
+  }
   function animateHand(t) {
-    // 0 = open palm, 1 = fist, with smooth crossfades in between; the palm shrinks a little as it closes
+    // 0 = open palm, 1 = fist, with smooth crossfades in between; the palm shrinks a little as it closes.
+    // With a palm on the door it eases over to the fist (what to do next) and stays there.
+    grip.show += ((grip.armed ? 1 : 0) - grip.show) * 0.2;
     let u = t % cycle, f;
     if (u < times.palm) f = 0;
     else if ((u -= times.palm) < times.close) f = smooth(0, 1, u / times.close);
     else if ((u -= times.close) < times.fist) f = 1;
     else f = 1 - smooth(0, 1, (u - times.fist) / times.open);
+    f += (1 - f) * grip.show;
     palm.style.opacity = 1 - f; palm.style.transform = `scale(${1 - 0.08 * f})`;
     fist.style.opacity = f; fist.style.transform = `scale(${0.92 + 0.08 * f})`;
   }
@@ -128,7 +140,7 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
 
     // the slow breath
     const breath = Math.sin(t * Math.PI * 2 / C('doorBreathSeconds', 4.5));
-    const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath);
+    const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath) * (1 + 0.25 * grip.p);   // and it brightens as a fist is held on it
     uni.uTime.value = t; uni.uTurn.value = s.turn; uni.uGlow.value = glow;
     // seen only once the house has formed; gone before the camera passes through it when you step in
     const show = smooth(0.7, 1, s.gather) * (1 - smooth(0.55, 0.8, s.inside));
@@ -140,15 +152,19 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     bloom.visible = show > 0.002;
 
     // the circle and words: only while the door faces you (1 = straight on), and never inside
-    if (!sign) return;
     rig.updateMatrixWorld(true); camera.updateMatrixWorld();
+    // where the door is on screen (for the open-palm-then-fist gesture in house.js): null when it can't be used
+    const dq = show > 0.5 && s.inside < 0.05 ? project(camera) : null;
+    api.rect = dq ? { left: Math.min(...dq.map(p => p[0])), right: Math.max(...dq.map(p => p[0])), top: Math.min(...dq.map(p => p[1])), bottom: Math.max(...dq.map(p => p[1])) } : null;
+    if (!sign) return;
     camera.getWorldPosition(_cam); anchor.getWorldPosition(_at);
     const facing = _cam.sub(_at).normalize().z;
     let lo = smooth(C('doorLabelFadeFrom', 0.35), C('doorLabelFadeTo', 0.75), facing) * show * (1 - smooth(0.05, 0.4, s.inside));
-    const q = lo > 0.01 ? project(camera) : null;
+    const q = lo > 0.01 ? dq || project(camera) : null;
     if (!q) lo = 0;
     sign.style.opacity = lo.toFixed(3); sign.style.visibility = lo > 0.01 ? 'visible' : 'hidden';
     if (q) { placeSign(q); animateHand(t); }
   }
-  return { update, mesh: door };
+  const api = { update, setGrip, mesh: door, rect: null };
+  return api;
 }

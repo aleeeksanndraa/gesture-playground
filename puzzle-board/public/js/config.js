@@ -41,6 +41,10 @@ export const CONFIG = {
   // Fully shown above doorLabelFadeTo, gone below doorLabelFadeFrom. Inside the house they are always hidden.
   doorLabelFadeFrom: 0.35,
   doorLabelFadeTo: 0.75,
+  // opening it: bring an open palm onto the door, then make a fist there and hold it
+  doorHoldSeconds: 1,           // how long the fist has to be held (a ring fills round the circle meanwhile)
+  doorHitPadding: 40,           // pixels around the door that still count as "on the door" (forgiving for a shaky hand)
+  doorLeaveSeconds: 0.4,        // seconds your hand may slip off the door before it forgets the open palm
 
   // ── Inside the house ──
   // How much space is left between the pieces once you are inside, as a share of one piece.
