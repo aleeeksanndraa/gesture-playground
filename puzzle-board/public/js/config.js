@@ -30,15 +30,16 @@ export const CONFIG = {
   // publicLink: a public https address you already have (the phone-link start file makes one for you instead).
   publicLink: '',
 
-  // ── The phone page (after scanning the QR code; Figma frames "Stories_Project" 333-1545 and 340-1586) ──
-  phoneHeading: 'Add a piece of your home',                 // the serif heading under the wordmark (on every moment)
-  phoneLine: 'Choose an image that reminds you of home.',  // the small line under the heading
-  phoneChooseButton: 'choose your photo',                   // the glass pill that opens the photos
-  phoneChosenLine: 'Choose an image that reminds you of home.',   // the small line once a photo is in the piece
-  phoneSendButton: 'Send it to the house',                  // the first pill once a photo is in the piece
-  phoneAnotherButton: 'Choose another photo',               // the second pill once a photo is in the piece
+  // ── The phone page (after scanning the QR code) ──
+  phoneHeading: 'What feels like home to you?',             // the serif heading under the wordmark (on every moment, on two lines)
+  phoneLine: 'Choose a memory that reminds you of home.',  // the small line under the heading
+  phoneChooseButton: 'Upload a memory',                     // the glass pill on the empty piece that opens the photos
+  phoneChosenLine: 'Choose a memory that reminds you of home.',   // the small line once a photo is in the piece
+  phoneDrawButton: 'Draw',                                  // the pill that turns drawing on the piece on and off
+  phoneAnotherButton: 'Choose another memory',              // the first wide pill once a photo is in the piece
+  phoneSendButton: 'Send it to the house',                  // the second wide pill once a photo is in the piece
   phoneSentLine: 'Your piece is flying to the house. Look up at the screen.',   // the small line after sending
-  phoneAgainButton: 'add another photo',                    // the pill after sending, to start again
+  phoneAgainButton: 'Add another memory',                   // the pill on the piece after sending, to start again
 
   // Start view: 'wall' (the puzzle) or 'sphere' (floating 3D gallery).
   startLayout: 'wall',

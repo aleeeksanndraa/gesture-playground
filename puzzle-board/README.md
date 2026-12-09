@@ -76,14 +76,14 @@ around you, lit by a flickering, fire-like light.
 | --- | --- |
 | 🙌 hold up both open hands (start screen) | registers you as the player and the loose pieces gather into the house. From then on only your hands are followed; people moving behind you are ignored. After 15 s without your hands (`playerReleaseSeconds` in `config.js`) the house goes back to the start for the next person, except while a piece is open (the piece screen with its QR code, or a photo), so there is time to scan the code and send a photo; the 15 s start again once it closes |
 | 🖐 sweep an open hand (outside) | the pieces you pass blow away like in a wind and drift back into the house |
-| ✊ fist and move (outside) | turn the house |
+| 🖐 move your hand (outside) | the camera always faces the door; it leans a little up, down, left or right towards wherever your hands are, and back to the front when you drop them. A fist does nothing outside |
 | 🖐 hold a hand on the ✕ (inside) | with a photo or a QR open, go back to the room; while drawing, finish (there is no round step-in / step-out button any more) |
 | ✊✊ two fists, pull them apart (outside) | the camera moves up to the house as your fists separate; far enough apart and you go in. Open a hand halfway and it springs back. Only closed fists do this, not open palms |
 | ✊✊ two fists, bring them together (inside) | the opposite: the camera backs off towards the door, then you step out. At a piece (its QR or photo open) the same move pulls the camera back from the piece and returns you to the room; open your hands halfway and it springs back. While drawing, it finishes the drawing |
 | 🖐 open hand away from the middle (inside) | look around like a joystick with either hand: hold an open hand left of the middle and the camera keeps panning left (same for right, up and down), faster the further out it is; back to the middle and it stops. With both hands up, each pushes by its own distance from the middle and the pushes add up (same side: faster; opposite sides: they work against each other). Panning stops while a fist is closed, so the view holds still while you hold a piece |
-| ✊ close your fist on a piece and hold it for a second (inside) | the piece under your hand lights up; close your fist on it and the glow fills up, then it opens. Two closed fists never open a piece (that is the step-out move). The camera zooms up to it while the rest of the house fades, and the photo opens, or an empty place shows its own QR code right on the piece (closing plays it all backwards): the photo sent from it lands there, then you can draw on it |
+| ✊ close your fist on a piece and hold it for a second (inside) | only pieces with a photo can be chosen (empty places are just glass); the piece under your hand lights up; close your fist on it and the glow fills up, then it opens. Two closed fists never open a piece (that is the step-out move). The camera zooms up to it while the rest of the house fades, and the photo opens (closing plays it all backwards) |
 | ☝️ point the right index finger (drawing) | draw on the new piece; open hand to move without drawing |
-| mouse | move to stir, drag to turn, scroll or double-click to step in, scroll inside to look up and down, click a piece to open it, click an empty place inside for its QR, drag to draw |
+| mouse | move to stir and lean the camera a little (outside), drag to look around (inside), scroll or double-click to step in, scroll inside to look up and down, click a piece with a photo to open it, drag to draw |
 | `I` or space | step in / out (on the start screen: begin) |
 | `Shift+Enter` | full screen on / off |
 | `B` | back to the start screen / begin |
@@ -130,13 +130,12 @@ The question, the idle times and more are in `public/js/config.js`.
 
 ## On the phone
 
-1. **Your piece**: the shape you get is the next free spot in the puzzle, so it fits its neighbours.
-2. **Make it**: add a photo (camera or library), then
-   - ✋ **Move**: drag the photo or a sticker, pinch to zoom and turn;
-   - ✏️ **Draw**: 8 colours, 3 sizes, undo;
-   - ✨ **Stickers**: tap one to add it.
-   The dark area outside the outline is cut off on the board.
-3. **Send**: the board shows it big for a few seconds, then it flies into the puzzle.
+1. **Upload a memory**: tap the pill on the empty glass piece and pick a photo (camera or library). It sits inside
+   the glass; drag to move it, pinch to zoom.
+2. **Draw** (optional): tap Draw and draw glowing lines on the piece with your finger; tap Draw again to move the photo.
+   ↶ undoes the last line. 🗑 empties the piece (photo and drawing) and goes back to step 1.
+3. **Send it to the house**: the photo, with your drawing, flies into the house. "Choose another memory" swaps the photo
+   and keeps the drawing.
 
 ## How it works
 
