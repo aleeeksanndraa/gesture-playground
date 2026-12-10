@@ -27,12 +27,26 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     uTime: { value: 0 }, uTurn: { value: 0 }, uHalf: { value: new THREE.Vector2(W / 2, H / 2) },
     uCore: { value: new THREE.Color(C('doorCoreColour', '#fff6f8')) }, uEdge: { value: new THREE.Color(C('doorEdgeColour', '#ffb0cc')) },
     uGlow: { value: 1 }, uSheen: { value: C('doorSheen', 0.35) }, uOpacity: { value: 0 }, uMirror: { value: 0 },
+    // the piece look: how much the door looks like the glass pieces around it (1) instead of a bright glowing panel (0),
+    // how bright its edges are, how clear the glass is, and the soft light left in its middle
+    uPiece: { value: C('doorPieceLook', 1) }, uPieceEdge: { value: C('doorPieceEdge', 1) },
+    uPieceClear: { value: C('doorPieceClear', 0.3) }, uPieceInner: { value: C('doorPieceInnerLight', 0.25) }, uPieceTint: { value: C('doorPieceTint', 0.75) },
   };
   const vert = `varying vec3 vL, vW, vN; varying float vEdge;
     void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
       vEdge = 1.0 - abs(normal.z); gl_Position = projectionMatrix * viewMatrix * w; }`;
-  const frag = `uniform float uTime, uTurn, uGlow, uSheen, uOpacity, uMirror; uniform vec2 uHalf; uniform vec3 uCore, uEdge;
+  const frag = `uniform float uTime, uTurn, uGlow, uSheen, uOpacity, uMirror, uPiece, uPieceEdge, uPieceClear, uPieceInner, uPieceTint;
+    uniform vec2 uHalf; uniform vec3 uCore, uEdge;
     varying vec3 vL, vW, vN; varying float vEdge;
+    // the pieces' warm iridescence (the same colours as js/glass.js): amber, peach, rose, lilac, a breath of sky blue
+    vec3 pal(float h){
+      h = fract(h) * 5.0;
+      vec3 c0 = vec3(1.00, 0.48, 0.12), c1 = vec3(1.00, 0.18, 0.22), c2 = vec3(1.00, 0.20, 0.58),
+           c3 = vec3(0.62, 0.25, 1.00), c4 = vec3(0.30, 0.45, 1.00);
+      float f = fract(h); f = f * f * (3.0 - 2.0 * f);
+      if (h < 1.0) return mix(c0, c1, f); if (h < 2.0) return mix(c1, c2, f); if (h < 3.0) return mix(c2, c3, f);
+      if (h < 4.0) return mix(c3, c4, f); return mix(c4, c0, f);
+    }
     void main(){
       vec2 d = vL.xy / uHalf;                                            // -1 .. 1 across the door
       float t = clamp(0.55 * length(d * vec2(1.0, 0.9)) + 0.45 * max(abs(d.x), abs(d.y)), 0.0, 1.0);
@@ -47,9 +61,31 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
       col += (iri - 0.5) * uSheen * (0.35 + 0.65 * fres);
       col += uEdge * vEdge * 0.35;                                       // the bevel catches a little more light
       col *= core * uGlow;
-      float a = mix(0.96, 0.82, smoothstep(0.3, 1.0, t)) * uOpacity;
-      if (uMirror > 0.5) { col *= 0.45 * exp(vW.y * 0.7); }               // the reflection: dimmer, fading down into the floor
-      gl_FragColor = vec4(col * a, a);
+      float a = mix(0.96, 0.82, smoothstep(0.3, 1.0, t));
+
+      // ---- the piece look: like the glass pieces around it ----
+      // see-through iridescent glass (lilac and rose), a thin film of colour sliding across it, a slow glint, and bright
+      // edges where the light catches the bevel round its notched outline
+      vec3 q = vW * 0.3;
+      float field = sin(q.x * 1.3 + uTurn * 2.2 + uTime * 0.06) + sin(q.y * 1.6 - q.z * 0.9 + uTurn * 1.4);
+      float ph = field * 0.2 + abs(dot(N, V)) * 0.35 + uTurn * 0.25 + 0.45;
+      vec3 pc = pal(ph) * uPieceTint;                                    // how bright the glass's own colour is
+      vec3 film = pal(ph * 1.6 + d.x * 0.55 - d.y * 0.4 + uTime * 0.03);
+      pc = mix(pc, pc * 0.55 + film * 0.6, 0.5);
+      float glint = pow(clamp(sin((d.x + d.y) * 1.5 - uTime * 0.5) * 0.5 + 0.5, 0.0, 1.0), 14.0);
+      pc += film * glint * 0.3;
+      float inner = uPieceInner * (1.0 - smoothstep(0.0, 1.0, t) * 0.6);   // the soft light still glowing in its middle
+      pc += uCore * inner;
+      vec3 rim = mix(pal(ph + 0.3), vec3(1.0, 0.92, 0.96), 0.35) * (fres * 0.45 + vEdge * 0.9) * uPieceEdge;
+      pc *= uGlow; rim *= uGlow;                                         // breathes and brightens on hover, like the rest of the door
+      float pa = clamp(uPieceClear + inner * 0.5 + vEdge * 0.5, 0.0, 1.0);
+
+      // blend between the bright panel (uPiece = 0) and the piece look (uPiece = 1)
+      vec3 outCol = mix(col * a, pc * pa + rim, uPiece);
+      float outA = mix(a, pa, uPiece) * uOpacity;
+      outCol *= uOpacity;
+      if (uMirror > 0.5) { outCol *= 0.45 * exp(vW.y * 0.7); }          // the reflection: dimmer, fading down into the floor
+      gl_FragColor = vec4(outCol, outA);
     }`;
   const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: uni, transparent: true, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -143,6 +179,9 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath) * (1 + 0.25 * grip.p)   // and it brightens as a fist is held on it
       * (1 + C('doorHoverGlow', 0.25) * hover.lit);                                                   // and while the mouse or a hand is over it
     uni.uTime.value = t; uni.uTurn.value = s.turn; uni.uGlow.value = glow;
+    // the piece-look settings are read every frame, so they can be tried out live
+    uni.uPiece.value = C('doorPieceLook', 1); uni.uPieceEdge.value = C('doorPieceEdge', 1);
+    uni.uPieceClear.value = C('doorPieceClear', 0.12); uni.uPieceInner.value = C('doorPieceInnerLight', 0.1); uni.uPieceTint.value = C('doorPieceTint', 0.75);
     // seen only once the house has formed. It works both ways: it fades away while the camera passes through it (stepping
     // in or out) and is back once you are through, outside or inside. Inside it fades with the room when a piece is opened.
     const through = Math.max(1 - smooth(0.55, 0.8, s.inside), smooth(0.93, 0.99, s.inside));
