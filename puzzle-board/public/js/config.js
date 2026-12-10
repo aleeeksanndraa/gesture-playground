@@ -44,6 +44,9 @@ export const CONFIG = {
   doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
   doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
   doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
+  doorHoverGlow: 0.25,          // how much brighter the door gets while the mouse or a hand is over it: 0 = no change, 0.25 = clear (now), 0.5 = strong
+  doorHoverBloom: 1,            // how much the soft light around it swells then: 0 = no change, 1 = doubles (now), 2 = triples
+  doorHoverFadeSeconds: 0.25,   // how quickly that glow fades in and out (seconds)
   doorIconHeight: 0.36,         // where the circle with the fist sits, from the top of the door: 0.36 = a little above the middle
   doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
   doorCircleColour: 'rgba(194, 74, 131, 0.85)',   // the glass circle's tint on the door: deeper rose so the white fist shows on the bright door

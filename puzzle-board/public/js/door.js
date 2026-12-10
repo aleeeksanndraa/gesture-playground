@@ -81,6 +81,10 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
   // grip: what a hand on the door is doing (set by house.js through setGrip): armed = an open palm is on the door,
   // p = how far a held fist has got (0 .. 1; 1 opens the door)
   const grip = { armed: false, p: 0 };
+  // hover: whether the mouse or a hand is over the door right now (set by house.js through setHover); lit eases towards it
+  // so the extra glow fades in and out softly
+  const hover = { on: false, lit: 0, last: 0 };
+  function setHover(on) { hover.on = !!on; }
   function setGrip(armed, p) {
     grip.armed = armed; grip.p = p;
     if (!sign) return;
@@ -134,7 +138,10 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
 
     // the slow breath
     const breath = Math.sin(t * Math.PI * 2 / C('doorBreathSeconds', 4.5));
-    const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath) * (1 + 0.25 * grip.p);   // and it brightens as a fist is held on it
+    const dt = Math.min(0.1, Math.max(0, t - hover.last)); hover.last = t;
+    hover.lit += ((hover.on ? 1 : 0) - hover.lit) * Math.min(1, dt / Math.max(0.01, C('doorHoverFadeSeconds', 0.25)));
+    const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath) * (1 + 0.25 * grip.p)   // and it brightens as a fist is held on it
+      * (1 + C('doorHoverGlow', 0.25) * hover.lit);                                                   // and while the mouse or a hand is over it
     uni.uTime.value = t; uni.uTurn.value = s.turn; uni.uGlow.value = glow;
     // seen only once the house has formed. It works both ways: it fades away while the camera passes through it (stepping
     // in or out) and is back once you are through, outside or inside. Inside it fades with the room when a piece is opened.
@@ -145,7 +152,7 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     door.visible = mdoor.visible = show > 0.002;
     const bs = C('doorBloomSize', 1);
     bloom.scale.set(W * 2.2 * bs * (1 + 0.04 * breath), H * 1.45 * bs * (1 + 0.04 * breath), 1);
-    bloom.material.opacity = C('doorBloomStrength', 0.3) * glow * show;
+    bloom.material.opacity = C('doorBloomStrength', 0.3) * glow * show * (1 + C('doorHoverBloom', 1) * hover.lit);   // the soft light around it swells on hover
     bloom.visible = show > 0.002;
 
     // the circle and words: on the face towards you (outside: the front, inside: the inner face), only while it faces you
@@ -167,6 +174,6 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     sign.style.opacity = lo.toFixed(3); sign.style.visibility = lo > 0.01 ? 'visible' : 'hidden';
     if (q) placeSign(q);
   }
-  const api = { update, setGrip, mesh: door, rect: null };
+  const api = { update, setGrip, setHover, mesh: door, rect: null };
   return api;
 }
