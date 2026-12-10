@@ -97,6 +97,10 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
     const m = [a / BOX.w, d / BOX.w, 0, g / BOX.w, b / BOX.h, e / BOX.h, 0, h / BOX.h, 0, 0, 1, 0, x0, y0, 0, 1];
     sign.style.transform = `matrix3d(${m.map(v => +v.toFixed(6)).join(',')})`;
+    // how much the sign is shrunk on screen (its area on screen vs its 300 × 600 layout), so the hand's lines can stay
+    // the same thickness in pixels as on the start screen (css/house.css, .hand-glyph)
+    const area = Math.abs((x0 * y1 - x1 * y0) + (x1 * y2 - x2 * y1) + (x2 * y3 - x3 * y2) + (x3 * y0 - x0 * y3)) / 2;
+    sign.style.setProperty('--sign-scale', Math.max(0.05, Math.sqrt(area / (BOX.w * BOX.h))).toFixed(4));
   }
   const corners = [new THREE.Vector3(-W / 2, H / 2, 0), new THREE.Vector3(W / 2, H / 2, 0), new THREE.Vector3(W / 2, -H / 2, 0), new THREE.Vector3(-W / 2, -H / 2, 0)];
   const _p = new THREE.Vector3();

@@ -15,7 +15,7 @@ export const CONFIG = {
   handIcon: {
     size: 0.5,           // how big the hand is inside its circle, as a share of the circle's width
     colour: '#ffffff',   // the colour of the hand's lines
-    lineWidth: 1.7,      // how bold the lines are (1.2 = thin, 1.7 = bold like the reference, 2 = extra bold)
+    lineWidth: 2,        // how thick the lines are, in screen pixels: the same for every hand icon (1.5 = finer, 2 = now, 3 = heavy)
     halo: 0.7,           // the soft dark-rose edge round the lines that keeps them readable on the glass: 0 = none, 0.8 = strong
     opacity: 1,          // 1 = fully solid lines
     backing: 0.32,       // a soft deeper-rose glow in the middle of the glass, behind the hand, so the white lines stand out: 0 = none, 0.5 = strong
