@@ -1056,6 +1056,7 @@ if (CONFIG.landingCircleColour) intro.el.style.setProperty('--begin-fill', CONFI
   set('--icon-size', h.size); set('--icon-glyph', h.colour); set('--icon-glyph-alpha', h.opacity); set('--icon-rim', h.rim);
   set('--icon-rim-w', h.rimWidth != null ? h.rimWidth + 'px' : null); set('--icon-blur', h.blur != null ? h.blur + 'px' : null);
   set('--icon-shine', h.shine); set('--icon-shadow', h.shadow);
+  set('--icon-line', h.lineWidth); set('--icon-halo', h.halo); set('--icon-iris', h.iridescence); set('--icon-backing', h.backing);
 }
 function beginHouse() {
   if (!intro.on) return;

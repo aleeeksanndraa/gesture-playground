@@ -94,25 +94,29 @@ body:active { cursor: grabbing; }
 .door.armed .door-ring { transform: scale(0.94); box-shadow: 0 0 0 9px rgba(255, 92, 154, 0.18), 0 0 0 11px rgba(255, 92, 154, 0.8), 0 0 70px rgba(255, 92, 154, 0.7); }
 
 /* ── ONE style for every hand icon and its circle (the start screen, the door, the old round door) ──
-   From the reference picture: clear glass sweets with solid white shapes inside.
-   • the hand: a solid, soft-cornered white shape (no outline), shared from the #glyph-palm / #glyph-fist drawings in house.html
-   • the circle: see-through glass with a light tint, a thin bright rim, a soft shine top-left, a lighter thick edge,
-     frosted blur behind it and a soft pink shadow under it.
+   • the hand: bold, even white outlines with rounded ends (the reference icon set), shared from the #glyph-palm /
+     #glyph-fist drawings in house.html. A soft dark-rose edge round each line keeps it readable on any glass.
+   • the circle: the same milky glass as the house pieces: a light pink tint, a soft rainbow shimmer, a bright bevelled
+     edge, a gloss on the upper left, frosted blur behind it and a soft pink shadow under it. A soft deeper-rose glow
+     in the middle sits behind the hand so the white lines stay clear even on the bright door.
    All numbers come from handIcon in js/config.js (set on the page as the --icon-… values below); each place only
    chooses its tint (--icon-tint) so the white hand reads on what's behind it. */
-:root { --icon-glyph: #fff; --icon-glyph-alpha: 0.96; --icon-size: 0.46; --icon-tint: rgba(255, 170, 205, 0.3);
-  --icon-rim: rgba(255, 255, 255, 0.75); --icon-rim-w: 1.5px; --icon-blur: 8px; --icon-shine: 0.55; --icon-shadow: 0.2;
+:root { --icon-glyph: #fff; --icon-glyph-alpha: 1; --icon-size: 0.5; --icon-line: 1.7; --icon-halo: 0.7; --icon-tint: rgba(236, 150, 192, 0.42);
+  --icon-iris: 0.22; --icon-backing: 0.32; --icon-rim: rgba(255, 255, 255, 0.8); --icon-rim-w: 1.5px; --icon-blur: 8px; --icon-shine: 0.5; --icon-shadow: 0.2;
   --icon-drop: 0 8px 24px rgba(150, 40, 90, var(--icon-shadow)); }
 .glass-icon { border-radius: 50%; border: 0; display: grid; place-items: center;
   background:
-    radial-gradient(ellipse 44% 28% at 37% 23%, rgba(255, 255, 255, var(--icon-shine)), transparent 72%),
-    radial-gradient(circle closest-side, transparent 74%, rgba(255, 255, 255, 0.2) 94%, rgba(255, 255, 255, 0.05) 100%),
+    radial-gradient(ellipse 46% 26% at 36% 20%, rgba(255, 255, 255, var(--icon-shine)), transparent 72%),
+    radial-gradient(circle closest-side, rgba(112, 26, 68, var(--icon-backing)), rgba(112, 26, 68, calc(var(--icon-backing) * 0.55)) 48%, transparent 76%),
+    radial-gradient(circle closest-side, transparent 68%, rgba(255, 236, 246, 0.4) 90%, rgba(255, 255, 255, 0.14) 100%),
+    conic-gradient(from 210deg, rgba(255, 150, 205, var(--icon-iris)), rgba(190, 165, 255, var(--icon-iris)), rgba(150, 228, 222, var(--icon-iris)),
+      rgba(255, 228, 160, var(--icon-iris)), rgba(255, 150, 205, var(--icon-iris))),
     var(--icon-tint);
-  box-shadow: inset 0 0 0 var(--icon-rim-w) var(--icon-rim), inset 0 -0.6em 1.2em rgba(255, 255, 255, 0.14), var(--icon-drop);
+  box-shadow: inset 0 0 0 var(--icon-rim-w) var(--icon-rim), inset 0 -0.6em 1.2em rgba(255, 255, 255, 0.16), var(--icon-drop);
   backdrop-filter: blur(var(--icon-blur)) saturate(1.15); -webkit-backdrop-filter: blur(var(--icon-blur)) saturate(1.15); }
-.glass-icon .hand-glyph { grid-area: 1 / 1; width: calc(var(--icon-size) * 100%); height: auto; aspect-ratio: 1; pointer-events: none;
-  fill: var(--icon-glyph); stroke: none; filter: drop-shadow(0 1px 1.5px rgba(150, 40, 90, 0.22)); }
-.glass-icon .hand-glyph use { opacity: var(--icon-glyph-alpha); }
+.glass-icon .hand-glyph { grid-area: 1 / 1; width: calc(var(--icon-size) * 100%); height: auto; aspect-ratio: 1; pointer-events: none; overflow: visible;
+  fill: none; stroke: var(--icon-glyph); stroke-width: var(--icon-line); stroke-linecap: round; stroke-linejoin: round; opacity: var(--icon-glyph-alpha);
+  filter: drop-shadow(0 0 0.06em rgba(110, 22, 62, var(--icon-halo))) drop-shadow(0 0.04em 0.1em rgba(110, 22, 62, calc(var(--icon-halo) * 0.6))); }
 .glyph-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 body.intro .door, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
 /* the start screen shows only its question, circle and line (as in the Figma): the corner items wait until the house begins */

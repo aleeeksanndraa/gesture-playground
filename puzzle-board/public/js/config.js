@@ -8,18 +8,22 @@ export const CONFIG = {
   landingTitle: 'What feels like home to you?',   // the big question at the top
   landingHint: 'hold up one hand to start',       // the small line under the circle (shown exactly as written, lowercase)
   // the round button with the open hand in it (its look is the shared handIcon style below)
-  landingCircleColour: 'rgba(180, 82, 127, 0.45)',   // the glass's tint here: see-through dusty rose (the last number = how strong)
+  landingCircleColour: 'rgba(214, 120, 165, 0.42)',   // the glass's tint here: milky pink like the pieces (the last number = how strong)
 
-  // ── Every hand icon and its glass circle (start screen and door) share this one look, from the reference picture:
-  // solid white hand shapes with soft corners, inside clear glass with a thin bright rim and a soft shine. ──
+  // ── Every hand icon and its glass circle (start screen and door) share this one look: bold white outline hands with
+  // rounded ends (the reference icon set) inside a circle of the same milky, shimmering glass as the house pieces. ──
   handIcon: {
-    size: 0.46,          // how big the hand is inside its circle, as a share of the circle's width
-    colour: '#ffffff',   // the hand's colour (solid, no outline)
-    opacity: 0.96,       // 1 = fully solid white, 0.85 = a little milky
-    rim: 'rgba(255, 255, 255, 0.75)',   // the thin bright edge of the glass circle
+    size: 0.5,           // how big the hand is inside its circle, as a share of the circle's width
+    colour: '#ffffff',   // the colour of the hand's lines
+    lineWidth: 1.7,      // how bold the lines are (1.2 = thin, 1.7 = bold like the reference, 2 = extra bold)
+    halo: 0.7,           // the soft dark-rose edge round the lines that keeps them readable on the glass: 0 = none, 0.8 = strong
+    opacity: 1,          // 1 = fully solid lines
+    backing: 0.32,       // a soft deeper-rose glow in the middle of the glass, behind the hand, so the white lines stand out: 0 = none, 0.5 = strong
+    iridescence: 0.22,   // the soft rainbow shimmer in the glass, like the pieces: 0 = none, 0.4 = strong
+    rim: 'rgba(255, 255, 255, 0.8)',   // the thin bright edge of the glass circle
     rimWidth: 1.5,       // how thick that edge is, in pixels
     blur: 8,             // how much the glass frosts what's behind it, in pixels (0 = perfectly clear)
-    shine: 0.55,         // the soft shine on the upper left of the glass: 0 = none, 1 = strong
+    shine: 0.5,          // the gloss on the upper left of the glass: 0 = none, 1 = strong
     shadow: 0.2,         // the soft pink shadow under the circle: 0 = none, 0.4 = strong
   },
   // how big the question, the hand circle and the small line are, compared with the Figma: 1 = the Figma size,
