@@ -213,7 +213,7 @@ const lampGlow = glow(new THREE.Color(0.32, 0.14, 0.06), 6, 6, new THREE.Vector3
 const hearthGlow = glow(new THREE.Color(0.2, 0.08, 0.015), 3.5, 3, new THREE.Vector3(0, 0.45, -2.35), 4);   // the fireplace, seen from inside
 const roofGlow = glow(new THREE.Color(0.14, 0.05, 0.12), 9, 6, new THREE.Vector3(0, 5, 0), 4);
 // the glowing door that fills the gap in the front wall (js/door.js; its settings are the door ones in config.js)
-const doorFx = createDoor({ world, CONFIG, P, face: FACE, fitOut: FIT_OUT, fitIn: FIT_IN, glowTex: softTex, z: D / 2 });
+const doorFx = createDoor({ world, CONFIG, P, face: FACE, fitOut: FIT_OUT, fitIn: FIT_IN, glowTex: softTex, z: D / 2, house: uniforms });
 
 // Floating dust of light, slow and few.
 const DUST = 320, dPos = new Float32Array(DUST * 3), dSeed = new Float32Array(DUST);

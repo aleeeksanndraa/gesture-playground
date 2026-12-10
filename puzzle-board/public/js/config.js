@@ -39,16 +39,26 @@ export const CONFIG = {
   doorGlow: 1,                  // how bright the door is: 1 = as designed, 0.7 = dimmer, 1.3 = brighter
   doorCoreColour: '#fff6f8',    // the colour in the middle of the door (near-white)
   doorEdgeColour: '#ffb0cc',    // the colour it fades to at its edges (soft pink); also the colour of the bloom around it
-  doorSheen: 0.35,              // the faint rainbow sheen on the glass: 0 = none, 0.35 = faint (now), 1 = strong
+  doorSheen: 0.35,              // the faint rainbow in the door's inner light: 0 = none, 0.35 = faint (now), 1 = strong
+  // the door's glass is the same as the pieces' (see-through, iridescent, bright bevelled edges); inside it a gentle milky light:
+  doorInnerLight: 0.3,          // how much soft light fills the door: 0 = clear glass like the pieces, 0.3 = gentle glow (now), 0.7 = bright
+  // a soft rainbow glare: a diagonal band of iridescent light that drifts slowly across the door
+  doorGlare: 0.45,              // how strong the glare is: 0 = none, 0.45 = soft (now), 0.8 = strong
+  doorGlareWidth: 0.32,         // how wide the band is: 0.2 = narrow streak, 0.32 = soft (now), 0.6 = broad wash
+  doorGlareSeconds: 11,         // one pass across the door (with a pause before the next) takes this many seconds
+  doorGlareShield: 0.85,        // how much the glare fades behind the circle and the words: 0 = not at all, 0.85 = mostly (now), 1 = fully
   doorBloomSize: 1,             // how far the soft light around the door spreads: 1 = as designed, 1.5 = wider
-  doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
+  doorBloomStrength: 0.2,       // how strong that soft light is: 0 = none, 0.2 = soft (now), 0.6 = strong
   doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
-  doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
+  doorBreathAmount: 0.07,       // how much the brightness swells with each breath: 0 = steady, 0.07 = gentle (now), 0.3 = clear pulse
   doorIconHeight: 0.36,         // where the circle with the fist sits, from the top of the door: 0.36 = a little above the middle
   doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
   doorCircleColour: 'rgba(194, 74, 131, 0.85)',   // the glass circle's tint on the door: deeper rose so the white fist shows on the bright door
   doorText: 'Make a fist &\nhold to open.',      // the words under the circle (\n starts a new line)
-  doorTextColour: '#e0619e',    // the colour of the words (pink)
+  doorTextColour: '#b02d68',    // the colour of the words: deep rose, dark enough to read on the frosted backing (at least 4.5 : 1)
+  // a soft frosted patch behind the circle and the words, so they stay readable over the glass and the glare
+  doorBacking: 0.78,            // how milky it is: 0 = none, 0.78 = frosted (now), 1 = solid pale pink
+  doorBackingBlur: 6,           // how much it blurs what's behind it, in pixels
   doorTextSize: 0.095,          // how big the words are (as a share of the door's width)
   // the circle and words fade out as the door turns away from you: 1 = facing you straight on, 0 = side-on.
   // Fully shown above doorLabelFadeTo, gone below doorLabelFadeFrom. Inside the house they are always hidden.
