@@ -118,6 +118,9 @@ body:active { cursor: grabbing; }
   fill: none; stroke: var(--icon-glyph); stroke-width: calc(var(--icon-line) * 1px / var(--sign-scale, 1)); stroke-linecap: round; stroke-linejoin: round; opacity: var(--icon-glyph-alpha);
   filter: drop-shadow(0 0 0.06em rgba(110, 22, 62, var(--icon-halo))) drop-shadow(0 0.04em 0.1em rgba(110, 22, 62, calc(var(--icon-halo) * 0.6))); }
 .glyph-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* the door's fist is its own picture (img/fist.svg, used as it is): it is scaled here to the same box as the palm icon
+   (--icon-size of the circle) and fills the height the palm drawing takes in that box (78 %), centred */
+.glass-icon .door-fist { grid-area: 1 / 1; height: calc(var(--icon-size) * 78%); width: auto; pointer-events: none; user-select: none; }
 /* the line keeps the same thickness on screen (handIcon.lineWidth, in pixels) for every hand, whatever its size: it doesn't
    grow with the drawing; on the door, --sign-scale (set by js/door.js) undoes the shrinking of the sign to fit the door */
 /* (each line in the drawings carries vector-effect="non-scaling-stroke" for this) */
