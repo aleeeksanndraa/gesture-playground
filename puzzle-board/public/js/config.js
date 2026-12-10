@@ -41,7 +41,7 @@ export const CONFIG = {
   doorEdgeColour: '#ffb0cc',    // the colour it fades to at its edges (soft pink); also the colour of the bloom around it
   doorSheen: 0.35,              // the faint rainbow sheen on the glass: 0 = none, 0.35 = faint (now), 1 = strong
   doorPieceLook: 1,             // 1 = the door looks like the glass pieces around it, 0 = the old bright glowing panel (0.5 = halfway)
-  doorPieceEdge: 1.3,           // how bright its notched outline is where the light catches the bevel: 0.6 = faint, 1.3 = clear (now), 2 = bright
+  doorPieceEdge: 0,             // how bright its notched outline is where the light catches the bevel: 0 = no outline (now), 0.6 = faint, 1.3 = clear
   doorPieceClear: 0.6,          // how much the glass tints the bright light behind it: 0.3 = clear (the glow shows through white), 0.6 = tinted (now), 0.8 = deep
   doorPieceTint: 0.3,           // how bright the glass's own lilac-rose colour is: 0.15 = dark, 0.3 = like the pieces (now), 0.6 = light
   doorPieceInnerLight: 0,       // an extra soft light in its middle: 0 = none (now, just glass), 0.1 = soft, 0.3 = bright

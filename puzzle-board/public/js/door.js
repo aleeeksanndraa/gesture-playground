@@ -78,7 +78,7 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
       pc += uCore * inner;
       vec3 rim = mix(pal(ph + 0.3), vec3(1.0, 0.92, 0.96), 0.35) * (fres * 0.45 + vEdge * 0.9) * uPieceEdge;
       pc *= uGlow; rim *= uGlow;                                         // breathes and brightens on hover, like the rest of the door
-      float pa = clamp(uPieceClear + inner * 0.5 + vEdge * 0.5, 0.0, 1.0);
+      float pa = clamp(uPieceClear + inner * 0.5 + vEdge * 0.5 * min(uPieceEdge, 1.0), 0.0, 1.0);   // no outline: the bevel isn't darker either
 
       // blend between the bright panel (uPiece = 0) and the piece look (uPiece = 1)
       vec3 outCol = mix(col * a, pc * pa + rim, uPiece);
