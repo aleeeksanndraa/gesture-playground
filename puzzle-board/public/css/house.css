@@ -136,16 +136,7 @@ body.piece-open .qr { opacity: 0; pointer-events: none; }
 /* the sign on the glowing door (js/door.js bends it onto the door's front every frame, so it turns with the house).
    It is laid out on a 300 × 600 box (the door's shape); colours and sizes come from js/config.js (door…). */
 .door-sign { position: fixed; left: 0; top: 0; width: 300px; height: 600px; transform-origin: 0 0; z-index: 2; pointer-events: none;
-  visibility: hidden; opacity: 0; --door-ink: #b02d68; --door-circle: rgba(255, 196, 220, 0.9); --door-icon-y: 0.36; --door-icon-r: 0.3; --door-text-size: 0.095;
-  --door-backing: 0.78; --door-backing-blur: 6px; }
-/* the soft frosted patch behind the circle and the words (doorBacking): pale pink, blurring the glass and glare behind
-   it, with feathered edges so it melts into the door rather than reading as a box */
-.door-sign::before { content: ''; position: absolute; left: 2%; right: 2%;
-  top: calc(var(--door-icon-y) * 600px - var(--door-icon-r) * 300px - 34px);
-  height: calc(var(--door-icon-r) * 600px + var(--door-text-size) * 300px * 3.05 + 74px);
-  border-radius: 46% / 32%; background: rgba(255, 244, 248, var(--door-backing));
-  backdrop-filter: blur(var(--door-backing-blur)); -webkit-backdrop-filter: blur(var(--door-backing-blur));
-  -webkit-mask: radial-gradient(closest-side, #000 80%, transparent 100%); mask: radial-gradient(closest-side, #000 80%, transparent 100%); }
+  visibility: hidden; opacity: 0; --door-ink: #e0619e; --door-circle: rgba(255, 196, 220, 0.9); --door-icon-y: 0.36; --door-icon-r: 0.3; --door-text-size: 0.095; }
 .door-sign-circle { position: absolute; left: 50%; top: calc(var(--door-icon-y) * 600px); width: calc(var(--door-icon-r) * 600px); aspect-ratio: 1;
   transform: translate(-50%, -50%);
   /* the look is the shared .glass-icon; the door only picks a deeper rose tint (doorCircleColour) so the white hand reads

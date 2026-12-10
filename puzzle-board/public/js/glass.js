@@ -188,8 +188,10 @@ void main(){
   vUv = position.xy / uSize + 0.5; vCell = aCell; vBirth = aBirth; vSeed = aSeed; vId = float(gl_InstanceID); vLoose = aLoose; vFade = aFade;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-// the pieces' iridescent palette, shared with the glowing door (js/door.js) so both have exactly the same colours
-export const GLASS_PALETTE = `// warm iridescence: amber, peach, rose, lilac, a breath of sky blue
+export const glassFrag = `
+uniform float uTime, uTurn, uPer, uMirror, uReflect, uReflectIn, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uFocusPure, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
+varying vec3 vW, vN, vPN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
+// warm iridescence: amber, peach, rose, lilac, a breath of sky blue
 vec3 pal(float h){
   h = fract(h) * 5.0;
   vec3 c0 = vec3(1.00, 0.48, 0.12), c1 = vec3(1.00, 0.18, 0.22), c2 = vec3(1.00, 0.20, 0.58),
@@ -198,11 +200,7 @@ vec3 pal(float h){
   if (h < 1.0) return mix(c0, c1, f); if (h < 2.0) return mix(c1, c2, f); if (h < 3.0) return mix(c2, c3, f);
   if (h < 4.0) return mix(c3, c4, f); return mix(c4, c0, f);
 }
-`;
-export const glassFrag = `
-uniform float uTime, uTurn, uPer, uMirror, uReflect, uReflectIn, uInside, uHover, uHoverGlow, uGlowId, uFadeId, uFadeGlow, uFocusId, uFocusFade, uFocusHas, uFocusPure, uBlur, uPhoto, uFade, uSolid, uFlick, uCalmLand; uniform vec3 uLight, uHearth; uniform vec2 uFocusFlip; uniform sampler2D uAtlas, uFocusTex;
-varying vec3 vW, vN, vPN; varying vec2 vUv; varying float vCell, vBirth, vSeed, vId, vEdge, vLoose, vFade, vFly, vPf, vGi;
-${GLASS_PALETTE}void main(){
+void main(){
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
   // the calm start screen (calmLanding): a loose, floating piece (vGi < 1) keeps its resting glass look, so nothing
   // lights up or flickers by itself: no edges flaring as it tumbles, no sliding film or glint, no flicker, no flash.

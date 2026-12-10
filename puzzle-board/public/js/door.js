@@ -1,18 +1,17 @@
 // Trove · the glowing door. It fills the gap in the front wall of the house (2 pieces wide, 4 high) with one tall glass
-// stamp piece: the same notched outline, bevel, thickness and glass as the pieces around it, with a gentle milky light
-// inside, a slow breath, a soft bloom around it and a soft rainbow glare drifting across it.
+// stamp piece: the same notched outline, bevel and thickness as the pieces around it, lit from inside: near-white in
+// the middle, soft pink at the edges, a faint rainbow sheen, a soft bloom around it and a slow breath.
 // On it: a pale-pink glass circle with a fist icon, and the words under it.
 // It works both ways: from inside the house the same door, circle and words show on its inner face.
 // The circle and words turn with the house and fade as the door turns away from you. Every number you might tweak is in js/config.js (the "door" settings).
 import * as THREE from './three.module.min.js';
-import { puzzleGeometry, GLASS_PALETTE } from './glass.js';
+import { puzzleGeometry } from './glass.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // world: the house's group. z: where the front wall is. P: one grid step. face: a piece's flat front (house.js FACE). fitOut / fitIn: how big a piece
 // is drawn outside / inside (house.js FIT_OUT / FIT_IN). glowTex: a soft round texture for the bloom.
-// house: the house's glass uniforms (lamp, firelight, inside), shared so the door's glass is lit like the pieces.
-export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z, house }) {
+export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }) {
   const C = (k, d) => CONFIG[k] ?? d;
   const COLS = 2, ROWS = 4, DEPTH = 0.035;
   const W = COLS * P, H = ROWS * P;
@@ -23,76 +22,34 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z, 
   const mrig = new THREE.Group(); world.add(mrig);   // its reflection in the floor
 
   // ---- the door piece ----
-  // Its glass is the pieces' own: the same recipe as an empty piece in glass.js (iridescent colour from the shared
-  // palette, the sliding film and glint, bright rims on the bevel and at glancing angles, see-through), lit by the same
-  // lamp and firelight (the house's own uniforms, so it changes with the room exactly as the pieces do).
-  // On top of that: a gentle milky light inside (doorInnerLight, breathing), and a soft rainbow glare that drifts slowly
-  // across it (doorGlare…), kept faint behind the circle and the words so they stay readable.
   const geo = puzzleGeometry(face, DEPTH, COLS, ROWS);
   const uni = {
     uTime: { value: 0 }, uTurn: { value: 0 }, uHalf: { value: new THREE.Vector2(W / 2, H / 2) },
-    uInside: house.uInside, uLight: house.uLight, uHearth: house.uHearth, uFlick: house.uFlick,   // shared with the pieces
     uCore: { value: new THREE.Color(C('doorCoreColour', '#fff6f8')) }, uEdge: { value: new THREE.Color(C('doorEdgeColour', '#ffb0cc')) },
-    uGlow: { value: 1 }, uInner: { value: C('doorInnerLight', 0.3) }, uSheen: { value: C('doorSheen', 0.35) }, uOpacity: { value: 0 }, uMirror: { value: 0 },
-    uGlare: { value: C('doorGlare', 0.45) }, uGlarePos: { value: 0 }, uGlareWidth: { value: C('doorGlareWidth', 0.32) },
-    uShield: { value: new THREE.Vector4(0, 0.1, 0.7, 0.55) }, uShieldK: { value: C('doorGlareShield', 0.85) },
+    uGlow: { value: 1 }, uSheen: { value: C('doorSheen', 0.35) }, uOpacity: { value: 0 }, uMirror: { value: 0 },
   };
   const vert = `varying vec3 vL, vW, vN; varying float vEdge;
     void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
       vEdge = 1.0 - abs(normal.z); gl_Position = projectionMatrix * viewMatrix * w; }`;
-  const frag = `uniform float uTime, uTurn, uGlow, uInner, uSheen, uOpacity, uMirror, uInside, uFlick, uGlare, uGlarePos, uGlareWidth, uShieldK;
-    uniform vec2 uHalf; uniform vec3 uCore, uEdge, uLight, uHearth; uniform vec4 uShield;
+  const frag = `uniform float uTime, uTurn, uGlow, uSheen, uOpacity, uMirror; uniform vec2 uHalf; uniform vec3 uCore, uEdge;
     varying vec3 vL, vW, vN; varying float vEdge;
-    ${GLASS_PALETTE}
     void main(){
       vec2 d = vL.xy / uHalf;                                            // -1 .. 1 across the door
-      vec2 vUv = (d * 0.5 + 0.5) * vec2(1.0, 2.0);                       // like a piece's own 0 .. 1, two pieces tall per width
-      vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-      // ── the pieces' glass (glass.js glassFrag, an empty piece outside or inside) ──
-      float ndv = abs(dot(N, V)), fres = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
-      vec3 q = vW * 0.3;
-      float field = sin(q.x * 1.3 + uTurn * 2.2 + uTime * 0.06) + sin(q.y * 1.6 - q.z * 0.9 + uTurn * 1.4) + sin((q.x + q.z) * 0.9 - uTime * 0.05) * 0.8;
-      float h = field * 0.2 + ndv * 0.35 + 0.04 + uTurn * 0.25;
-      vec3 iri = pal(h);
-      float lamp = 0.6 + 0.45 * exp(-length(vW - uLight) * 0.3);
-      vec3 col = iri * mix(0.75, 0.22, uInside);
-      float alpha = mix(0.11, 0.03, uInside);
-      float flame = 0.92 + 0.08 * sin(uTime * 1.9 - vW.y * 1.6 + 4.5) * sin(uTime * 1.2 - vW.y * 1.1 + vW.x * 0.6 + 1.5);
-      float shimmer = (0.9 + 0.1 * sin(uTime * 1.3 + 10.0 + dot(vW, vec3(1.3, 0.7, 1.1)))) * flame * uFlick;
-      col *= lamp * shimmer;
-      vec3 film = pal(h * 1.6 + vUv.x * 1.1 - vUv.y * 0.8 + ndv * 1.2 + uTime * 0.03);
-      col = mix(col, col * 0.55 + film * 0.6 * lamp, 0.5);
-      float glint = pow(clamp(sin((vUv.x + vUv.y) * 3.0 - uTime * 0.5 + 3.0) * 0.5 + 0.5, 0.0, 1.0), 14.0);
-      col += film * glint * 0.3;
-      float th = vUv.x * 1.7 + vUv.y * 2.3 + sin(vUv.y * 5.0 + uTime * 0.35 + 3.0) * 0.35 + ndv * 1.5 + uTime * 0.05;
-      vec3 bub = 0.5 + 0.5 * cos(6.2832 * (th + vec3(0.0, 0.33, 0.67)));
-      col = mix(col, col * 0.78 + bub * 0.3 * lamp, 0.5 * uInside);
-      col += bub * (fres * 0.5 + vEdge * 0.35) * 0.45 * uInside;
-      col *= mix(vec3(1.0), vec3(0.95, 0.74, 0.58), uInside);
-      col += vec3(1.0, 0.45, 0.14) * exp(-length(vW - uHearth) * 0.75) * 0.38 * 0.5 * uFlick * uInside;
-      vec3 rim = pal(h + 0.3) * (fres * 0.45 + vEdge * 0.45) * lamp * mix(1.0, 0.35, uInside);
-      col += rim; alpha = max(alpha, (vEdge * 0.3 + fres * 0.15) * mix(1.0, 0.35, uInside));
-      // ── the door's own light: a gentle milky glow from inside, brightest in the middle, breathing (uGlow) ──
       float t = clamp(0.55 * length(d * vec2(1.0, 0.9)) + 0.45 * max(abs(d.x), abs(d.y)), 0.0, 1.0);
-      float inner = uInner * uGlow * (1.0 - smoothstep(0.05, 1.0, t) * 0.55);
-      vec3 light = mix(uCore, uEdge, smoothstep(0.1, 1.0, t));
-      vec3 iriS = 0.5 + 0.5 * cos(6.2832 * (d.x * 0.35 - d.y * 0.25 + fres * 0.8 + uTime * 0.025 + uTurn * 0.2 + vec3(0.0, 0.33, 0.67)));
-      light += (iriS - 0.5) * uSheen * 0.6;                               // a faint rainbow in that light too
-      col = col + light * inner * 0.85;
-      alpha = max(alpha, inner * 0.82);
-      // ── the rainbow glare: a soft diagonal band of iridescent light drifting slowly across the door ──
-      float along = d.x * 0.62 + d.y * 0.42;                              // across the diagonal
-      float band = exp(-pow((along - uGlarePos) / uGlareWidth, 2.0)) + 0.45 * exp(-pow((along - uGlarePos + uGlareWidth * 2.4) / (uGlareWidth * 0.45), 2.0));
-      vec3 glareCol = pal(d.y * 0.55 - d.x * 0.3 + uTime * 0.04) * 0.7 + 0.45;   // pastel rainbow, along the band
-      // behind the circle and the words (uShield: centre x, y, half width, half height on the door) the glare fades
-      vec2 sd = abs(d - uShield.xy) - uShield.zw;
-      float shield = 1.0 - smoothstep(-0.12, 0.18, max(sd.x, sd.y));
-      float g = band * uGlare * (1.0 - uShieldK * shield) * mix(1.0, 0.55, uInside);
-      col += glareCol * g * 0.8; alpha = max(alpha, g * 0.55);
-      col *= mix(1.0, 0.9, uInside);
+      vec3 col = mix(uCore, uEdge, smoothstep(0.1, 1.0, t));            // near-white in the middle, pink at the edges
+      float core = 0.6 + 0.22 * (1.0 - smoothstep(0.0, 0.75, t));         // and brightest right in the middle (kept below the bloom's
+                                                                         // blow-out level, so the icon and words stay readable)
+      vec3 V = normalize(cameraPosition - vW), N = normalize(vN);
+      float fres = pow(1.0 - abs(dot(N, V)), 2.0);
+      // a faint rainbow sheen that slides slowly and shifts as the house turns
+      float h = d.x * 0.35 - d.y * 0.25 + fres * 0.8 + uTime * 0.025 + uTurn * 0.2;
+      vec3 iri = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
+      col += (iri - 0.5) * uSheen * (0.35 + 0.65 * fres);
+      col += uEdge * vEdge * 0.35;                                       // the bevel catches a little more light
+      col *= core * uGlow;
+      float a = mix(0.96, 0.82, smoothstep(0.3, 1.0, t)) * uOpacity;
       if (uMirror > 0.5) { col *= 0.45 * exp(vW.y * 0.7); }               // the reflection: dimmer, fading down into the floor
-      alpha *= uOpacity;
-      gl_FragColor = vec4(col * alpha, alpha);
+      gl_FragColor = vec4(col * a, a);
     }`;
   const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: uni, transparent: true, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -112,22 +69,14 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z, 
   const anchorIn = new THREE.Object3D(); anchorIn.rotation.y = Math.PI; rig.add(anchorIn);   // its inner face, turned to face into the room
   let anchor = anchorOut;   // the face the sign is on right now
   const sign = document.getElementById('doorSign');
-  {   // where the circle and words sit on the door (from the door… settings), so the glare can stay faint behind them
-    const iy = C('doorIconHeight', 0.36), ir = C('doorIconCircle', 0.3), ts = C('doorTextSize', 0.095);
-    const top = iy * 600 - ir * 300 - 20, bottom = iy * 600 + ir * 300 + ts * 300 * (0.55 + 2 * 1.25) + 20;   // in the 300 × 600 layout
-    const y0 = 1 - 2 * top / 600, y1 = 1 - 2 * bottom / 600;
-    uni.uShield.value.set(0, (y0 + y1) / 2, Math.min(0.95, ir * 2 + 0.12), (y0 - y1) / 2);
-  }
   if (sign) {
     sign.querySelector('.door-sign-text').innerHTML = String(C('doorText', 'Make a fist &\nhold to open.'))
       .split('\n').map(l => l.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>');
-    sign.style.setProperty('--door-ink', C('doorTextColour', '#b02d68'));
+    sign.style.setProperty('--door-ink', C('doorTextColour', '#e0619e'));
     sign.style.setProperty('--door-circle', C('doorCircleColour', 'rgba(255, 196, 220, 0.9)'));
     sign.style.setProperty('--door-icon-y', C('doorIconHeight', 0.36));
     sign.style.setProperty('--door-icon-r', C('doorIconCircle', 0.3));
     sign.style.setProperty('--door-text-size', C('doorTextSize', 0.095));
-    sign.style.setProperty('--door-backing', C('doorBacking', 0.78));
-    sign.style.setProperty('--door-backing-blur', C('doorBackingBlur', 6) + 'px');
   }
   // grip: what a hand on the door is doing (set by house.js through setGrip): armed = an open palm is on the door,
   // p = how far a held fist has got (0 .. 1; 1 opens the door)
@@ -187,9 +136,6 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z, 
     const breath = Math.sin(t * Math.PI * 2 / C('doorBreathSeconds', 4.5));
     const glow = C('doorGlow', 1) * (1 + C('doorBreathAmount', 0.12) * breath) * (1 + 0.25 * grip.p);   // and it brightens as a fist is held on it
     uni.uTime.value = t; uni.uTurn.value = s.turn; uni.uGlow.value = glow;
-    // the glare drifts across the door from one corner to the other, then waits off the door before the next pass
-    const gp = (t % C('doorGlareSeconds', 11)) / C('doorGlareSeconds', 11);
-    uni.uGlarePos.value = -1.6 + 3.2 * gp;
     // seen only once the house has formed. It works both ways: it fades away while the camera passes through it (stepping
     // in or out) and is back once you are through, outside or inside. Inside it fades with the room when a piece is opened.
     const through = Math.max(1 - smooth(0.55, 0.8, s.inside), smooth(0.93, 0.99, s.inside));
