@@ -1,4 +1,4 @@
-// Trove · the glowing door. It fills the gap in the front wall of the house (2 pieces wide, 4 high) with one tall pink-tinted glass
+// Trove · the glowing door. It fills the gap in the front wall of the house (2 pieces wide, 4 high) with one tall glass
 // stamp piece: the same notched outline, bevel and thickness as the pieces around it, lit from inside: near-white in
 // the middle, soft pink at the edges, a faint rainbow sheen, a soft bloom around it and a slow breath.
 // On it: a pale-pink glass circle with a fist icon, and the words under it.
@@ -27,15 +27,11 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
     uTime: { value: 0 }, uTurn: { value: 0 }, uHalf: { value: new THREE.Vector2(W / 2, H / 2) },
     uCore: { value: new THREE.Color(C('doorCoreColour', '#fff6f8')) }, uEdge: { value: new THREE.Color(C('doorEdgeColour', '#ffb0cc')) },
     uGlow: { value: 1 }, uSheen: { value: C('doorSheen', 0.35) }, uOpacity: { value: 0 }, uMirror: { value: 0 },
-    // the glass look: a pink tint over the whole pane, how see-through it is, and the bright lines and reflections on it
-    uTint: { value: new THREE.Color(C('doorTint', '#ff8fbf')) }, uTintAmount: { value: C('doorTintAmount', 0.4) },
-    uSee: { value: C('doorSeeThrough', 0.3) }, uRim: { value: C('doorRimLight', 0.6) }, uShine: { value: C('doorReflection', 0.3) },
   };
   const vert = `varying vec3 vL, vW, vN; varying float vEdge;
     void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
       vEdge = 1.0 - abs(normal.z); gl_Position = projectionMatrix * viewMatrix * w; }`;
-  const frag = `uniform float uTime, uTurn, uGlow, uSheen, uOpacity, uMirror, uTintAmount, uSee, uRim, uShine;
-    uniform vec2 uHalf; uniform vec3 uCore, uEdge, uTint;
+  const frag = `uniform float uTime, uTurn, uGlow, uSheen, uOpacity, uMirror; uniform vec2 uHalf; uniform vec3 uCore, uEdge;
     varying vec3 vL, vW, vN; varying float vEdge;
     void main(){
       vec2 d = vL.xy / uHalf;                                            // -1 .. 1 across the door
@@ -50,19 +46,10 @@ export function createDoor({ world, CONFIG, P, face, fitOut, fitIn, glowTex, z }
       vec3 iri = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
       col += (iri - 0.5) * uSheen * (0.35 + 0.65 * fres);
       col += uEdge * vEdge * 0.35;                                       // the bevel catches a little more light
-      col = mix(col, uTint, uTintAmount * (0.6 + 0.4 * t));              // the pink tint: a little lighter in the middle
       col *= core * uGlow;
-      float a = mix(0.96, 0.82, smoothstep(0.3, 1.0, t)) * (1.0 - uSee) * uOpacity;   // see-through glass
-      // light caught by the glass, added on top: a thin bright line just inside the edge, the bevel and the glancing edge,
-      // and two soft diagonal reflections like light on a window pane
-      float box = max(abs(d.x), abs(d.y * 1.0));
-      float rim = smoothstep(0.86, 0.95, box) * (1.0 - smoothstep(0.97, 1.0, box));
-      float along = d.x * 0.7 + d.y * 0.45;
-      float streak = exp(-pow((along + 0.35) / 0.16, 2.0)) + 0.55 * exp(-pow((along + 0.02) / 0.05, 2.0));
-      streak *= 1.0 - smoothstep(0.75, 1.0, box);
-      vec3 hl = mix(vec3(1.0), uTint, 0.25) * (uRim * (rim * 0.55 + vEdge * 0.6 + fres * 0.35) + uShine * streak * 0.5);
-      if (uMirror > 0.5) { float f = 0.45 * exp(vW.y * 0.7); col *= f; hl *= f; }   // the reflection: dimmer, fading down into the floor
-      gl_FragColor = vec4(col * a + hl * uOpacity, a);
+      float a = mix(0.96, 0.82, smoothstep(0.3, 1.0, t)) * uOpacity;
+      if (uMirror > 0.5) { col *= 0.45 * exp(vW.y * 0.7); }               // the reflection: dimmer, fading down into the floor
+      gl_FragColor = vec4(col * a, a);
     }`;
   const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: uni, transparent: true, depthWrite: false,
     side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });

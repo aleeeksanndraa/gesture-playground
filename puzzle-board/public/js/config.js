@@ -40,11 +40,6 @@ export const CONFIG = {
   doorCoreColour: '#fff6f8',    // the colour in the middle of the door (near-white)
   doorEdgeColour: '#ffb0cc',    // the colour it fades to at its edges (soft pink); also the colour of the bloom around it
   doorSheen: 0.35,              // the faint rainbow sheen on the glass: 0 = none, 0.35 = faint (now), 1 = strong
-  doorTint: '#ff8fbf',          // the pink the whole glass pane is tinted with
-  doorTintAmount: 0.7,          // how strong that pink is: 0 = none (white glow), 0.4 = pale pink, 0.7 = clear pink (now), 1 = full pink
-  doorSeeThrough: 0.3,          // how see-through the glass is: 0 = solid glow, 0.3 = a little see-through (now), 0.6 = very clear
-  doorRimLight: 0.6,            // the thin bright line round the edge and on the bevel: 0 = none, 0.6 = clear (now), 1 = bright
-  doorReflection: 0.3,          // the two soft diagonal reflections across the glass: 0 = none, 0.3 = soft (now), 0.7 = strong
   doorBloomSize: 1,             // how far the soft light around the door spreads: 1 = as designed, 1.5 = wider
   doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
   doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
