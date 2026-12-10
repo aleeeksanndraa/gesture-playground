@@ -7,10 +7,21 @@ export const CONFIG = {
   // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
   landingTitle: 'What feels like home to you?',   // the big question at the top
   landingHint: 'hold up one hand to start',       // the small line under the circle (shown exactly as written, lowercase)
-  // the round button with the open hand in it
-  landingCircleColour: '#b4527f',    // the dusty-rose fill of the circle
-  landingCircleShadow: 0.35,         // how dark the soft shadow under the circle is: 0 = none, 0.35 = soft (now), 0.6 = strong
-  landingIconSize: 0.42,             // how big the hand is inside the circle, as a share of the circle's width (0.42 = 42 %)
+  // the round button with the open hand in it (its look is the shared handIcon style below)
+  landingCircleColour: 'rgba(180, 82, 127, 0.45)',   // the glass's tint here: see-through dusty rose (the last number = how strong)
+
+  // ── Every hand icon and its glass circle (start screen and door) share this one look, from the reference picture:
+  // solid white hand shapes with soft corners, inside clear glass with a thin bright rim and a soft shine. ──
+  handIcon: {
+    size: 0.46,          // how big the hand is inside its circle, as a share of the circle's width
+    colour: '#ffffff',   // the hand's colour (solid, no outline)
+    opacity: 0.96,       // 1 = fully solid white, 0.85 = a little milky
+    rim: 'rgba(255, 255, 255, 0.75)',   // the thin bright edge of the glass circle
+    rimWidth: 1.5,       // how thick that edge is, in pixels
+    blur: 8,             // how much the glass frosts what's behind it, in pixels (0 = perfectly clear)
+    shine: 0.55,         // the soft shine on the upper left of the glass: 0 = none, 1 = strong
+    shadow: 0.2,         // the soft pink shadow under the circle: 0 = none, 0.4 = strong
+  },
   // how big the question, the hand circle and the small line are, compared with the Figma: 1 = the Figma size,
   // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
   landingSize: 0.6,
@@ -31,9 +42,9 @@ export const CONFIG = {
   doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
   doorIconHeight: 0.36,         // where the circle with the fist sits, from the top of the door: 0.36 = a little above the middle
   doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
-  doorCircleColour: 'rgba(255, 196, 220, 0.9)',   // the pale-pink glass circle
+  doorCircleColour: 'rgba(194, 74, 131, 0.85)',   // the glass circle's tint on the door: deeper rose so the white fist shows on the bright door
   doorText: 'Make a fist &\nhold to open.',      // the words under the circle (\n starts a new line)
-  doorTextColour: '#e0619e',    // the colour of the words and the hand icon (pink)
+  doorTextColour: '#e0619e',    // the colour of the words (pink)
   doorTextSize: 0.095,          // how big the words are (as a share of the door's width)
   // the circle and words fade out as the door turns away from you: 1 = facing you straight on, 0 = side-on.
   // Fully shown above doorLabelFadeTo, gone below doorLabelFadeFrom. Inside the house they are always hidden.

@@ -84,7 +84,7 @@ body:active { cursor: grabbing; }
   background: radial-gradient(closest-side, rgba(60, 22, 40, 0.55) 86%, transparent 87%), conic-gradient(from -90deg, #ff5c9a calc(var(--p, 0) * 360deg), rgba(255, 200, 225, 0.22) 0);
   box-shadow: 0 0 0 9px rgba(255, 190, 220, 0.05), 0 0 0 10px rgba(255, 190, 220, 0.12), 0 0 40px rgba(255, 92, 154, 0.2);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: transform 0.35s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.35s; }
-.door-ring svg, .begin-ring svg { width: 40%; height: 40%; grid-area: 1 / 1; transition: opacity 0.25s, transform 0.25s; }
+.door-ring svg, .begin-ring svg { transition: opacity 0.25s, transform 0.25s; }
 .door-ring .i-fist { opacity: 0; transform: scale(0.8); }
 .door.inside .door-ring .i-open, .door.armed .door-ring .i-open { opacity: 0; transform: scale(0.8); }
 .door.inside .door-ring .i-fist, .door.armed .door-ring .i-fist { opacity: 1; transform: none; }
@@ -92,6 +92,28 @@ body:active { cursor: grabbing; }
 .door.over .door-ring, .door-ring:hover, .begin.over .begin-ring, .begin-ring:hover { transform: scale(1.07);
   box-shadow: 0 0 0 9px rgba(255, 150, 200, 0.1), 0 0 0 10px rgba(255, 150, 200, 0.4), 0 0 50px rgba(255, 92, 154, 0.45); }
 .door.armed .door-ring { transform: scale(0.94); box-shadow: 0 0 0 9px rgba(255, 92, 154, 0.18), 0 0 0 11px rgba(255, 92, 154, 0.8), 0 0 70px rgba(255, 92, 154, 0.7); }
+
+/* ── ONE style for every hand icon and its circle (the start screen, the door, the old round door) ──
+   From the reference picture: clear glass sweets with solid white shapes inside.
+   • the hand: a solid, soft-cornered white shape (no outline), shared from the #glyph-palm / #glyph-fist drawings in house.html
+   • the circle: see-through glass with a light tint, a thin bright rim, a soft shine top-left, a lighter thick edge,
+     frosted blur behind it and a soft pink shadow under it.
+   All numbers come from handIcon in js/config.js (set on the page as the --icon-… values below); each place only
+   chooses its tint (--icon-tint) so the white hand reads on what's behind it. */
+:root { --icon-glyph: #fff; --icon-glyph-alpha: 0.96; --icon-size: 0.46; --icon-tint: rgba(255, 170, 205, 0.3);
+  --icon-rim: rgba(255, 255, 255, 0.75); --icon-rim-w: 1.5px; --icon-blur: 8px; --icon-shine: 0.55; --icon-shadow: 0.2;
+  --icon-drop: 0 8px 24px rgba(150, 40, 90, var(--icon-shadow)); }
+.glass-icon { border-radius: 50%; border: 0; display: grid; place-items: center;
+  background:
+    radial-gradient(ellipse 44% 28% at 37% 23%, rgba(255, 255, 255, var(--icon-shine)), transparent 72%),
+    radial-gradient(circle closest-side, transparent 74%, rgba(255, 255, 255, 0.2) 94%, rgba(255, 255, 255, 0.05) 100%),
+    var(--icon-tint);
+  box-shadow: inset 0 0 0 var(--icon-rim-w) var(--icon-rim), inset 0 -0.6em 1.2em rgba(255, 255, 255, 0.14), var(--icon-drop);
+  backdrop-filter: blur(var(--icon-blur)) saturate(1.15); -webkit-backdrop-filter: blur(var(--icon-blur)) saturate(1.15); }
+.glass-icon .hand-glyph { grid-area: 1 / 1; width: calc(var(--icon-size) * 100%); height: auto; aspect-ratio: 1; pointer-events: none;
+  fill: var(--icon-glyph); stroke: none; filter: drop-shadow(0 1px 1.5px rgba(150, 40, 90, 0.22)); }
+.glass-icon .hand-glyph use { opacity: var(--icon-glyph-alpha); }
+.glyph-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 body.intro .door, body.intro .view, body.intro .caption { opacity: 0; pointer-events: none; }
 /* the start screen shows only its question, circle and line (as in the Figma): the corner items wait until the house begins */
 body.intro .brand, body.intro .count, body.intro .qr, body.intro .cam { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -106,17 +128,17 @@ body.piece-open .qr { opacity: 0; pointer-events: none; }
 .door-sign { position: fixed; left: 0; top: 0; width: 300px; height: 600px; transform-origin: 0 0; z-index: 2; pointer-events: none;
   visibility: hidden; opacity: 0; --door-ink: #e0619e; --door-circle: rgba(255, 196, 220, 0.9); --door-icon-y: 0.36; --door-icon-r: 0.3; --door-text-size: 0.095; }
 .door-sign-circle { position: absolute; left: 50%; top: calc(var(--door-icon-y) * 600px); width: calc(var(--door-icon-r) * 600px); aspect-ratio: 1;
-  transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(circle at 35% 28%, rgba(255, 242, 247, 0.96), var(--door-circle) 72%);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7), 0 6px 18px rgba(224, 97, 158, 0.22); }
+  transform: translate(-50%, -50%);
+  /* the look is the shared .glass-icon; the door only picks a deeper rose tint (doorCircleColour) so the white hand reads
+     on the bright door */
+  --icon-tint: var(--door-circle); font-size: 20px; }
 /* an open palm on the door: the circle grows a little and brightens; a held fist fills the ring round it (--p, 0 .. 1) */
 .door-sign-circle { transition: transform 0.3s cubic-bezier(.2, 1.4, .4, 1), box-shadow 0.3s; }
 .door-sign.armed .door-sign-circle { transform: translate(-50%, -50%) scale(1.08);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 0 8px rgba(255, 196, 220, 0.35), 0 8px 26px rgba(224, 97, 158, 0.4); }
+  box-shadow: inset 0 0 0 var(--icon-rim-w) var(--icon-rim), inset 0 -0.6em 1.2em rgba(255, 255, 255, 0.14), 0 0 0 8px rgba(255, 196, 220, 0.35), var(--icon-drop); }
 .door-sign-circle::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(from -90deg, var(--door-ink) calc(var(--p, 0) * 360deg), transparent 0);
   -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
-.door-sign-circle svg { grid-area: 1 / 1; width: 60%; height: 60%; fill: none; stroke: var(--door-ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .door-sign-text { position: absolute; left: 0; right: 0; top: calc(var(--door-icon-y) * 600px + var(--door-icon-r) * 300px + 0.55em); margin: 0;
   text-align: center; font-family: var(--flex); font-weight: 500; font-size: calc(var(--door-text-size) * 300px); line-height: 1.25; color: var(--door-ink); }
 
@@ -133,28 +155,22 @@ body.piece-open .qr { opacity: 0; pointer-events: none; }
 .begin-hint { top: calc(50% + (28 + 157 * var(--ls)) * var(--lk)); white-space: nowrap; text-align: center;
   font-family: var(--flex); font-weight: 400; font-size: max(11px, calc(24 * var(--ls) * var(--lk))); letter-spacing: 0.01em; line-height: 1.2; color: rgba(255, 255, 255, 0.9);
   text-shadow: 0 1px 14px rgba(40, 6, 20, 0.45); color: #fff; }
-/* the dusty-rose circle (Figma: 208 px) with a white open-hand line icon and a soft shadow under it.
-   Colour, shadow and icon size come from js/config.js (landingCircleColour, landingCircleShadow, landingIconSize). */
-.begin { --begin-fill: #b4527f; --begin-shadow: 0.35; --begin-icon: 0.42;
-  --begin-drop: 0 calc(10 * var(--ls) * var(--lk)) calc(30 * var(--ls) * var(--lk)) rgba(40, 6, 20, var(--begin-shadow)); }
+/* the circle (Figma: 208 px) with the open hand: the shared glass-icon look, tinted dusty rose (landingCircleColour). */
+.begin { --begin-fill: rgba(180, 82, 127, 0.45); --begin-drop: var(--icon-drop); }
 .begin-ring { top: calc(50% + (428 - 400) * var(--lk)); --s: calc(208 * var(--ls) * var(--lk)); pointer-events: auto; animation: breathe-begin 3.2s ease-in-out infinite;
-  color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none;
-  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.14), transparent 62%), var(--begin-fill);
-  border: max(1px, calc(1.5 * var(--lk))) solid rgba(255, 220, 236, 0.28);
-  box-shadow: var(--begin-drop), 0 0 40px rgba(255, 92, 154, 0.2); }
-.begin-ring .i-palm { width: calc(var(--begin-icon) * 100%); height: auto; aspect-ratio: 1; pointer-events: none; }
+  --icon-tint: var(--begin-fill); font-size: calc(208 * var(--ls) * var(--lk) / 10); }   /* the look: the shared .glass-icon */
 /* the progress ring: fills round the edge while the open hand is held up */
 .begin-ring::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
   background: conic-gradient(from -90deg, #ff5c9a calc(var(--p, 0) * 360deg), transparent 0);
   -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
 .begin-ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255, 150, 200, 0.7); opacity: 0; pointer-events: none; }
 .begin.over .begin-ring, .begin-ring:hover { transform: translate(-50%, -50%) scale(1.07);
-  box-shadow: var(--begin-drop), 0 0 0 9px rgba(255, 150, 200, 0.1), 0 0 0 10px rgba(255, 150, 200, 0.4), 0 0 50px rgba(255, 92, 154, 0.45); }
+  box-shadow: inset 0 0 0 var(--icon-rim-w) var(--icon-rim), var(--begin-drop), 0 0 0 9px rgba(255, 150, 200, 0.1), 0 0 0 10px rgba(255, 150, 200, 0.4), 0 0 50px rgba(255, 92, 154, 0.45); }
 .begin.go .begin-ring::after { animation: ripple 1.3s cubic-bezier(.2, .7, .3, 1) both; }
 .begin.go .begin-ring { animation: none; transform: translate(-50%, -50%) scale(1.04); }
 .begin.go { opacity: 0; }
 /* the circle's slow breathing glow; the soft shadow underneath stays put */
-@keyframes breathe-begin { 50% { box-shadow: var(--begin-drop), 0 0 0 14px rgba(255, 190, 220, 0.06), 0 0 0 15px rgba(255, 190, 220, 0.16), 0 0 60px rgba(255, 92, 154, 0.3); } }
+@keyframes breathe-begin { 50% { box-shadow: inset 0 0 0 var(--icon-rim-w) var(--icon-rim), inset 0 -0.6em 1.2em rgba(255, 255, 255, 0.14), var(--begin-drop), 0 0 0 14px rgba(255, 190, 220, 0.06), 0 0 0 15px rgba(255, 190, 220, 0.16), 0 0 60px rgba(255, 92, 154, 0.3); } }
 @keyframes ripple { from { transform: scale(1); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
 
 /* inside: the piece under your open hand glows brighter (in the shader) until it is chosen; only its label shows here */

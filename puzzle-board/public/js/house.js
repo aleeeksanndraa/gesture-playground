@@ -1047,10 +1047,16 @@ if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
 if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
 if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;   // the label under the number, top right
 intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
-// the circle's colour, shadow and hand size (from config.js)
+// the start circle's tint (from config.js)
 if (CONFIG.landingCircleColour) intro.el.style.setProperty('--begin-fill', CONFIG.landingCircleColour);
-if (CONFIG.landingCircleShadow != null) intro.el.style.setProperty('--begin-shadow', CONFIG.landingCircleShadow);
-if (CONFIG.landingIconSize != null) intro.el.style.setProperty('--begin-icon', CONFIG.landingIconSize);
+// the one shared look of every hand icon and its glass circle (config.js handIcon → the --icon-… values in css/house.css)
+{
+  const h = CONFIG.handIcon || {}, root = document.documentElement.style;
+  const set = (k, v) => { if (v != null) root.setProperty(k, v); };
+  set('--icon-size', h.size); set('--icon-glyph', h.colour); set('--icon-glyph-alpha', h.opacity); set('--icon-rim', h.rim);
+  set('--icon-rim-w', h.rimWidth != null ? h.rimWidth + 'px' : null); set('--icon-blur', h.blur != null ? h.blur + 'px' : null);
+  set('--icon-shine', h.shine); set('--icon-shadow', h.shadow);
+}
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.pitch = PAN_PITCH0;
