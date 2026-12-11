@@ -968,6 +968,7 @@ function turn(dyaw, dpitch) {
   if (view.inside > 0.5) view.ipitch = clamp(view.ipitch - dpitch * 0.9, -0.85, 1.1);   // inside: look up and down
   else view.pitch = clamp(view.pitch + dpitch, -0.05, 0.9);
 }
+document.documentElement.classList.toggle('hide-cursor', CONFIG.hideCursorInFullscreen !== false);   // no mouse pointer in full screen (css/house.css)
 // fullscreen: the browser only allows it after a click or key, so the first one anywhere hides Chrome's bars
 // (F toggles it later). Installed as an app (Chrome menu → Cast, save and share → Install page as app) it opens without bars.
 let autoFull = true;
