@@ -20,6 +20,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #160a10; col
   -webkit-font-smoothing: antialiased; user-select: none; }
 body { cursor: grab; }
 body:active { cursor: grabbing; }
+/* full screen (the installation): no mouse pointer anywhere (config.js: hideCursorInFullscreen) */
+html.hide-cursor:fullscreen, html.hide-cursor:fullscreen * { cursor: none !important; }
 #gl, #hands { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 #hands { pointer-events: none; z-index: 5; }
 
