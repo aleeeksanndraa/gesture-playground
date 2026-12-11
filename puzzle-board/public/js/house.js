@@ -628,6 +628,7 @@ function frame(now) {
   cards.visible = false;
   uniforms.uScatter.value = 1 - ease;
   uniforms.uSettle.value = ease;   // inside: every piece settles into its place and holds still
+  doorFx.setHover(doorHovered());
   doorFx.update(t, { scatter: uniforms.uScatter.value, settle: ease, lift: uniforms.uLift.value, inside: ease, gather: intro.g, turn: view.turnHue, focus: uniforms.uFocusFade.value }, camera);
   uniforms.uBlur.value = lerp(0.9, 0.0, ease); uniforms.uPhoto.value = lerp(0.72, 0.97, ease); uniforms.uSolid.value = ease * 0.85;
   lampGlow.material.opacity = roofGlow.material.opacity = 1 - ease;
@@ -921,7 +922,7 @@ $('#focus').addEventListener('click', () => { if (!ink.on) closeFocus(); });
 let dragging = false, drag = null;
 canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; dragging = true; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => {
-  pointerSource = 'mouse'; intro.seen = performance.now();
+  pointerSource = 'mouse'; intro.seen = performance.now(); mouseAt = { x: e.clientX, y: e.clientY };
   if (view.insideT < 0.5) setPan([{ x: e.clientX / innerWidth, y: e.clientY / innerHeight }]);
   if (intro.on) {   // the start: the loose pieces can already be blown around
     if (lastPush) { projectPieces(); pushAt(lastPush.x, lastPush.y, e.clientX, e.clientY); }
@@ -946,7 +947,7 @@ canvas.addEventListener('pointerup', () => {
   }
   drag = null; dragging = false;
 });
-canvas.addEventListener('pointerleave', () => { pointerNdc = null; lastPush = null; if (pointerSource === 'mouse') setPan([]); });
+canvas.addEventListener('pointerleave', () => { pointerNdc = null; mouseAt = null; lastPush = null; if (pointerSource === 'mouse') setPan([]); });
 canvas.addEventListener('wheel', e => { e.preventDefault();
   if (view.insideT > 0.5) view.ipitch = clamp(view.ipitch - e.deltaY * 0.0022, -0.85, 1.1);   // scroll to look up and down
   else { view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.0012), 0.5, 1.8); if (view.zoom < 0.55 && e.deltaY < 0) { view.insideT = 1; view.zoom = 1; } }
@@ -1047,10 +1048,17 @@ if (CONFIG.landingTitle) $('#tagline').textContent = CONFIG.landingTitle;
 if (CONFIG.landingHint) $('#beginHint').textContent = CONFIG.landingHint;
 if (CONFIG.counterLabel) $('#countLabel').textContent = CONFIG.counterLabel;   // the label under the number, top right
 intro.el.style.setProperty('--ls', CONFIG.landingSize ?? 1);
-// the circle's colour, shadow and hand size (from config.js)
+// the start circle's tint (from config.js)
 if (CONFIG.landingCircleColour) intro.el.style.setProperty('--begin-fill', CONFIG.landingCircleColour);
-if (CONFIG.landingCircleShadow != null) intro.el.style.setProperty('--begin-shadow', CONFIG.landingCircleShadow);
-if (CONFIG.landingIconSize != null) intro.el.style.setProperty('--begin-icon', CONFIG.landingIconSize);
+// the one shared look of every hand icon and its glass circle (config.js handIcon → the --icon-… values in css/house.css)
+{
+  const h = CONFIG.handIcon || {}, root = document.documentElement.style;
+  const set = (k, v) => { if (v != null) root.setProperty(k, v); };
+  set('--icon-size', h.size); set('--icon-glyph', h.colour); set('--icon-glyph-alpha', h.opacity); set('--icon-rim', h.rim);
+  set('--icon-rim-w', h.rimWidth != null ? h.rimWidth + 'px' : null); set('--icon-blur', h.blur != null ? h.blur + 'px' : null);
+  set('--icon-shine', h.shine); set('--icon-shadow', h.shadow);
+  set('--icon-line', h.lineWidth); set('--icon-halo', h.halo); set('--icon-iris', h.iridescence); set('--icon-backing', h.backing);
+}
 function beginHouse() {
   if (!intro.on) return;
   intro.on = false; intro.seen = performance.now(); view.pitch = PAN_PITCH0;
@@ -1093,6 +1101,16 @@ function stepIn() { view.yawGoal = Math.round(view.yaw / (Math.PI * 2)) * Math.P
 // for longer than doorLeaveSeconds cancels everything.
 const grip = { armed: false, since: 0, lastFist: 0, left: 0, cool: 0, p: 0 };
 const palmOut = { ready: false, since: 0 };   // an opened piece: the open palm that brings you out of it (see onHands)
+// the door glows while the mouse or a hand is over it: mouseAt = where the mouse is (null when it is off the page),
+// doorHandAt = the last time a hand was over the door
+let mouseAt = null, doorHandAt = 0;
+function doorHovered() {
+  const r = doorFx.rect, pad = CONFIG.doorHitPadding ?? 40;
+  if (!r) return false;
+  if (performance.now() - doorHandAt < 150) return true;
+  if (!mouseAt || pointerSource !== 'mouse') return false;
+  return mouseAt.x > r.left - pad && mouseAt.x < r.right + pad && mouseAt.y > r.top - pad && mouseAt.y < r.bottom + pad;
+}
 function resetGrip() { grip.armed = false; grip.since = 0; grip.p = 0; doorFx.setGrip(false, 0); }
 // t: the hand, c: its palm on screen (0..1), returns true while that hand belongs to the door (it doesn't stir pieces)
 function doorGrip(t, c, now, isOpen, isFist) {
@@ -1100,7 +1118,7 @@ function doorGrip(t, c, now, isOpen, isFist) {
   if (!r || now < grip.cool) { if (grip.armed) resetGrip(); return false; }
   const x = c.x * innerWidth, y = c.y * innerHeight;
   const over = x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
-  if (over) grip.left = now;
+  if (over) { grip.left = now; doorHandAt = performance.now(); }   // a hand over the door: it glows (see the frame loop)
   if (!over && (!grip.armed || now - grip.left > (CONFIG.doorLeaveSeconds ?? 0.4) * 1000)) { if (grip.armed) resetGrip(); return false; }
   if (isOpen(t)) { if (over) grip.armed = true; grip.since = 0; }   // the palm: ready
   else if (isFist(t) && grip.armed) {                              // then the fist, held

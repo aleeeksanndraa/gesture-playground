@@ -19,11 +19,30 @@
   <canvas id="gl"></canvas>
   <canvas id="hands"></canvas>
 
-  <!-- On the glowing door (js/door.js pins it to the door's front every frame): a pale-pink glass circle with a fist icon,
+  <!-- The hand shapes, drawn once and used by every hand icon (<use href="#glyph-palm"> / "#glyph-fist"): bold, even
+       outlines with rounded ends, fingers as columns with lines between them (the reference icon set). Line colour and
+       thickness come from the shared .glass-icon / .hand-glyph style in css/house.css and handIcon in js/config.js. -->
+  <svg class="glyph-sprite" aria-hidden="true" focusable="false">
+    <symbol id="glyph-palm" viewBox="0 0 24 24">
+      <path vector-effect="non-scaling-stroke" d="M5.2 7.6a1.4 1.4 0 0 1 2.8 0V5.2a1.4 1.4 0 0 1 2.8 0V4a1.4 1.4 0 0 1 2.8 0v1.2a1.4 1.4 0 0 1 2.8 0v8.2l2.5-3.1a1.4 1.4 0 0 1 2.2 1.75L18 16.7c-1.2 2.9-3 4.5-5.6 4.5h-1.6c-3.3 0-5.6-2.4-5.6-5.6z"/>
+      <path vector-effect="non-scaling-stroke" d="M8 7.6v5M10.8 5.2v7M13.6 5.2v7.4"/>
+    </symbol>
+    <symbol id="glyph-fist" viewBox="67 100 385 385">
+      <!-- traced from the reference fist: three finger loops, the index finger top right, the thumb across them ending in a
+           short hook, and the rounded palm (drawn in the reference's own pixel grid) -->
+      <rect vector-effect="non-scaling-stroke" x="134" y="166" width="58" height="100" rx="29"/>
+      <rect vector-effect="non-scaling-stroke" x="192" y="158" width="60" height="108" rx="30"/>
+      <path vector-effect="non-scaling-stroke" d="M252 250V180a30 30 0 0 1 60 0v42"/>
+      <path vector-effect="non-scaling-stroke" d="M372 214v-36a30 30 0 0 0-60 0"/>
+      <path vector-effect="non-scaling-stroke" d="M134 262v68a105 105 0 0 0 105 105h41a105 105 0 0 0 105-105v-92c0-14-10-24-24-24l-71 8h-14a20 20 0 0 0 0 40h36a12 12 0 0 1 12 12v38"/>
+    </symbol>
+  </svg>
+
+  <!-- On the glowing door (js/door.js pins it to the door's front every frame): a glass circle with a fist icon (the shared .glass-icon style),
        and the words under it. Words, colours and sizes: js/config.js (door…). -->
   <div class="door-sign" id="doorSign" aria-hidden="true">
-    <div class="door-sign-circle">
-      <svg class="i-fist" viewBox="0 0 24 24"><path d="M7 12V9.6a1.3 1.3 0 0 1 2.6 0V11M9.6 10.6V8.6a1.3 1.3 0 0 1 2.6 0v2M12.2 10.6V8.9a1.3 1.3 0 0 1 2.6 0v2M14.8 11V9.9a1.3 1.3 0 0 1 2.6 0v4.4c0 3.2-2.2 5.6-5.2 5.6S7 17.6 7 14.6V12M7 13.4h4.2"/></svg>
+    <div class="door-sign-circle glass-icon">
+      <img class="door-fist" src="img/fist.svg" alt="" draggable="false">
     </div>
     <p class="door-sign-text">Make a fist &amp;<br>hold to open.</p>
   </div>
@@ -44,18 +63,16 @@
   </aside>
 
   <div class="door" id="doorWrap" hidden>
-    <button class="door-ring" id="door" type="button" aria-label="Step inside"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13.5V6.6a1.2 1.2 0 0 1 2.4 0V11.5M10.4 11V4.8a1.2 1.2 0 0 1 2.4 0V11M12.8 11V5.6a1.2 1.2 0 0 1 2.4 0V11.5M15.2 12V8.2a1.2 1.2 0 0 1 2.4 0v6.3c0 3.6-2.4 6-5.6 6-2.3 0-3.6-1-5-3l-2.3-3.5a1.2 1.2 0 0 1 2-1.4L8 15.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="i-fist" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V9.6a1.3 1.3 0 0 1 2.6 0V11M9.6 10.6V8.6a1.3 1.3 0 0 1 2.6 0v2M12.2 10.6V8.9a1.3 1.3 0 0 1 2.6 0v2M14.8 11V9.9a1.3 1.3 0 0 1 2.6 0v4.4c0 3.2-2.2 5.6-5.2 5.6S7 17.6 7 14.6V12M7 13.4h4.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="door-ring glass-icon" id="door" type="button" aria-label="Step inside"><svg class="hand-glyph i-open" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-palm"/></svg><svg class="hand-glyph i-fist" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-fist"/></svg></button>
     <p id="doorText">Pinch, then open, to step inside</p>
   </div>
 
-  <!-- The start screen (Figma "Stories_Project" 333-1513): the question, the dusty-rose circle with one open hand, the small line.
+  <!-- The start screen (Figma "Stories_Project" 333-1513): the question, the glass circle with one open hand, the small line.
        Hold up one open hand (or click the circle) to start. Words, colour and sizes: js/config.js (landingTitle, landingHint,
-       landingCircleColour, landingCircleShadow, landingIconSize, landingSize). -->
+       landingCircleColour, landingSize; the icon look: handIcon). -->
   <div class="begin" id="begin">
     <h1 class="begin-title" id="tagline">What feels like home to you?</h1>
-    <button class="begin-ring" id="beginRing" type="button" aria-label="Begin"><svg class="i-palm" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 11V6a2 2 0 0 1 4 0"/><path d="M10 10V4a2 2 0 0 1 4 0v2"/><path d="M14 10.5V6a2 2 0 0 1 4 0v8"/>
-      <path d="M6 8a2 2 0 1 0-4 0v6a8 8 0 0 0 8 8h2c2.8 0 4.5-.86 5.99-2.34l3.6-3.6a2 2 0 0 0-2.83-2.82L17 15"/></g></svg></button>
+    <button class="begin-ring glass-icon" id="beginRing" type="button" aria-label="Begin"><svg class="hand-glyph i-palm" viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-palm"/></svg></button>
     <p class="begin-hint" id="beginHint">hold up one hand to start</p>
   </div>
 

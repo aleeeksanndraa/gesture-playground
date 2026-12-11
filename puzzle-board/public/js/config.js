@@ -7,10 +7,25 @@ export const CONFIG = {
   // ── The start screen (its layout comes from the Figma frame "Stories_Project" 333-1513) ──
   landingTitle: 'What feels like home to you?',   // the big question at the top
   landingHint: 'hold up one hand to start',       // the small line under the circle (shown exactly as written, lowercase)
-  // the round button with the open hand in it
-  landingCircleColour: '#b4527f',    // the dusty-rose fill of the circle
-  landingCircleShadow: 0.35,         // how dark the soft shadow under the circle is: 0 = none, 0.35 = soft (now), 0.6 = strong
-  landingIconSize: 0.42,             // how big the hand is inside the circle, as a share of the circle's width (0.42 = 42 %)
+  // the round button with the open hand in it (its look is the shared handIcon style below)
+  landingCircleColour: 'rgba(214, 120, 165, 0.42)',   // the glass's tint here: milky pink like the pieces (the last number = how strong)
+
+  // ── Every hand icon and its glass circle (start screen and door) share this one look: bold white outline hands with
+  // rounded ends (the reference icon set) inside a circle of the same milky, shimmering glass as the house pieces. ──
+  handIcon: {
+    size: 0.5,           // how big the hand is inside its circle, as a share of the circle's width
+    colour: '#ffffff',   // the colour of the hand's lines
+    lineWidth: 2,        // how thick the lines are, in screen pixels: the same for every hand icon (1.5 = finer, 2 = now, 3 = heavy)
+    halo: 0.7,           // the soft dark-rose edge round the lines that keeps them readable on the glass: 0 = none, 0.8 = strong
+    opacity: 1,          // 1 = fully solid lines
+    backing: 0.32,       // a soft deeper-rose glow in the middle of the glass, behind the hand, so the white lines stand out: 0 = none, 0.5 = strong
+    iridescence: 0.22,   // the soft rainbow shimmer in the glass, like the pieces: 0 = none, 0.4 = strong
+    rim: 'rgba(255, 255, 255, 0.8)',   // the thin bright edge of the glass circle
+    rimWidth: 1.5,       // how thick that edge is, in pixels
+    blur: 8,             // how much the glass frosts what's behind it, in pixels (0 = perfectly clear)
+    shine: 0.5,          // the gloss on the upper left of the glass: 0 = none, 1 = strong
+    shadow: 0.2,         // the soft pink shadow under the circle: 0 = none, 0.4 = strong
+  },
   // how big the question, the hand circle and the small line are, compared with the Figma: 1 = the Figma size,
   // 0.6 = 40 % smaller (now), 0.8 = 20 % smaller. The question and circle stay in place; the small line stays under the circle.
   landingSize: 0.6,
@@ -25,15 +40,23 @@ export const CONFIG = {
   doorCoreColour: '#fff6f8',    // the colour in the middle of the door (near-white)
   doorEdgeColour: '#ffb0cc',    // the colour it fades to at its edges (soft pink); also the colour of the bloom around it
   doorSheen: 0.35,              // the faint rainbow sheen on the glass: 0 = none, 0.35 = faint (now), 1 = strong
+  doorPieceLook: 1,             // 1 = the door looks like the glass pieces around it, 0 = the old bright glowing panel (0.5 = halfway)
+  doorPieceEdge: 0,             // how bright its notched outline is where the light catches the bevel: 0 = no outline (now), 0.6 = faint, 1.3 = clear
+  doorPieceClear: 0.6,          // how much the glass tints the bright light behind it: 0.3 = clear (the glow shows through white), 0.6 = tinted (now), 0.8 = deep
+  doorPieceTint: 0.3,           // how bright the glass's own lilac-rose colour is: 0.15 = dark, 0.3 = like the pieces (now), 0.6 = light
+  doorPieceInnerLight: 0,       // an extra soft light in its middle: 0 = none (now, just glass), 0.1 = soft, 0.3 = bright
   doorBloomSize: 1,             // how far the soft light around the door spreads: 1 = as designed, 1.5 = wider
   doorBloomStrength: 0.3,       // how strong that soft light is: 0 = none, 0.3 = soft (now), 0.6 = strong
   doorBreathSeconds: 4.5,       // one slow breath (bright, dim, bright) takes this many seconds
   doorBreathAmount: 0.12,       // how much the brightness swells with each breath: 0 = steady, 0.12 = gentle (now), 0.3 = clear pulse
+  doorHoverGlow: 0.25,          // how much brighter the door gets while the mouse or a hand is over it: 0 = no change, 0.25 = clear (now), 0.5 = strong
+  doorHoverBloom: 1,            // how much the soft light around it swells then: 0 = no change, 1 = doubles (now), 2 = triples
+  doorHoverFadeSeconds: 0.25,   // how quickly that glow fades in and out (seconds)
   doorIconHeight: 0.36,         // where the circle with the fist sits, from the top of the door: 0.36 = a little above the middle
   doorIconCircle: 0.3,          // the circle's size (its radius as a share of the door's width)
-  doorCircleColour: 'rgba(255, 196, 220, 0.9)',   // the pale-pink glass circle
+  doorCircleColour: 'rgba(194, 74, 131, 0.85)',   // the glass circle's tint on the door: deeper rose so the white fist shows on the bright door
   doorText: 'Make a fist &\nhold to open.',      // the words under the circle (\n starts a new line)
-  doorTextColour: '#e0619e',    // the colour of the words and the hand icon (pink)
+  doorTextColour: '#e0619e',    // the colour of the words (pink)
   doorTextSize: 0.095,          // how big the words are (as a share of the door's width)
   // the circle and words fade out as the door turns away from you: 1 = facing you straight on, 0 = side-on.
   // Fully shown above doorLabelFadeTo, gone below doorLabelFadeFrom. Inside the house they are always hidden.
