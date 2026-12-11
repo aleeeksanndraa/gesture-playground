@@ -1128,8 +1128,11 @@ function doorGrip(t, c, now, isOpen, isFist) {
   if (!r || now < grip.cool) { if (grip.armed) resetGrip(); return false; }
   const x = c.x * innerWidth, y = c.y * innerHeight;
   const over = x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
-  if (over) { grip.left = now; doorHandAt = performance.now(); }   // a hand over the door: it glows (see the frame loop)
-  if (!over && (!grip.armed || now - grip.left > (CONFIG.doorLeaveSeconds ?? 0.4) * 1000)) { if (grip.armed) resetGrip(); return false; }
+  // a fist hold already under way keeps counting even if the hand drifts off the door (doorKeepHoldOffDoor); it only
+  // stops when the fist opens or the hand is lost
+  const holding = grip.armed && grip.since > 0 && CONFIG.doorKeepHoldOffDoor !== false;
+  if (over || holding) { grip.left = now; doorHandAt = performance.now(); }   // a hand over the door (or holding it): it glows (see the frame loop)
+  if (!over && !holding && (!grip.armed || now - grip.left > (CONFIG.doorLeaveSeconds ?? 0.4) * 1000)) { if (grip.armed) resetGrip(); return false; }
   if (isOpen(t)) { if (over) grip.armed = true; grip.since = 0; }   // the palm: ready
   else if (isFist(t) && grip.armed) {                              // then the fist, held
     if (!grip.since) grip.since = now;
