@@ -1,5 +1,8 @@
 // Settings for the board and the phone page. Change and reload.
 export const CONFIG = {
+  // ── Speed ──
+  maxRenderPixels: 3,           // the most pixels (in millions) the 3D house is drawn with. A normal laptop stays as sharp as now;
+                                // 4K and very large screens are capped here so they don't run slowly. Higher = sharper but slower (4 = 4K-ish, 2 = faster)
   // The question on the board (the phone page has its own words, below).
   question: 'What makes you feel at home?',
   hint: 'Scan to add your piece',

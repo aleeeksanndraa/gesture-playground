@@ -27,6 +27,10 @@ const handCanvas = $('#hands'), hctx = handCanvas.getContext('2d');
 // the glow (bloom), the colour finish and the vignette: js/glass.js, shared with the phone page
 const post = createPost(THREE, renderer), compMat = post.comp;
 function resize() {
+  // how sharp the 3D picture is drawn: up to 1.5 × the screen's own pixels, but never more than CONFIG.maxRenderPixels
+  // in total, so huge screens (4K, big monitors) don't make the graphics card draw millions of extra pixels
+  const maxPx = (CONFIG.maxRenderPixels ?? 3) * 1e6;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(maxPx / (innerWidth * innerHeight))));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   handCanvas.width = innerWidth * devicePixelRatio; handCanvas.height = innerHeight * devicePixelRatio;
