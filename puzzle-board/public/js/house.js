@@ -25,7 +25,10 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 400);
 const handCanvas = $('#hands'), hctx = handCanvas.getContext('2d');
 // the glow (bloom), the colour finish and the vignette: js/glass.js, shared with the phone page
-const post = createPost(THREE, renderer), compMat = post.comp;
+// edgeSmoothing (config.js): 'fast' smooths the glass edges in one cheap step at the end, 'best' uses the costly multisampling
+const best = CONFIG.edgeSmoothing === 'best';
+const post = createPost(THREE, renderer, { samples: best ? 4 : 0, fxaa: !best }), compMat = post.comp;
+let handDpr = 1;   // how sharp the hand-cursor layer is (set in resize)
 function resize() {
   // how sharp the 3D picture is drawn: up to 1.5 × the screen's own pixels, but never more than CONFIG.maxRenderPixels
   // in total, so huge screens (4K, big monitors) don't make the graphics card draw millions of extra pixels
@@ -33,7 +36,10 @@ function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(maxPx / (innerWidth * innerHeight))));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  handCanvas.width = innerWidth * devicePixelRatio; handCanvas.height = innerHeight * devicePixelRatio;
+  // the layer the hand cursor is drawn on covers the whole screen: on huge Retina screens (a 5K iMac) it would be
+  // ~15 million pixels, so it stays at most ~4 million (never below the screen's own size: the cursor stays crisp)
+  handDpr = Math.min(devicePixelRatio, Math.max(1, Math.sqrt(4e6 / (innerWidth * innerHeight))));
+  handCanvas.width = Math.round(innerWidth * handDpr); handCanvas.height = Math.round(innerHeight * handDpr); drawHands.dirty = true;
   post.resize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize); resize();
@@ -1546,10 +1552,12 @@ function drawFilterDebug(W, H, dpr) {
 const CURSOR_R = { open: 26, mid: 18, small: 11 };   // the hand cursor's radius in px: open hand / relaxed or pinch / fist or pointing
 const handR = new Map();   // each hand's cursor radius right now (it eases towards the gesture's size)
 function drawHands(now) {
-  const W = handCanvas.width, H = handCanvas.height, dpr = devicePixelRatio;
-  hctx.clearRect(0, 0, W, H);
-  if (!$('#debug').hidden) drawFilterDebug(W, H, dpr);
+  const W = handCanvas.width, H = handCanvas.height, dpr = handDpr;
+  if (drawHands.dirty) hctx.clearRect(0, 0, W, H);   // only wiped when something was drawn on it last time
+  drawHands.dirty = false;
+  if (!$('#debug').hidden) { drawFilterDebug(W, H, dpr); drawHands.dirty = true; }
   const G = onHands.G; if (!G || !tracks.length) return;
+  drawHands.dirty = true;
   const spin = now / 1000;
   const pts = tracks.map(t => {
     const p = prev.get(t.id) || toScreen(t); return { t, x: p.x * W, y: p.y * H };

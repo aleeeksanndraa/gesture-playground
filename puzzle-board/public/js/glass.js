@@ -340,15 +340,31 @@ export function createPost(_THREE, renderer, opts = {}) {
     void main(){ vec3 c = s(vec2(-2,0)) + s(vec2(2,0)) + s(vec2(0,-2)) + s(vec2(0,2)) + (s(vec2(-1,-1)) + s(vec2(1,-1)) + s(vec2(-1,1)) + s(vec2(1,1)))*2.0;
       gl_FragColor = vec4(c/12.0, 1.0); }` });
   const compMat = new THREE.ShaderMaterial({ vertexShader: fsVert,
-    uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.9 }, uPure: { value: 0 }, uTime: { value: 0 }, uClear: { value: clear },
+    uniforms: { tScene: { value: null }, tBloom: { value: null }, uFxaa: { value: opts.fxaa ? 1 : 0 }, uTexel: { value: new THREE.Vector2() }, uBloom: { value: 0.9 }, uPure: { value: 0 }, uTime: { value: 0 }, uClear: { value: clear },
       uBgTop: { value: new THREE.Color(...(opts.bgTop || [0, 0, 0])) }, uBgBot: { value: new THREE.Color(...(opts.bgBottom || [0, 0, 0])) } },
-    fragmentShader: `uniform sampler2D tScene, tBloom; uniform float uBloom, uPure, uTime, uClear; uniform vec3 uBgTop, uBgBot; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tScene, tBloom; uniform float uBloom, uPure, uTime, uClear, uFxaa; uniform vec2 uTexel; uniform vec3 uBgTop, uBgBot; varying vec2 vUv;
+    // cheap edge smoothing (FXAA), used instead of the costly multisampling when opts.fxaa is on: it finds hard edges by
+    // their brightness and blends a little along them, so thin glass edges don't look jagged
+    vec3 tap(vec2 o){ vec3 c = texture2D(tScene, vUv + o * uTexel).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); return clamp(c, 0.0, 32.0); }
+    float lum(vec3 c){ c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
+    vec3 fxaa(vec3 cM){
+      float lNW = lum(tap(vec2(-1.0, -1.0))), lNE = lum(tap(vec2(1.0, -1.0))), lSW = lum(tap(vec2(-1.0, 1.0))), lSE = lum(tap(vec2(1.0, 1.0))), lM = lum(cM);
+      float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+      if (lMax - lMin < max(0.03, lMax * 0.125)) return cM;               // no edge here: leave it exactly as it is
+      vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+      float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+      dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0);
+      vec3 a = 0.5 * (tap(dir * (1.0 / 3.0 - 0.5)) + tap(dir * (2.0 / 3.0 - 0.5)));
+      vec3 b = a * 0.5 + 0.25 * (tap(dir * -0.5) + tap(dir * 0.5));
+      float lb = lum(b); return (lb < lMin || lb > lMax) ? a : b;
+    }
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
     // the light level that aces() turns into v (to put the page colour behind the glass into the same light as the house room)
     vec3 acesInv(vec3 v){ v = clamp(v, 0.0, 0.98); vec3 a = 2.51 - 2.43 * v, b = 0.03 - 0.59 * v, c = -0.14 * v; return (-b + sqrt(b * b - 4.0 * a * c)) / (2.0 * a); }
     void main(){
       vec4 s4 = texture2D(tScene, vUv); vec3 sc = s4.rgb, bl = texture2D(tBloom, vUv).rgb;
       if (any(isnan(sc)) || any(isinf(sc))) sc = vec3(0.0);
+      if (uFxaa > 0.5) sc = fxaa(clamp(sc, 0.0, 32.0));
       if (any(isnan(bl)) || any(isinf(bl))) bl = vec3(0.0);
       // see-through canvas (phone): the glow fades out before the canvas edge, so it never ends in a hard line
       vec2 e = min(vUv, 1.0 - vUv);
@@ -373,6 +389,7 @@ export function createPost(_THREE, renderer, opts = {}) {
     const pr = renderer.getPixelRatio(), w = Math.floor(cssW * pr), h = Math.floor(cssH * pr);
     rtScene?.dispose(); mips.forEach(m => m.dispose());
     rtScene = RT(w, h, opts.samples ?? 4); mips = [];
+    if (!rtScene.depthBuffer) { rtScene.dispose(); rtScene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true }); }   // the scene always keeps its depth
     let mw = w, mh = h;
     for (let i = 0; i < 6; i++) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); mips.push(RT(mw, mh)); }
   }
@@ -390,7 +407,7 @@ export function createPost(_THREE, renderer, opts = {}) {
       pass(upMat, mips[i - 1]);
     }
     renderer.autoClear = true;
-    compMat.uniforms.tScene.value = rtScene.texture; compMat.uniforms.tBloom.value = mips[0].texture; compMat.uniforms.uTime.value = t % 100;
+    compMat.uniforms.tScene.value = rtScene.texture; compMat.uniforms.tBloom.value = mips[0].texture; compMat.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height); compMat.uniforms.uTime.value = t % 100;
     pass(compMat, null);
   }
   return { resize, render: renderFrame, comp: compMat };

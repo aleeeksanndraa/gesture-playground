@@ -3,6 +3,8 @@ export const CONFIG = {
   // ── Speed ──
   maxRenderPixels: 3,           // the most pixels (in millions) the 3D house is drawn with. A normal laptop stays as sharp as now;
                                 // 4K and very large screens are capped here so they don't run slowly. Higher = sharper but slower (4 = 4K-ish, 2 = faster)
+  edgeSmoothing: 'fast',        // how the edges of the glass are smoothed: 'fast' = one cheap step at the end (now; looks the same, about
+                                // half the graphics work on big screens), 'best' = the old multisampling (slightly finer, much slower)
   // The question on the board (the phone page has its own words, below).
   question: 'What makes you feel at home?',
   hint: 'Scan to add your piece',
